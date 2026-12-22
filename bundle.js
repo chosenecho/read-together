@@ -25803,6 +25803,93 @@
     XfaLayer
   };
 
+  // view-controls.mjs
+  var DOCUMENT_ZOOM = Object.freeze({
+    minimum: 0.25,
+    maximum: 4,
+    step: 0.25,
+    presets: Object.freeze([0.25, 0.5, 1, 1.5, 2])
+  });
+  var clampZoom = (value) => Math.min(DOCUMENT_ZOOM.maximum, Math.max(DOCUMENT_ZOOM.minimum, value));
+  function resolveView(input) {
+    if (input === null || typeof input !== "object" || Array.isArray(input)) {
+      throw new TypeError("\u89C6\u56FE\u5FC5\u987B\u662F {fit} \u6216 {zoom} \u5BF9\u8C61");
+    }
+    const hasFit = Object.prototype.hasOwnProperty.call(input, "fit");
+    const hasZoom = Object.prototype.hasOwnProperty.call(input, "zoom");
+    if (hasFit === hasZoom) throw new TypeError("\u89C6\u56FE\u5FC5\u987B\u4E14\u53EA\u80FD\u5305\u542B fit \u6216 zoom");
+    if (hasFit) {
+      if (input.fit !== "width" && input.fit !== "page") throw new RangeError("fit \u5FC5\u987B\u662F width \u6216 page");
+      return { fit: input.fit, zoom: 1 };
+    }
+    if (typeof input.zoom !== "number" || !Number.isFinite(input.zoom)) throw new TypeError("zoom \u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57");
+    if (input.zoom < DOCUMENT_ZOOM.minimum || input.zoom > DOCUMENT_ZOOM.maximum) {
+      throw new RangeError(`zoom \u5FC5\u987B\u5728 ${DOCUMENT_ZOOM.minimum} \u5230 ${DOCUMENT_ZOOM.maximum} \u4E4B\u95F4`);
+    }
+    return { fit: "actual", zoom: input.zoom };
+  }
+  function steppedZoom(current, direction) {
+    if (direction !== -1 && direction !== 1) throw new RangeError("direction \u5FC5\u987B\u662F -1 \u6216 1");
+    if (typeof current !== "number" || !Number.isFinite(current)) throw new TypeError("current \u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57");
+    current = Math.round(current * 100) / 100;
+    const step = direction === -1 ? Math.ceil(current / DOCUMENT_ZOOM.step) - 1 : Math.floor(current / DOCUMENT_ZOOM.step) + 1;
+    return clampZoom(step * DOCUMENT_ZOOM.step);
+  }
+  function wheelZoom(current, deltaY, deltaMode = 0, viewportHeight = 1) {
+    if (![current, deltaY, viewportHeight].every((value) => typeof value === "number" && Number.isFinite(value))) {
+      throw new TypeError("current\u3001deltaY \u548C viewportHeight \u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57");
+    }
+    if (deltaMode !== 0 && deltaMode !== 1 && deltaMode !== 2) throw new RangeError("deltaMode \u5FC5\u987B\u662F 0\u30011 \u6216 2");
+    if (viewportHeight <= 0) throw new RangeError("viewportHeight \u5FC5\u987B\u5927\u4E8E 0");
+    const delta = deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * viewportHeight : deltaY;
+    return clampZoom(current * Math.exp(-delta / 300));
+  }
+  var numberOrZero = (value) => typeof value === "number" && Number.isFinite(value) ? value : 0;
+  var rectOf = (element) => typeof element.getBoundingClientRect === "function" ? element.getBoundingClientRect() : { left: 0, top: 0 };
+  var pageOffset = (viewport, page, axis, viewportRect) => {
+    const pageRect = rectOf(page);
+    const scroll = axis === "x" ? numberOrZero(viewport.scrollLeft) : numberOrZero(viewport.scrollTop);
+    const viewportEdge = axis === "x" ? viewportRect.left : viewportRect.top;
+    const pageEdge = axis === "x" ? pageRect.left : pageRect.top;
+    return pageEdge - viewportEdge + scroll;
+  };
+  function captureZoomAnchor(viewport, page, clientX, clientY) {
+    if (!viewport || !page) throw new TypeError("viewport \u548C page \u662F\u5FC5\u9700\u7684");
+    if (![clientX, clientY].every((value) => typeof value === "number" && Number.isFinite(value))) throw new TypeError("\u6307\u9488\u5750\u6807\u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57");
+    const rect = rectOf(viewport);
+    const left = clientX - numberOrZero(rect.left);
+    const top = clientY - numberOrZero(rect.top);
+    const pageLeft = pageOffset(viewport, page, "x", rect);
+    const pageTop = pageOffset(viewport, page, "y", rect);
+    const width = numberOrZero(page.offsetWidth) || numberOrZero(page.clientWidth) || numberOrZero(pageRectWidth(page));
+    const height = numberOrZero(page.offsetHeight) || numberOrZero(page.clientHeight) || numberOrZero(pageRectHeight(page));
+    return {
+      pageX: width > 0 ? (numberOrZero(viewport.scrollLeft) + left - pageLeft) / width : 0,
+      pageY: height > 0 ? (numberOrZero(viewport.scrollTop) + top - pageTop) / height : 0,
+      left,
+      top
+    };
+  }
+  var pageRectWidth = (page) => {
+    const value = rectOf(page).width;
+    return Number.isFinite(value) ? value : 0;
+  };
+  var pageRectHeight = (page) => {
+    const value = rectOf(page).height;
+    return Number.isFinite(value) ? value : 0;
+  };
+  function restoreZoomAnchor(viewport, page, anchor) {
+    if (!viewport || !page || !anchor || !Number.isFinite(anchor.pageX) || !Number.isFinite(anchor.pageY)) throw new TypeError("\u65E0\u6548\u7684\u7F29\u653E\u951A\u70B9");
+    const viewportRect = rectOf(viewport);
+    const width = numberOrZero(page.offsetWidth) || numberOrZero(page.clientWidth) || numberOrZero(pageRectWidth(page));
+    const height = numberOrZero(page.offsetHeight) || numberOrZero(page.clientHeight) || numberOrZero(pageRectHeight(page));
+    const left = Number.isFinite(anchor.left) ? anchor.left : 0;
+    const top = Number.isFinite(anchor.top) ? anchor.top : 0;
+    viewport.scrollLeft = pageOffset(viewport, page, "x", viewportRect) + anchor.pageX * width - left;
+    viewport.scrollTop = pageOffset(viewport, page, "y", viewportRect) + anchor.pageY * height - top;
+    return viewport;
+  }
+
   // navigation.mjs
   async function readOutline(doc) {
     const walk = async (items) => Promise.all((items ?? []).map(async (item) => {
@@ -25827,34 +25914,33 @@
   async function readPageText(doc, page, limit = MAX_PAGE_TEXT) {
     const p = await doc.getPage(page), content = await p.getTextContent();
     let text = (content?.items ?? []).map((x) => (x.str || "") + (x.hasEOL ? "\n" : " ")).join("");
-    let truncated = false;
-    if (text.length > limit) {
-      text = text.slice(0, limit);
-      truncated = true;
-    }
     text = text.trim();
+    let end = 0, count = 0;
+    for (const char of text) {
+      if (count++ === limit) break;
+      end += char.length;
+    }
+    const truncated = end < text.length;
+    if (truncated) text = text.slice(0, end).trimEnd();
     if (!text) throw Error("\u5F53\u524D\u7248\u672C\u53EA\u652F\u6301\u6587\u5B57\u578B PDF\uFF0C\u8FD9\u4E00\u9875\u6CA1\u6709\u53EF\u63D0\u53D6\u7684\u6587\u5B57\u3002");
     return { text, truncated };
   }
-  function resolveTarget(args, base, total) {
-    if (args.page !== void 0 && args.relative !== void 0) throw Error("page \u548C relative \u4E0D\u80FD\u540C\u65F6\u6307\u5B9A\u3002");
-    if (args.page !== void 0) {
-      if (!Number.isInteger(args.page)) throw Error("\u8BF7\u6307\u5B9A\u6709\u6548\u7684\u6587\u4EF6\u9875\u5E8F\u3002");
-      return args.page;
-    }
-    if (args.relative !== void 0) {
-      if (!Number.isInteger(args.relative)) throw Error("relative \u5FC5\u987B\u662F\u6574\u6570\u3002");
-      return Math.min(total, Math.max(1, base + args.relative));
-    }
-    return base;
-  }
-  function createReaderModel({ call, load }) {
-    let s = { path: "", page: 1, total: 0, version: "", visible: false, loading: false, status: "", zoom: 1, fit: "width", viewRevision: 0, outline: [], pageLabels: [], bookmarks: [], syncStatus: "idle", syncError: "", panel: null, locationNotice: "", focusId: 0 };
-    let doc, epoch = 0, position = 0, syncRevision = 0, syncTail = Promise.resolve(), lastSyncError = "";
+  function createReaderModel({ call, load, render = async () => null, present }) {
+    let s = { path: "", page: 1, total: 0, version: "", visible: false, loading: false, pagePending: false, status: "", zoom: 1, fit: "width", viewRevision: 0, outline: [], pageLabels: [], bookmarks: [], syncStatus: "idle", syncError: "", panel: null, locationNotice: "", focusId: 0 };
+    let doc, frame = null, layout = { width: 800, height: 1e3, narrow: false }, epoch = 0, openGeneration = 0, openTask, pageTask, pageGeneration = 0, position = 0, syncRevision = 0, syncTail = Promise.resolve(), lastSyncError = "";
+    let retryRender;
     const listeners = /* @__PURE__ */ new Set();
+    const timestamp = () => performance.timeOrigin + performance.now();
     function set(patch) {
+      if (patch.viewRevision != null) patch.displayedAt = timestamp();
       s = { ...s, ...patch };
       listeners.forEach((f) => f());
+    }
+    async function displayed(revision) {
+      if (!present) return;
+      const paintedAt = await present(revision);
+      if (s.viewRevision !== revision || !s.visible) throw stale();
+      set({ displayedAt: paintedAt ?? timestamp() });
     }
     const stale = () => Error("\u9605\u8BFB\u4EFB\u52A1\u5DF2\u53D6\u6D88\u6216\u76EE\u6807\u5DF2\u5207\u6362\uFF0C\u8BF7\u91CD\u8BD5\u3002");
     const moved = () => Error("\u9605\u8BFB\u4F4D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6838\u5BF9\u3002");
@@ -25870,12 +25956,12 @@
     };
     function sync() {
       const revision = ++syncRevision;
-      const view = { path: s.path, page: s.page, total: s.total, version: s.version, visible: s.visible, viewRevision: s.viewRevision };
+      const view2 = { displayedAt: s.displayedAt, path: s.path, page: s.page, total: s.total, version: s.version, visible: s.visible, viewRevision: s.viewRevision };
       set({ syncStatus: "saving", syncError: "" });
       const result = syncTail.then(async () => {
         if (revision !== syncRevision) return { superseded: true };
         try {
-          await call("view", view);
+          await call("view", view2);
         } catch (e) {
           if (revision !== syncRevision) return { superseded: true };
           const message = "\u5BBF\u4E3B\u89C6\u56FE\u540C\u6B65\u5931\u8D25\uFF08" + (e?.message || e) + "\uFF09";
@@ -25896,18 +25982,34 @@
       });
       return result;
     }
+    function cancelOpenTask() {
+      openGeneration++;
+      openTask?.controller.abort(stale());
+      openTask = null;
+    }
     function cancelOpen() {
-      epoch++;
+      cancelOpenTask();
       set({ loading: false, status: "" });
+    }
+    function cancelPageTask() {
+      pageGeneration++;
+      pageTask?.controller.abort(stale());
+      pageTask = null;
     }
     async function open(path, show = () => {
     }, page, options = {}) {
-      const id = ++epoch;
-      set({ loading: true, status: "\u6253\u5F00\u4E2D\u2026", syncError: "" });
-      let loaded = null, committed = false;
+      const previous = openTask, initialPosition = position;
+      const id = ++openGeneration;
+      previous?.controller.abort(stale());
+      const controller = new AbortController();
+      openTask = { id, controller, delegated: !!options.isCurrent };
+      retryRender = null;
+      set({ loading: true, canRetryRender: false, status: "\u6253\u5F00\u4E2D\u2026", syncError: "" });
+      let loaded = null, prepared = null, committed = false, rendering = false;
+      const current2 = () => openTask?.id === id && !controller.signal.aborted && (!options.isCurrent || options.isCurrent() && position === initialPosition);
       try {
-        loaded = await load(path);
-        current(id, options.isCurrent);
+        loaded = await load(path, controller.signal);
+        if (!current2()) throw stale();
         const source = loaded?.doc;
         if (!source) throw Error("\u65E0\u6CD5\u6253\u5F00 PDF\u3002");
         const total = source.numPages;
@@ -25925,35 +26027,112 @@
           if (Array.isArray(value)) labels = value;
         } catch {
         }
-        current(id, options.isCurrent);
-        const old = doc;
+        if (!current2()) throw stale();
+        rendering = true;
+        prepared = await render({ doc: source, page: target, zoom: s.zoom, fit: s.fit, ...layout, signal: controller.signal });
+        if (!current2()) throw stale();
+        rendering = false;
+        const old = doc, oldFrame = frame, oldState = s;
+        pageTask?.controller.abort(stale());
+        pageTask = null;
+        pageGeneration++;
         doc = source;
+        frame = prepared;
+        epoch++;
         committed = true;
         position++;
         lastSyncError = "";
-        set({ path: loaded.path || path, page: target, total, version: loaded.version ?? "", visible: true, loading: false, status: "", viewRevision: s.viewRevision + 1, outline: [], pageLabels: labels, bookmarks: [], panel: options.panel ?? null, locationNotice: options.notice ?? (page !== void 0 ? "\u5DF2\u5B9A\u4F4D\u5230\u7B2C " + target + " \u9875" : ""), focusId: (s.focusId || 0) + 1 });
-        if (old && old !== source) void dispose(old);
+        openTask = null;
+        set({ path: loaded.path || path, page: target, total, version: loaded.version ?? "", visible: true, loading: false, pagePending: false, status: "", viewRevision: s.viewRevision + 1, outline: [], pageLabels: labels, bookmarks: [], panel: options.panel ?? null, locationNotice: options.notice ?? (page !== void 0 ? "\u5DF2\u5B9A\u4F4D\u5230\u7B2C " + target + " \u9875" : ""), focusId: (s.focusId || 0) + 1 });
+        const revision = s.viewRevision;
         try {
-          show?.();
-        } catch {
+          const showing = show?.();
+          if (showing?.then) await showing;
+          if (present) await displayed(revision);
+          await sync();
+          if (options.isCurrent && (!options.isCurrent() || s.viewRevision !== revision)) throw stale();
+        } catch (error) {
+          if (s.viewRevision === revision && (old || s.syncStatus !== "error")) {
+            doc = old;
+            frame = oldFrame;
+            epoch++;
+            position++;
+            set({
+              ...oldState,
+              loading: false,
+              pagePending: false,
+              status: error.message,
+              viewRevision: revision + 1,
+              syncStatus: s.syncStatus,
+              syncError: s.syncError
+            });
+            if (source !== old) void dispose(source);
+          } else if (old && old !== source) void dispose(old);
+          throw error;
         }
-        await sync();
-        current(id, options.isCurrent);
+        if (old && old !== source) void dispose(old);
         return s;
       } catch (e) {
         if (!committed) await dispose(loaded?.doc);
-        if (id === epoch) set({ loading: false, status: e?.message || String(e) });
-        throw e;
+        if (openTask?.id === id) {
+          openTask = null;
+          if (rendering && !controller.signal.aborted) retryRender = () => open(path, show, page, { ...options, isCurrent: void 0 });
+          set({ canRetryRender: !!retryRender, loading: false, status: controller.signal.aborted ? "" : e?.message || String(e) });
+        }
+        throw controller.signal.aborted ? stale() : e;
       }
     }
     async function locate(page, meta = {}) {
       if (!doc) throw Error("\u8BF7\u5148\u6253\u5F00 PDF\u3002");
       if (meta.path && meta.path !== s.path) throw stale();
       validPage(page, s.total);
-      position++;
-      set({ page, viewRevision: s.viewRevision + 1, locationNotice: meta.notice || meta.title || "\u5DF2\u5B9A\u4F4D\u5230\u7B2C " + page + " \u9875", status: "" });
+      if (!meta.isCurrent && openTask?.delegated) cancelOpen();
+      pageTask?.controller.abort(stale());
+      const id = ++pageGeneration, source = doc, began = epoch, controller = new AbortController();
+      const before = s, oldFrame = frame;
+      pageTask = { id, controller };
+      retryRender = null;
+      set({ canRetryRender: false, pagePending: true, status: "" });
+      let prepared;
+      try {
+        prepared = await render({ doc: source, page, zoom: s.zoom, fit: s.fit, ...layout, signal: controller.signal });
+        if (pageTask?.id !== id || epoch !== began || controller.signal.aborted || meta.isCurrent && !meta.isCurrent()) throw stale();
+        pageTask = null;
+        frame = prepared;
+        position++;
+        set({ page, ...meta.reveal ? { visible: true } : {}, pagePending: false, viewRevision: s.viewRevision + 1, locationNotice: meta.notice || meta.title || "\u5DF2\u5B9A\u4F4D\u5230\u7B2C " + page + " \u9875", status: "" });
+      } catch (e) {
+        if (pageTask?.id === id) {
+          pageTask = null;
+          if (!controller.signal.aborted && (!meta.isCurrent || meta.isCurrent())) retryRender = () => locate(page, { ...meta, isCurrent: void 0 });
+          set({ canRetryRender: !!retryRender, pagePending: false, status: controller.signal.aborted ? "" : e?.message || String(e) });
+        }
+        throw controller.signal.aborted ? stale() : e;
+      }
+      const revision = s.viewRevision;
+      try {
+        if (meta.reveal) await meta.show?.();
+        if (present) await displayed(revision);
+      } catch (e) {
+        if (revision === s.viewRevision) {
+          frame = oldFrame;
+          position++;
+          set({ ...before, pagePending: false, viewRevision: revision + 1, status: e.message });
+        }
+        throw e;
+      }
       await sync();
       return s;
+    }
+    async function view(options) {
+      if (!s.visible || !doc) throw Error("\u8BF7\u5148\u6253\u5F00 PDF\u3002");
+      const next = resolveView(options);
+      position++;
+      set({ ...next, viewRevision: s.viewRevision + 1, status: "" });
+      const result = { path: s.path, page: s.page, ...next };
+      if (present) await displayed(s.viewRevision);
+      await sync();
+      return result;
     }
     async function outline() {
       const id = epoch, source = doc;
@@ -25967,39 +26146,65 @@
       if (!doc || s.visible) return;
       position++;
       set({ visible: true, panel: null, viewRevision: s.viewRevision + 1, status: "", loading: false, locationNotice: "" });
+      if (present) await displayed(s.viewRevision);
       await sync();
     }
     async function close() {
       cancelOpen();
+      cancelPageTask();
+      epoch++;
       position++;
       lastSyncError = "";
-      set({ visible: false, panel: null, viewRevision: s.viewRevision + 1, locationNotice: "", syncError: "" });
+      retryRender = null;
+      set({ visible: false, canRetryRender: false, pagePending: false, panel: null, viewRevision: s.viewRevision + 1, locationNotice: "", syncError: "" });
       return sync();
     }
     async function run(a = {}, turn = {}, show = () => {
     }, isCurrent = () => true, jobId) {
       if (!isCurrent()) throw stale();
-      if (jobId && turn.viewRevision != null && turn.viewRevision !== s.viewRevision && !["pages", "bookmark_add", "bookmark_list"].includes(a.action)) throw moved();
+      if (a.action === "open" && a.relative !== void 0) throw Error("\u6253\u5F00 PDF \u8BF7\u4F7F\u7528\u6307\u5B9A\u9875\u5E8F\uFF0C\u4E0D\u80FD\u4F7F\u7528 relative\u3002");
+      if (turn.path === s.path && turn.viewRevision < s.viewRevision && s.displayedAt <= turn.insertedAt && s.visible && s.syncStatus === "saving" && (!turn.version || turn.version === s.version)) {
+        turn = { ...turn, page: s.page, viewRevision: s.viewRevision };
+      }
+      if (jobId && (s.pagePending || s.loading || turn.viewRevision != null && turn.viewRevision !== s.viewRevision) && !["pages", "bookmark_add", "bookmark_list"].includes(a.action)) {
+        if (a.action === "navigate" && s.visible && turn.path === s.path && (!turn.version || turn.version === s.version) && Number.isInteger(turn.page) && Number.isInteger(a.relative) && a.page === void 0) {
+          const target = turn.page + a.relative;
+          if (target >= 1 && target <= s.total) throw Error("\u9605\u8BFB\u4F4D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u672A\u7FFB\u9875\u3002\u53D1\u8A00\u65F6\u5728\u7B2C " + turn.page + " \u9875\uFF0C\u539F\u76EE\u6807\u4E3A\u7B2C " + target + " \u9875\u3002\u5982\u9700\u89E3\u91CA\uFF0C\u8BF7\u76F4\u63A5\u7528 pages(page=" + target + ") \u53D6\u6587\uFF0C\u4FDD\u7559\u7528\u6237\u5F53\u524D\u89C6\u56FE\u3002");
+        }
+        throw moved();
+      }
       if (a.action === "open") {
-        await open(a.path, show, a.page, { isCurrent, strictPage: true });
-        return { path: s.path, page: s.page };
+        const opened = await open(a.path, show, a.page, { isCurrent, strictPage: true });
+        return { path: opened.path, page: opened.page };
       }
       if (a.action === "close") {
         await close();
         if (!isCurrent()) throw stale();
         return { visible: false };
       }
-      const began = epoch, at = position;
+      const began = epoch, at = position, initialPageGeneration = pageGeneration;
       const check = () => current(began, isCurrent);
       if (a.action === "pages") {
         if (!s.visible || !doc) throw Error("\u8BF7\u5148\u6253\u5F00 PDF\u3002");
         if (a.path && a.path !== s.path) throw stale();
         if (turn.path && turn.path !== s.path) throw stale();
         if (turn.version && s.version && turn.version !== s.version) throw stale();
-        const base = turn.path === s.path && Number.isInteger(turn.page) && turn.page >= 1 ? turn.page : s.page;
-        const target = resolveTarget(a, base, s.total);
+        if (a.page !== void 0 && a.relative !== void 0) throw Error("page \u548C relative \u4E0D\u80FD\u540C\u65F6\u6307\u5B9A\u3002");
+        const hasTurnPage = Object.prototype.hasOwnProperty.call(turn, "page");
+        if (hasTurnPage) validPage(turn.page, s.total);
+        const base = turn.path === s.path && hasTurnPage ? turn.page : s.page;
+        const relative = a.relative !== void 0;
+        let target;
+        if (a.page !== void 0) {
+          if (!Number.isInteger(a.page)) throw Error("\u8BF7\u6307\u5B9A\u6709\u6548\u7684\u6587\u4EF6\u9875\u5E8F\u3002");
+          target = a.page;
+        } else if (relative) {
+          if (!Number.isInteger(a.relative)) throw Error("relative \u5FC5\u987B\u662F\u6574\u6570\u3002");
+          target = base + a.relative;
+        } else target = base;
         if (!Number.isInteger(target)) throw Error("\u8BF7\u6307\u5B9A\u6709\u6548\u7684\u6587\u4EF6\u9875\u5E8F\u3002");
-        if (target < 1 || target > s.total) throw Error("\u8FD9\u4E00\u9875\u4E0D\u5B58\u5728\u3002");
+        if (target < 1) throw Error(relative ? "\u524D\u9762\u6CA1\u6709\u66F4\u591A\u9875\u4E86\u3002" : "\u8FD9\u4E00\u9875\u4E0D\u5B58\u5728\u3002");
+        if (target > s.total) throw Error(relative ? "\u540E\u9762\u6CA1\u6709\u66F4\u591A\u9875\u4E86\u3002" : "\u8FD9\u4E00\u9875\u4E0D\u5B58\u5728\u3002");
         check();
         const path = s.path, source = doc;
         const { text, truncated } = await readPageText(source, target);
@@ -26012,18 +26217,59 @@
         if (turn.path && turn.path !== s.path) throw stale();
         if (turn.version && s.version && turn.version !== s.version) throw stale();
         if (a.page === void 0 && a.relative === void 0) throw Error("\u8BF7\u6307\u5B9A\u8981\u524D\u5F80\u7684\u6587\u4EF6\u9875\u5E8F\u3002");
-        const base = turn.path === s.path && Number.isInteger(turn.page) && turn.page >= 1 ? turn.page : s.page;
-        const target = resolveTarget(a, base, s.total);
+        if (a.page !== void 0 && a.relative !== void 0) throw Error("page \u548C relative \u4E0D\u80FD\u540C\u65F6\u6307\u5B9A\u3002");
+        const hasTurnPage = Object.prototype.hasOwnProperty.call(turn, "page");
+        if (hasTurnPage) validPage(turn.page, s.total);
+        const base = turn.path === s.path && hasTurnPage ? turn.page : s.page;
+        const relative = a.relative !== void 0;
+        let target;
+        if (a.page !== void 0) {
+          if (!Number.isInteger(a.page)) throw Error("\u8BF7\u6307\u5B9A\u6709\u6548\u7684\u6587\u4EF6\u9875\u5E8F\u3002");
+          target = a.page;
+        } else {
+          if (!Number.isInteger(a.relative)) throw Error("relative \u5FC5\u987B\u662F\u6574\u6570\u3002");
+          target = base + a.relative;
+        }
         if (!Number.isInteger(target)) throw Error("\u8BF7\u6307\u5B9A\u6709\u6548\u7684\u6587\u4EF6\u9875\u5E8F\u3002");
-        if (target < 1 || target > s.total) throw Error("\u8FD9\u4E00\u9875\u4E0D\u5B58\u5728\u3002");
+        if (relative) target = Math.max(1, Math.min(target, s.total));
+        else if (target < 1 || target > s.total) throw Error("\u8FD9\u4E00\u9875\u4E0D\u5B58\u5728\u3002");
+        if (jobId && turn.viewRevision != null && turn.viewRevision !== s.viewRevision) throw moved();
+        const path = s.path;
         check();
-        await locate(target, { notice: "AI \u5DF2\u5B9A\u4F4D\u5230\u7B2C " + target + " \u9875" });
+        await locate(target, { isCurrent, notice: "AI \u5DF2\u5B9A\u4F4D\u5230\u7B2C " + target + " \u9875" });
         check();
         if (position !== at + 1) throw stale();
-        return { path: s.path, page: s.page };
+        return { path, page: target };
+      }
+      if (a.action === "view") {
+        if (!s.visible || !doc) throw Error("\u8BF7\u5148\u6253\u5F00 PDF\u3002");
+        if (a.path && a.path !== s.path) throw stale();
+        if (turn.path && turn.path !== s.path) throw stale();
+        if (turn.version && s.version && turn.version !== s.version) throw stale();
+        const options = {};
+        if (Object.prototype.hasOwnProperty.call(a, "fit")) options.fit = a.fit;
+        if (Object.prototype.hasOwnProperty.call(a, "zoom")) options.zoom = a.zoom;
+        const result = await view(options);
+        check();
+        if (position !== at + 1) throw stale();
+        return result;
       }
       if (["bookmark_add", "bookmark_list", "bookmark_open", "bookmark_remove", "bookmark_update"].includes(a.action)) {
-        const target = turn.path ? turn : s;
+        let target = turn.path ? { ...turn, ...turn.path === s.path ? { total: s.total, version: s.version } : {} } : s;
+        if (a.action === "bookmark_add") {
+          if (!s.visible || !doc || target.path !== s.path || turn.version && turn.version !== s.version) throw stale();
+          if (a.path && a.path !== s.path) {
+            const other = await load(a.path, new AbortController().signal);
+            try {
+              check();
+              const total = other.doc.numPages;
+              validPage(a.page, total);
+              target = { path: other.path || a.path, total, version: other.version, page: a.page };
+            } finally {
+              if (other.doc !== doc) await dispose(other.doc);
+            }
+          } else validPage(a.page ?? target.page, s.total);
+        }
         const result = await call("bookmark", { args: a, view: target, jobId });
         check();
         if (["bookmark_add", "bookmark_update", "bookmark_remove"].includes(a.action)) {
@@ -26037,11 +26283,11 @@
           }
         }
         if (a.action === "bookmark_open" && result?.bookmark) {
-          if (at !== position) throw stale();
+          if (at !== position || initialPageGeneration !== pageGeneration) throw stale();
           check();
           const bookmark = result.bookmark, notice = "\u5DF2\u5B9A\u4F4D\u5230\u4E66\u7B7E " + (bookmark.title || "");
-          if (result.path === s.path) {
-            await locate(bookmark.page, { notice });
+          if (result.path === s.path && !result.reload) {
+            await locate(bookmark.page, { notice, isCurrent, reveal: !s.visible, show });
             check();
             if (position !== at + 1) throw stale();
           } else {
@@ -26049,15 +26295,107 @@
             if (position !== at + 1) throw stale();
           }
         }
+        if (result?.reload) {
+          const { reload, ...publicResult } = result;
+          return publicResult;
+        }
         return result;
       }
       throw Error("\u672A\u77E5\u7684\u9605\u8BFB\u64CD\u4F5C\u3002");
     }
-    const m = { set, call, open, run, outline, locate, reveal, close, cancelOpen, sync, retrySync: () => sync(), snapshot: () => s, subscribe: (f) => {
+    function panelVisibility(visible) {
+      if (visible) return reveal();
+      if (s.visible || openTask) return close();
+    }
+    function activeChapter() {
+      let best;
+      function walk(items) {
+        for (const item of items) {
+          if (item.page <= s.page && item.page >= (best?.page ?? 1)) best = item;
+          walk(item.items ?? []);
+        }
+      }
+      walk(s.outline);
+      return best;
+    }
+    const m = { retryRender: () => retryRender?.(), panelVisibility, activeChapter, set, call, open, run, outline, locate, view, reveal, close, cancelOpen, sync, retrySync: () => sync(), setLayout: (next) => {
+      layout = { ...layout, ...next };
+    }, snapshot: () => s, subscribe: (f) => {
       listeners.add(f);
       return () => listeners.delete(f);
-    }, doc: () => doc, page: (page) => locate(page) };
+    }, doc: () => doc, frame: () => frame, page: (page) => locate(page) };
     return m;
+  }
+
+  // page-render.mjs
+  async function renderPDFPage({
+    doc,
+    page,
+    zoom = 1,
+    fit = "width",
+    width = 800,
+    height = 1e3,
+    narrow = false,
+    signal,
+    createCanvas = () => document.createElement("canvas")
+  }) {
+    const pdfPage = await doc.getPage(page);
+    if (signal?.aborted) throw signal.reason ?? Error("\u9875\u9762\u6E32\u67D3\u5DF2\u53D6\u6D88\u3002");
+    const base = pdfPage.getViewport({ scale: 1 });
+    const padding = narrow ? 24 : 32;
+    const scale = fit === "page" ? Math.min((width - padding) / base.width, (height - padding) / base.height) : fit === "actual" ? 1 : (width - padding) / base.width;
+    const viewport = pdfPage.getViewport({ scale: Math.max(0.1, scale) * (zoom || 1) });
+    const ratio = Math.min(globalThis.devicePixelRatio || 1, 2);
+    const canvas = createCanvas();
+    canvas.width = Math.ceil(viewport.width * ratio);
+    canvas.height = Math.ceil(viewport.height * ratio);
+    const task = pdfPage.render({ canvasContext: canvas.getContext("2d"), viewport, transform: [ratio, 0, 0, ratio, 0, 0] });
+    const abort = () => task.cancel();
+    signal?.addEventListener("abort", abort, { once: true });
+    if (signal?.aborted) abort();
+    try {
+      await task.promise;
+      if (signal?.aborted) throw signal.reason ?? Error("\u9875\u9762\u6E32\u67D3\u5DF2\u53D6\u6D88\u3002");
+      return { doc, page, zoom, fit, width, height, narrow, viewport, pdfPage, canvas };
+    } finally {
+      signal?.removeEventListener("abort", abort);
+    }
+  }
+  function createPaintMonitor() {
+    let latest = 0, outcome, waiting;
+    const cancelled = () => Error("\u9875\u9762\u5C55\u793A\u5DF2\u53D6\u6D88\u3002");
+    function invalidate(revision) {
+      if (revision <= latest) return;
+      latest = revision;
+      outcome = void 0;
+      waiting?.reject(cancelled());
+      waiting = void 0;
+    }
+    function report(revision, error) {
+      invalidate(revision);
+      if (revision !== latest) return;
+      const at = performance.timeOrigin + performance.now();
+      outcome = { error, at };
+      if (error) waiting?.reject(error);
+      else waiting?.resolve(at);
+      waiting = void 0;
+    }
+    function wait(revision) {
+      invalidate(revision);
+      if (revision !== latest) return Promise.reject(cancelled());
+      if (outcome) return outcome.error ? Promise.reject(outcome.error) : Promise.resolve(outcome.at);
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => report(revision, Error("\u9605\u8BFB\u9875\u9762\u5C1A\u672A\u663E\u793A\uFF0C\u8BF7\u91CD\u8BD5\u3002")), 15e3);
+        waiting = { resolve: (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        }, reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        } };
+      });
+    }
+    return { wait, report, invalidate };
   }
 
   // page-layer.mjs
@@ -26081,6 +26419,10 @@ canvas.hiddenCanvasElement{display:none!important}
         async function render() {
           const content = await frame.pdfPage.getTextContent();
           if (cancelled) return;
+          if (!content.items?.some((item) => item.str?.trim())) {
+            m.set({ status: "\u8FD9\u4E00\u9875\u6CA1\u6709\u53EF\u63D0\u53D6\u7684\u6587\u5B57\u3002" });
+            return;
+          }
           layer = new TextLayer2({ textContentSource: content, container: node, viewport: v });
           await layer.render();
         }
@@ -26107,16 +26449,17 @@ canvas.hiddenCanvasElement{display:none!important}
   }
 
   // ui.mjs
-  function createReaderUI(React, model, show, TextLayer2) {
+  function createReaderUI(React, ZoomControls, model, show, TextLayer2, primitives = {}) {
     const { Layer } = makePanels(React, TextLayer2);
     const { createElement: h, useEffect, useRef, useState, useSyncExternalStore } = React;
+    const { Modal, Button } = primitives;
     const css = `
 .rd{--bg:var(--dsw-alias-bg-base,Canvas);--line:var(--dsw-alias-border-l1,#8885);--hover:var(--dsw-alias-interactive-bg-hover,#8882);--accent:var(--dsw-alias-link,LinkText);--shadow:var(--dsw-elevation-panel,0 4px 20px #0002);height:100%;display:flex;flex-direction:column;min-width:0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary,CanvasText);background:var(--bg);container-type:inline-size;position:relative;isolation:isolate}
 .rd *{box-sizing:border-box;min-width:0}.rd :is(button,input,select,textarea){font:inherit;color:inherit}.rd button,.rd-group,.rd-bar,.rd-foot,.rd-row{display:flex;align-items:center;gap:4px}
 .rd button{justify-content:center;gap:6px;min-height:32px;min-width:32px;padding:4px 8px;border:0;border-radius:6px;background:transparent;cursor:pointer;white-space:nowrap}
 .rd button:hover:not(:disabled),.rd button:is([aria-pressed=true],[aria-expanded=true],[aria-current=page]){background:var(--hover)}.rd button:active:not(:disabled){box-shadow:inset 0 0 0 1px currentColor}.rd button:disabled{opacity:.4;cursor:default}.rd :focus-visible{outline:2px solid currentColor;outline-offset:-2px}.rd svg{width:16px;height:16px;flex:none}
 .rd :is(input,select,textarea){background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}.rd select{padding-inline:4px}.rd input.rd-page{width:46px;text-align:center;padding-inline:2px}.rd small,.rd-muted{font-size:12px;color:var(--dsw-alias-label-secondary,inherit)}
-.rd-bar{padding:8px;gap:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}.rd-group{gap:2px;flex-wrap:wrap}.rd-tools{margin-left:auto}.rd-bar small{font-variant-numeric:tabular-nums;white-space:nowrap}.rd-zoom{border-inline:1px solid var(--line);padding-inline:8px}
+.rd-bar{padding:8px;gap:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}.rd-group{gap:2px;flex-wrap:wrap}.rd-tools{margin-left:auto}.rd-bar small{font-variant-numeric:tabular-nums;white-space:nowrap}.rd-zoom-float{display:contents}.rd .rd-doc-zoom{left:calc(50% - 28px);bottom:48px}.rd .rd-fit-page{position:absolute;z-index:4;left:calc(50% + 39px);bottom:48px;min-width:56px;min-height:32px;padding:4px 10px;border:0.5px solid var(--line);border-radius:999px;background:var(--dsw-alias-bg-layer-1,var(--bg));box-shadow:var(--shadow);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(16px) scale(.98);transition:opacity 160ms ease-in,transform 160ms cubic-bezier(.4,0,1,1),visibility 0s linear 160ms}.rd .rd-fit-page[data-visible=true]{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity 140ms ease-out,transform 180ms cubic-bezier(.22,1,.36,1),visibility 0s}
 .rd-menu{position:absolute;right:8px;top:46px;z-index:5;max-height:calc(100% - 48px);max-width:calc(100% - 16px);overflow:auto;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);background:var(--dsw-alias-bg-popup,var(--bg))}.rd-menu>button{justify-content:flex-start}
 .rd-main{flex:1;min-height:0;position:relative;display:flex;overflow:hidden}.rd-paper{flex:1;overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;padding:16px;background:color-mix(in srgb,currentColor 4%,transparent)}.rd-sheet{position:relative;width:max-content;margin:auto}.rd canvas{display:block;max-width:none;box-shadow:var(--shadow)}
 .rd-side{width:264px;max-width:100%;overflow:auto;border-right:1px solid var(--line);padding:0 12px 16px;background:var(--bg);flex:none;overflow-wrap:anywhere}.rd-side header{position:sticky;top:0;background:var(--bg);justify-content:space-between;padding:8px 0;z-index:1}.rd-side h3{font-size:14px;margin:0}.rd-side form,.rd label{display:flex;flex-direction:column;gap:8px}.rd label{gap:4px}.rd-result{padding:8px 0;border-bottom:1px solid var(--line)}.rd-result p{margin:4px 8px;white-space:pre-wrap}.rd button.rd-item{justify-content:flex-start;width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}.rd button[aria-current=page]{box-shadow:inset 3px 0 var(--accent);font-weight:600}.rd-side .rd-row>.rd-item{flex:1 1 0;width:0}.rd-side .rd-row>button[aria-label="\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C"]{flex:0 0 32px;width:32px;padding:4px}.rd-side button[aria-label="\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C"] .rd-label{display:none}.rd-side ul{padding:0;list-style:none;margin:0}.rd-side ul ul{margin-left:12px;border-left:1px solid var(--line)}.rd-side summary{cursor:pointer;padding:6px}
@@ -26153,6 +26496,7 @@ canvas.hiddenCanvasElement{display:none!important}
 .rd-side .rd-file{padding-inline:4px;gap:6px}
 .rd:has(.rd-empty) .rd-bar{display:none}
 .rd textarea{min-height:84px;resize:vertical}.rd :is(input,textarea,select):disabled{opacity:.5;cursor:default}.rd :is(input,textarea,select)[aria-invalid=true]{border-color:var(--dsw-alias-state-error-primary)}.rd :is(input,textarea,select):focus-visible{outline:2px solid var(--dsw-alias-label-secondary);outline-offset:2px}@media(pointer:coarse){.rd button{min-height:40px}}
+@media (hover:none),(pointer:coarse){.rd .rd-fit-page{opacity:1;pointer-events:auto;transform:none}}
 `;
     const icons = { file: "M5 2h9l6 6v14H5z M14 2v6h6 M9 13h7 M9 17h5", refresh: "M20 10a8 8 0 1 0-1 7 M20 4v6h-6", book: "M12 6C9 4 6 4 2 5v14q6-2 10 0 4-2 10 0V5q-6-1-10 1v13", prev: "m15 18-6-6 6-6", next: "m9 18 6-6-6-6", search: "M21 21l-5-5 M19 10a9 9 0 1 1-18 0 9 9 0 0 1 18 0", bookmark: "M6 3h12v18l-6-4-6 4z", open: "M3 7h7l2-3h9v15H3z", close: "m6 6 12 12 M6 18 18 6", outline: "M8 5h13 M8 12h13 M8 19h13 M3 5h1 M3 12h1 M3 19h1", more: "M5 12h1 M11 12h1 M17 12h1" };
     const icon = (name) => h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, h("path", { d: icons[name] }));
@@ -26205,8 +26549,9 @@ canvas.hiddenCanvasElement{display:none!important}
       );
     }
     return function Reader({ sessionId }) {
-      const m = model(sessionId), s = useSyncExternalStore(m.subscribe, m.snapshot), root = useRef(), box = useRef(), canvas = useRef(), trigger = useRef(), jump = useRef(), aside = useRef(), menuBox = useRef(), menuTrigger = useRef(), painted = useRef();
-      const [frame, setFrame] = useState(null), [size, setSize] = useState([0, 0]), [narrow, setNarrow] = useState(false), [title, setTitle] = useState(""), [note, setNote] = useState(""), [editing, setEditing] = useState(null), [error, setError] = useState(""), [busy, setBusy] = useState(false), [menu, setMenu] = useState(null), [percent, setPercent] = useState(null), [renderError, setRenderError] = useState(""), [revision, setRevision] = useState(0), [rendering, setRendering] = useState(false);
+      const m = model(sessionId), s = useSyncExternalStore(m.subscribe, m.snapshot), root = useRef(), box = useRef(), canvas = useRef(), sheet = useRef(), trigger = useRef(), jump = useRef(), aside = useRef(), menuBox = useRef(), menuTrigger = useRef(), painted = useRef(), zoomAnchor = useRef(null), pendingWheel = useRef(null), zoomHide = useRef(0);
+      const [frame, setFrame] = useState(null), [size, setSize] = useState([0, 0]), [narrow, setNarrow] = useState(false), [title, setTitle] = useState(""), [note, setNote] = useState(""), [editing, setEditing] = useState(null), [error, setError] = useState(""), [busy, setBusy] = useState(false), [menu, setMenu] = useState(null), [deleteTarget, setDeleteTarget] = useState(null), [renderError, setRenderError] = useState(""), [revision, setRevision] = useState(0), [rendering, setRendering] = useState(false), [zoomVisible, setZoomVisible] = useState(false), [zoomControlActive, setZoomControlActive] = useState(false), [zoomPageActive, setZoomPageActive] = useState(false);
+      const deleteInFlight = useRef(false);
       const work = async (fn) => {
         setError("");
         setBusy(true);
@@ -26223,6 +26568,18 @@ canvas.hiddenCanvasElement{display:none!important}
         if (focus) menuTrigger.current?.focus();
       };
       const close = () => {
+        if (s.panel === "save") {
+          const id = editing?.id;
+          setEditing(null);
+          setError("");
+          m.set({ panel: "bookmarks" });
+          globalThis.requestAnimationFrame?.(() => {
+            const parent = aside.current;
+            const target = id ? Array.from(parent?.querySelectorAll("[data-bookmark-id]") ?? []).find((el) => el.dataset.bookmarkId === id) : null;
+            (target ?? parent?.querySelector('button[aria-label="\u65B0\u589E\u4E66\u7B7E"]'))?.focus();
+          });
+          return;
+        }
         m.set({ panel: null });
         if (trigger.current?.isConnected) trigger.current.focus();
       };
@@ -26235,6 +26592,19 @@ canvas.hiddenCanvasElement{display:none!important}
         menuTrigger.current = e.currentTarget;
         setMenu(menu === id ? null : id);
       };
+      const restoreDeleteFocus = () => {
+        const el = menuTrigger.current;
+        if (el?.isConnected) {
+          el.focus();
+          return;
+        }
+        aside.current?.querySelector('button[aria-label="\u65B0\u589E\u4E66\u7B7E"]')?.focus();
+      };
+      const closeDeleteConfirm = () => {
+        setDeleteTarget(null);
+        if (globalThis.requestAnimationFrame) requestAnimationFrame(restoreDeleteFocus);
+        else restoreDeleteFocus();
+      };
       const button = (label, fn, ic, disabled = false, extra = {}) => h("button", { type: "button", onClick: fn, disabled, title: label, "aria-label": label, ...extra }, ic && icon(ic), h("span", { className: ic ? "rd-label" : void 0 }, label));
       const locate = (page, meta = {}) => m.locate(page, meta);
       const bookmarks = async (target = m.snapshot()) => {
@@ -26244,11 +26614,33 @@ canvas.hiddenCanvasElement{display:none!important}
       };
       const bookmark = async (args, target = m.snapshot()) => {
         const r = await m.call("bookmark", { args: { path: target.path, ...args }, view: target });
-        await bookmarks(target);
+        try {
+          await bookmarks(target);
+        } catch {
+          return { ...r, refreshFailed: true };
+        }
         return r;
       };
       useEffect(() => {
-        void m.reveal?.();
+        const element = root.current;
+        if (!element) return;
+        let visible;
+        function check() {
+          const shown = element.getClientRects().length > 0 && element.clientWidth > 0 && element.clientHeight > 0 && (element.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
+          if (visible === shown) return;
+          const first = visible === void 0;
+          visible = shown;
+          if (first && !shown) return;
+          void Promise.resolve(m.panelVisibility(shown)).catch((e) => setError(e.message));
+        }
+        const resize = new ResizeObserver(check), attrs = new MutationObserver(check);
+        resize.observe(element);
+        for (let node = element; node; node = node.parentElement) attrs.observe(node, { attributes: true, attributeFilter: ["hidden", "style", "class", "aria-hidden"] });
+        check();
+        return () => {
+          resize.disconnect();
+          attrs.disconnect();
+        };
       }, [m]);
       useEffect(() => {
         if (jump.current) jump.current.value = s.page;
@@ -26256,14 +26648,21 @@ canvas.hiddenCanvasElement{display:none!important}
       useEffect(() => {
         const o = new ResizeObserver((xs) => {
           for (const x of xs) {
-            if (x.target === box.current) setSize([x.contentRect.width, x.contentRect.height]);
-            if (x.target === root.current) setNarrow(x.contentRect.width <= 620);
+            if (x.target === box.current) {
+              setSize([x.contentRect.width, x.contentRect.height]);
+              m.setLayout?.({ width: x.contentRect.width, height: x.contentRect.height });
+            }
+            if (x.target === root.current) {
+              const narrow2 = x.contentRect.width <= 620;
+              setNarrow(narrow2);
+              m.setLayout?.({ narrow: narrow2 });
+            }
           }
         });
         if (box.current) o.observe(box.current);
         if (root.current) o.observe(root.current);
         return () => o.disconnect();
-      }, []);
+      }, [m]);
       useEffect(() => {
         if (!s.panel) return;
         const el = aside.current?.querySelector("input,textarea,button");
@@ -26284,55 +26683,75 @@ canvas.hiddenCanvasElement{display:none!important}
         setEditing(null);
         setError("");
         setMenu(null);
+        setDeleteTarget(null);
+        deleteInFlight.current = false;
       }, [s.path]);
       useEffect(() => {
-        let task, cancel = false;
-        const doc = m.doc(), el = box.current;
-        if (!doc || !canvas.current || !size[0]) return;
+        if (!s.total) return;
+        setZoomVisible(true);
+        clearTimeout(zoomHide.current);
+        zoomHide.current = setTimeout(() => {
+          zoomHide.current = 0;
+          setZoomVisible(false);
+        }, 900);
+        return () => clearTimeout(zoomHide.current);
+      }, [s.path, s.zoom, s.fit]);
+      useEffect(() => {
+        const doc = m.doc(), el = box.current, c = canvas.current;
+        if (!s.visible || !doc || !el || !c || !size[0] || !size[1]) return;
         const before = painted.current, same = before?.doc === doc && before.page === s.page, anchor = { left: el.scrollLeft, top: el.scrollTop, width: before?.width || 1, height: before?.height || 1 };
+        function paint(next) {
+          const width = next.viewport.width, height = next.viewport.height;
+          c.width = next.canvas.width;
+          c.height = next.canvas.height;
+          c.style.width = width + "px";
+          c.style.height = height + "px";
+          c.getContext("2d").drawImage(next.canvas, 0, 0);
+          c.setAttribute("aria-label", "PDF \u7B2C " + next.page + " \u9875");
+          painted.current = { doc, page: next.page, width, height, scale: next.viewport.scale };
+          setFrame({ doc, page: next.page, view: next.viewport, pdfPage: next.pdfPage });
+          const wanted = zoomAnchor.current;
+          if (same && wanted?.doc === doc && wanted.page === next.page) {
+            restoreZoomAnchor(el, c, wanted.anchor);
+            zoomAnchor.current = null;
+          } else if (same) {
+            el.scrollLeft = anchor.left * width / anchor.width;
+            el.scrollTop = anchor.top * height / anchor.height;
+          } else {
+            if (wanted) zoomAnchor.current = null;
+            el.scrollLeft = 0;
+            el.scrollTop = 0;
+          }
+          setRendering(false);
+          setRenderError("");
+          m.painted?.(s.viewRevision);
+        }
+        const prepared = m.frame?.();
+        if (prepared && prepared.doc === doc && prepared.page === s.page && prepared.zoom === s.zoom && prepared.fit === s.fit && prepared.width === size[0] && prepared.height === size[1] && prepared.narrow === narrow) {
+          try {
+            paint(prepared);
+          } catch (e) {
+            setRenderError(e.message);
+            m.painted?.(s.viewRevision, e);
+          }
+          return;
+        }
+        if (!size[0]) return;
+        const controller = new AbortController();
         setRendering(true);
         setRenderError("");
-        async function render() {
-          try {
-            const p = await doc.getPage(s.page);
-            if (cancel) return;
-            const b = p.getViewport({ scale: 1 }), padding = narrow ? 24 : 32, scale = s.fit === "page" ? Math.min((size[0] - padding) / b.width, (size[1] - padding) / b.height) : s.fit === "actual" ? 1 : (size[0] - padding) / b.width, v = p.getViewport({ scale: Math.max(0.1, scale) * (s.zoom || 1) }), ratio = Math.min(globalThis.devicePixelRatio || 1, 2), off = document.createElement("canvas");
-            off.width = Math.ceil(v.width * ratio);
-            off.height = Math.ceil(v.height * ratio);
-            task = p.render({ canvasContext: off.getContext("2d"), viewport: v, transform: [ratio, 0, 0, ratio, 0, 0] });
-            await task.promise;
-            if (cancel) return;
-            const c = canvas.current;
-            c.width = off.width;
-            c.height = off.height;
-            c.style.width = v.width + "px";
-            c.style.height = v.height + "px";
-            c.getContext("2d").drawImage(off, 0, 0);
-            c.setAttribute("aria-label", "PDF \u7B2C " + s.page + " \u9875");
-            painted.current = { doc, page: s.page, width: v.width, height: v.height };
-            setPercent(Math.round(v.scale * 100));
-            setFrame({ doc, page: s.page, view: v, pdfPage: p });
-            if (same) {
-              el.scrollLeft = anchor.left * v.width / anchor.width;
-              el.scrollTop = anchor.top * v.height / anchor.height;
-            } else {
-              el.scrollLeft = 0;
-              el.scrollTop = 0;
-            }
+        void renderPDFPage({ doc, page: s.page, zoom: s.zoom, fit: s.fit, width: size[0], height: size[1], narrow, signal: controller.signal }).then((next) => {
+          if (!controller.signal.aborted) paint(next);
+        }).catch((e) => {
+          if (!controller.signal.aborted && e.name !== "RenderingCancelledException" && e.name !== "AbortError") {
+            zoomAnchor.current = null;
+            setRenderError(e.message || String(e));
             setRendering(false);
-          } catch (e) {
-            if (!cancel && e.name !== "RenderingCancelledException") {
-              setRenderError(e.message || String(e));
-              setRendering(false);
-            }
+            m.painted?.(s.viewRevision, e);
           }
-        }
-        void render();
-        return () => {
-          cancel = true;
-          task?.cancel();
-        };
-      }, [s.path, s.version, s.page, s.zoom, s.fit, m.doc(), size[0], size[1], narrow, revision]);
+        });
+        return () => controller.abort();
+      }, [s.viewRevision, s.visible, s.path, s.version, s.page, s.zoom, s.fit, m.doc(), size[0], size[1], narrow, revision]);
       const submitJump = (e) => {
         e.preventDefault();
         const n = Number(jump.current.value.trim());
@@ -26344,8 +26763,37 @@ canvas.hiddenCanvasElement{display:none!important}
         jump.current.removeAttribute("aria-invalid");
         void work(() => locate(n, { source: "page-input" }));
       };
-      const zoomControls = () => h("div", { className: "rd-group", role: "group", "aria-label": "\u7F29\u653E" }, h("select", { "aria-label": "\u9875\u9762\u7F29\u653E", value: s.fit || "width", disabled: !s.total, onChange: (e) => m.set({ fit: e.target.value, zoom: 1 }) }, h("option", { value: "width" }, "\u9002\u5408\u5BBD\u5EA6"), h("option", { value: "page" }, "\u6574\u9875"), h("option", { value: "actual" }, "100%")), button("\u7F29\u5C0F", () => m.set({ zoom: Math.max(0.5, (s.zoom || 1) - 0.25) }), null, !s.total), h("small", { "aria-label": "\u5B9E\u9645\u7F29\u653E\u6BD4\u4F8B" }, percent === null ? "\u2014" : percent + "%"), button("\u653E\u5927", () => m.set({ zoom: Math.min(3, (s.zoom || 1) + 0.25) }), null, !s.total));
-      const outline = (items, depth = 0) => h("ul", null, (items || []).map((x, i) => h("li", { key: i }, h("div", { className: "rd-row" }, button(x.title || "\u672A\u547D\u540D\u7AE0\u8282", () => work(() => locate(x.page, { source: "outline" })), null, !Number.isInteger(x.page), { className: "rd-item", "aria-current": x.page === s.page ? "page" : void 0 }), Number.isInteger(x.page) && h("small", null, x.page)), x.items?.length && depth < 30 ? h("details", { open: true }, h("summary", null, "\u5B50\u7AE0\u8282"), outline(x.items, depth + 1)) : null)));
+      const logicalZoom = s.fit === "actual" ? s.zoom : frame?.view?.scale || 1;
+      const centerPoint = () => {
+        const r = box.current?.getBoundingClientRect();
+        return r ? { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 } : null;
+      };
+      const captureTarget = (clientX, clientY) => {
+        const now = m.snapshot(), el = box.current, page = canvas.current, doc = m.doc();
+        if (!now.total || !el || !page || !doc) return null;
+        return { doc, page: now.page, anchor: captureZoomAnchor(el, page, clientX, clientY) };
+      };
+      const changeView = (options, point) => {
+        setZoomVisible(true);
+        if (point) {
+          const target = captureTarget(point.clientX, point.clientY);
+          if (target) zoomAnchor.current = target;
+        }
+        return work(() => m.view(options));
+      };
+      const changeZoom = (value) => changeView({ zoom: value }, centerPoint());
+      const fitView = (fit) => changeView({ fit }, centerPoint());
+      const zoomControls = s.total ? [
+        h(ZoomControls, { key: "zoom", className: "rd-doc-zoom", zoom: logicalZoom, fit: { label: "\u9002\u5408\u5BBD\u5EA6", selected: s.fit === "width", onSelect: () => void fitView("width") }, labels: { controls: "\u7F29\u653E", out: "\u7F29\u5C0F", into: "\u653E\u5927", menu: "\u7F29\u653E\u6BD4\u4F8B", value: (value) => Math.round(value) + "%" }, visible: zoomVisible || zoomControlActive || zoomPageActive, onZoom: (value) => void changeZoom(value), onActiveChange: setZoomControlActive }),
+        h("button", { key: "page", type: "button", className: "rd-fit-page", title: "\u6574\u9875\u663E\u793A", "aria-label": "\u6574\u9875\u663E\u793A", "aria-pressed": s.fit === "page", "data-visible": zoomVisible || zoomControlActive || zoomPageActive || void 0, disabled: !s.total, onClick: () => void fitView("page"), onPointerEnter: () => setZoomPageActive(true), onPointerLeave: (e) => {
+          if (document.activeElement !== e.currentTarget) setZoomPageActive(false);
+        }, onFocus: () => setZoomPageActive(true), onBlur: () => setZoomPageActive(false) }, "\u6574\u9875")
+      ] : null;
+      const activeChapter = s.panel === "outline" ? m.activeChapter() : null;
+      const outline = (items, depth = 0) => h("ul", null, (items || []).map((x, i) => h("li", { key: i }, h("div", { className: "rd-row" }, button(x.title || "\u672A\u547D\u540D\u7AE0\u8282", () => work(async () => {
+        await locate(x.page, { source: "outline" });
+        if (narrow) close();
+      }), null, !Number.isInteger(x.page), { className: "rd-item", "aria-current": x === activeChapter ? "page" : void 0 }), Number.isInteger(x.page) && h("small", null, x.page)), x.items?.length && depth < 30 ? h("details", { open: true }, h("summary", null, "\u5B50\u7AE0\u8282"), outline(x.items, depth + 1)) : null)));
       let side = null;
       const picker = h(PDFPicker, { key: sessionId, m, path: s.path, disabled: busy || !!s.loading, choose: (file) => {
         if (file.current) {
@@ -26354,23 +26802,26 @@ canvas.hiddenCanvasElement{display:none!important}
         }
         void work(() => m.open(file.path, () => {
           if (m.snapshot().panel === "open") close();
-          show(sessionId);
+          return show(sessionId);
         }));
       } });
       if (s.panel === "open") side = picker;
       if (s.panel === "outline") side = s.outline?.length ? outline(s.outline) : h("p", { className: "rd-muted" }, busy ? "\u8BFB\u53D6\u76EE\u5F55\u4E2D\u2026" : "\u65E0\u5185\u5D4C\u76EE\u5F55");
       if (s.panel === "bookmarks") side = h("div", null, button("\u65B0\u589E\u4E66\u7B7E", () => {
-        setEditing(null);
+        setEditing({ page: s.page, path: s.path });
         setTitle("\u7B2C " + s.page + " \u9875");
         setNote("");
         m.set({ panel: "save" });
-      }, "bookmark"), s.bookmarks?.length ? s.bookmarks.map((b) => h("article", { key: b.id, className: "rd-result" }, h("div", { className: "rd-row" }, button(b.title + " \xB7 \u7B2C " + b.page + " \u9875", () => work(() => m.run({ action: "bookmark_open", id: b.id }, m.snapshot(), () => show(sessionId))), null, false, { className: "rd-item", "aria-current": b.page === s.page ? "page" : void 0 }), button("\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C", (e) => toggleMenu(b.id, e), "more", false, { "aria-expanded": menu === b.id })), b.note && h("p", { className: "rd-muted" }, b.note))) : h("p", { className: "rd-muted" }, "\u6682\u65E0\u4E66\u7B7E"));
+      }, "bookmark"), s.bookmarks?.length ? s.bookmarks.map((b) => h("article", { key: b.id, className: "rd-result" }, h("div", { className: "rd-row" }, button(b.title + " \xB7 \u7B2C " + b.page + " \u9875", () => work(async () => {
+        await m.run({ action: "bookmark_open", id: b.id }, m.snapshot(), () => show(sessionId));
+        if (narrow) close();
+      }), null, false, { className: "rd-item", "aria-current": b.page === s.page ? "page" : void 0 }), button("\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C", (e) => toggleMenu(b.id, e), "more", false, { "aria-expanded": menu === b.id, "data-bookmark-id": b.id })), b.note && h("p", { className: "rd-muted" }, b.note))) : h("p", { className: "rd-muted" }, "\u6682\u65E0\u4E66\u7B7E"));
       if (s.panel === "save") side = h("form", { onSubmit: (e) => {
         e.preventDefault();
         void work(async () => {
           const target = editing?.path || s.path;
-          await bookmark({ action: editing ? "bookmark_update" : "bookmark_add", id: editing?.id, path: target, title, note });
-          if (m.snapshot().path === target) m.set({ panel: "bookmarks", status: "\u4E66\u7B7E\u5DF2\u4FDD\u5B58" });
+          const saved = await bookmark({ action: editing?.id ? "bookmark_update" : "bookmark_add", id: editing?.id, page: editing?.page, expected: editing?.id ? editing : void 0, path: target, title, note });
+          if (m.snapshot().path === target) m.set({ panel: "bookmarks", status: saved.refreshFailed ? "\u4E66\u7B7E\u5DF2\u4FDD\u5B58\uFF0C\u5217\u8868\u5237\u65B0\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u4E66\u7B7E\u9762\u677F\u3002" : "\u4E66\u7B7E\u5DF2\u4FDD\u5B58" });
           setEditing(null);
         });
       } }, h("label", null, "\u4E66\u7B7E\u6807\u9898", h("input", { "aria-label": "\u4E66\u7B7E\u6807\u9898", value: title, onChange: (e) => setTitle(e.target.value), required: true, maxLength: 200 })), h("label", null, "\u5907\u6CE8\uFF08\u53EF\u9009\uFF09", h("textarea", { "aria-label": "\u4E66\u7B7E\u5907\u6CE8", value: note, onChange: (e) => setNote(e.target.value), rows: 4, maxLength: 2e3 })), h("small", null, "\u6587\u4EF6\u9875\u5E8F \xB7 \u7B2C " + (editing?.page || s.page) + " \u9875"), h("button", { type: "submit", className: "rd-primary", disabled: busy }, "\u4FDD\u5B58\u4E66\u7B7E"));
@@ -26383,10 +26834,22 @@ canvas.hiddenCanvasElement{display:none!important}
         dismissMenu(false);
         m.set({ panel: "save" });
       }), button("\u5220\u9664", () => {
-        const target = m.snapshot();
+        const target = { ...chosen, path: s.path };
         dismissMenu();
-        void work(() => bookmark({ action: "bookmark_remove", id: chosen.id }, target));
+        setDeleteTarget(target);
       }, null, busy));
+      const confirmDelete = () => {
+        const target = deleteTarget;
+        if (!target || busy || deleteInFlight.current) return;
+        deleteInFlight.current = true;
+        void work(async () => {
+          await bookmark({ action: "bookmark_remove", id: target.id }, target);
+          menuTrigger.current = null;
+          closeDeleteConfirm();
+        }).finally(() => {
+          deleteInFlight.current = false;
+        });
+      };
       const keyDown = (e) => {
         if (e.key === "Escape") {
           if (menu) {
@@ -26410,26 +26873,84 @@ canvas.hiddenCanvasElement{display:none!important}
           }
           return;
         }
-        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.target.closest("input,textarea,select,button,summary,[contenteditable]:not([contenteditable=false])") || s.panel || menu || !s.total || s.loading) return;
-        const actions = { ArrowLeft: () => locate(s.page - 1, { source: "keyboard" }), PageUp: () => locate(s.page - 1, { source: "keyboard" }), ArrowRight: () => locate(s.page + 1, { source: "keyboard" }), PageDown: () => locate(s.page + 1, { source: "keyboard" }), Home: () => locate(1, { source: "keyboard" }), End: () => locate(s.total, { source: "keyboard" }), "+": () => m.set({ zoom: Math.min(3, (s.zoom || 1) + 0.25) }), "-": () => m.set({ zoom: Math.max(0.5, (s.zoom || 1) - 0.25) }) };
+        if (e.defaultPrevented || e.altKey || e.isComposing || !e.target.closest?.(".rd-paper") || e.target.closest("input,textarea,select,button,summary,[contenteditable]:not([contenteditable=false])") || s.panel && narrow || menu || !s.total) return;
+        const modifier = e.ctrlKey || e.metaKey, zoomIn = e.key === "+" || modifier && e.key === "=", zoomOut = e.key === "-", reset = modifier && e.key === "0";
+        if (zoomIn || zoomOut || reset) {
+          e.preventDefault();
+          void (reset ? changeZoom(1) : changeZoom(steppedZoom(logicalZoom, zoomOut ? -1 : 1)));
+          return;
+        }
+        if (modifier || e.shiftKey) return;
+        const actions = { ArrowLeft: () => locate(s.page - 1, { source: "keyboard" }), PageUp: () => locate(s.page - 1, { source: "keyboard" }), ArrowRight: () => locate(s.page + 1, { source: "keyboard" }), PageDown: () => locate(s.page + 1, { source: "keyboard" }), Home: () => locate(1, { source: "keyboard" }), End: () => locate(s.total, { source: "keyboard" }) };
         if (actions[e.key]) {
           e.preventDefault();
           void work(actions[e.key]);
         }
       };
+      useEffect(() => {
+        const el = box.current;
+        if (!el) return;
+        let frame2 = 0;
+        const wheel = (e) => {
+          if (!e.ctrlKey) return;
+          const now = m.snapshot();
+          if (!now.visible || !now.total) return;
+          let pending = pendingWheel.current;
+          const current = pending?.zoom ?? (now.fit === "actual" ? now.zoom : painted.current?.scale || 1);
+          const point = pending?.point ?? captureTarget(e.clientX, e.clientY);
+          if (!point) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const zoom = wheelZoom(current, e.deltaY, e.deltaMode, el.clientHeight || 1);
+          if (pending) {
+            pending.zoom = zoom;
+          } else {
+            pending = pendingWheel.current = { zoom, point };
+            const anchor = zoomAnchor.current;
+            if (!anchor || anchor.doc !== point.doc || anchor.page !== point.page) zoomAnchor.current = point;
+          }
+          setZoomVisible(true);
+          if (!frame2) frame2 = requestAnimationFrame(() => {
+            frame2 = 0;
+            const next = pendingWheel.current;
+            pendingWheel.current = null;
+            if (next) void changeView({ zoom: next.zoom });
+          });
+        };
+        el.addEventListener("wheel", wheel, { passive: false });
+        return () => {
+          el.removeEventListener("wheel", wheel);
+          if (frame2) cancelAnimationFrame(frame2);
+          pendingWheel.current = null;
+        };
+      }, [m]);
       const syncFailed = typeof s.syncStatus === "string" ? /error|fail|失败|未同步/i.test(s.syncStatus) : s.syncStatus?.error || s.syncStatus?.status === "error";
+      const deleteModal = deleteTarget && Modal && Button ? h(Modal, { open: true, title: "\u5220\u9664\u4E66\u7B7E", closeLabel: "\u5173\u95ED", onClose: closeDeleteConfirm, description: "\u6B64\u64CD\u4F5C\u5C06\u5220\u9664\u8BE5\u4E66\u7B7E\u3002", footer: h("div", { className: "rd-row" }, h(Button, { variant: "outline", onClick: closeDeleteConfirm }, "\u53D6\u6D88"), h(Button, { variant: "primary", disabled: busy || deleteInFlight.current, onClick: confirmDelete }, busy || deleteInFlight.current ? "\u5220\u9664\u4E2D\u2026" : "\u5220\u9664")) }, h("p", null, deleteTarget.title + " \xB7 \u7B2C " + deleteTarget.page + " \u9875")) : null;
       return h("section", { ref: root, className: "rd", "aria-label": "PDF \u9605\u8BFB\u5668", onKeyDown: keyDown }, h("style", null, css + layerCSS), h("div", { className: "rd-bar", role: "toolbar", "aria-label": "\u9605\u8BFB\u64CD\u4F5C" }, h("form", { className: "rd-group", onSubmit: submitJump, "aria-label": "\u9875\u7801\u5BFC\u822A" }, button("\u4E0A\u4E00\u9875", () => work(() => locate(s.page - 1, { source: "toolbar" })), "prev", !s.total || s.page === 1), h("input", { key: s.path, ref: jump, className: "rd-page", "aria-label": "\u9875\u7801", defaultValue: s.page, inputMode: "numeric", onBlur: () => {
         if (jump.current) {
           jump.current.value = m.snapshot().page;
           jump.current.removeAttribute("aria-invalid");
         }
-      }, disabled: !s.total }), h("small", null, "/ " + s.total), button("\u4E0B\u4E00\u9875", () => work(() => locate(s.page + 1, { source: "toolbar" })), "next", !s.total || s.page === s.total)), !narrow && h("div", { className: "rd-group rd-zoom" }, zoomControls()), h("div", { className: "rd-group rd-tools", role: "group", "aria-label": "\u9605\u8BFB\u8F85\u52A9" }, button("\u5207\u6362 PDF", (e) => panel("open", e), "open", !s.total, { "aria-pressed": s.panel === "open" }), button("\u76EE\u5F55", (e) => {
+      }, disabled: !s.total }), h("small", null, "/ " + s.total), button("\u4E0B\u4E00\u9875", () => work(() => locate(s.page + 1, { source: "toolbar" })), "next", !s.total || s.page === s.total)), h("div", { className: "rd-group rd-tools", role: "group", "aria-label": "\u9605\u8BFB\u8F85\u52A9" }, button("\u5207\u6362 PDF", (e) => panel("open", e), "open", !s.total, { "aria-pressed": s.panel === "open" }), button("\u76EE\u5F55", (e) => {
         panel("outline", e);
         if (s.panel !== "outline") void work(() => m.outline?.());
       }, "outline", !s.total, { "aria-pressed": s.panel === "outline" }), button("\u4E66\u7B7E", (e) => {
         panel("bookmarks", e);
         if (s.panel !== "bookmarks") void work(bookmarks);
-      }, "bookmark", !s.total, { "aria-pressed": s.panel === "bookmarks" }))), popup && h("div", { className: "rd-menu", ref: menuBox, role: "dialog", "aria-label": "\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C" }, popup), h("div", { className: "rd-main" }, side && h("div", { className: "rd-mask", "aria-hidden": true, onClick: close }), side && h("aside", { ref: aside, className: "rd-side", "aria-label": "\u9605\u8BFB\u8F85\u52A9\u9762\u677F", role: narrow ? "dialog" : void 0, "aria-modal": narrow || void 0 }, h("header", { className: "rd-row" }, h("h3", null, { open: "\u5DE5\u4F5C\u533A PDF", outline: "\u76EE\u5F55", bookmarks: "\u4E66\u7B7E", save: editing ? "\u7F16\u8F91\u4E66\u7B7E" : "\u4FDD\u5B58\u4F4D\u7F6E" }[s.panel]), button("\u5173\u95ED\u9762\u677F", close, "close")), side), h("div", { ref: box, className: "rd-paper", tabIndex: 0, "aria-label": "\u9605\u8BFB\u9875\u9762", "aria-busy": !!s.loading || rendering }, s.total ? h("div", { className: "rd-sheet" }, h("canvas", { ref: canvas, role: "img", "aria-label": "PDF \u7B2C " + s.page + " \u9875" }), frame && frame.doc === m.doc() && frame.page === s.page && h(Layer, { key: s.path + s.page, m, s, frame })) : h("div", { className: "rd-empty" }, icon("book"), h("h2", null, "\u5F00\u59CB\u9605\u8BFB"), h("p", { className: "rd-muted" }, "\u9009\u62E9\u4E00\u4EFD PDF\uFF0C\u6216\u544A\u8BC9 AI \u4F60\u60F3\u8BFB\u54EA\u4E00\u4EFD\u3002"), picker))), h("footer", { className: "rd-foot", role: "status", "aria-live": "polite" }, h("span", { className: "rd-status " + (error || renderError ? "rd-error" : "rd-muted") }, error || renderError || (s.loading ? "\u6253\u5F00\u4E2D\u2026" : rendering ? "\u52A0\u8F7D\u9875\u9762\u4E2D\u2026" : s.status || (s.total ? "\u7B2C " + s.page + " \u9875" + (s.pageLabels?.[s.page - 1] ? " \xB7 \u5370\u5237\u9875\u7801 " + s.pageLabels[s.page - 1] : "") + " \xB7 \u6587\u4EF6\u9875\u5E8F" + (s.locationNotice ? " \xB7 " + s.locationNotice : "") : ""))), renderError && button("\u91CD\u8BD5\u6E32\u67D3", () => setRevision((n) => n + 1)), syncFailed && button("\u91CD\u8BD5\u540C\u6B65", () => work(() => m.retrySync?.())), s.loading && button("\u53D6\u6D88\u6253\u5F00", () => m.cancelOpen?.()), error && button("\u6E05\u9664\u63D0\u793A", () => setError(""))));
+      }, "bookmark", !s.total, { "aria-pressed": s.panel === "bookmarks" }))), popup && h("div", { className: "rd-menu", ref: menuBox, role: "dialog", "aria-label": "\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C" }, popup), h("div", { className: "rd-main" }, side && h("div", { className: "rd-mask", "aria-hidden": true, onClick: close }), side && h("aside", { ref: aside, className: "rd-side", "aria-label": "\u9605\u8BFB\u8F85\u52A9\u9762\u677F", role: narrow ? "dialog" : void 0, "aria-modal": narrow || void 0 }, h("header", { className: "rd-row" }, h("h3", null, { open: "\u5DE5\u4F5C\u533A PDF", outline: "\u76EE\u5F55", bookmarks: "\u4E66\u7B7E", save: editing?.id ? "\u7F16\u8F91\u4E66\u7B7E" : "\u4FDD\u5B58\u4F4D\u7F6E" }[s.panel]), button("\u5173\u95ED\u9762\u677F", close, "close")), side), h("div", { ref: box, className: "rd-paper", tabIndex: 0, "aria-label": "\u9605\u8BFB\u9875\u9762", "aria-busy": !!s.loading || s.pagePending || rendering, onPointerDown: (e) => {
+        if (!e.target.closest("input,textarea,select,button,summary,[contenteditable]:not([contenteditable=false])")) e.currentTarget.focus({ preventScroll: true });
+      }, onPointerMove: (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const near = r.bottom - e.clientY <= 96;
+        if (near) {
+          clearTimeout(zoomHide.current);
+          setZoomVisible(true);
+        } else setZoomVisible(false);
+      }, onPointerLeave: () => {
+        clearTimeout(zoomHide.current);
+        zoomHide.current = 0;
+        if (!zoomControlActive && !zoomPageActive) setZoomVisible(false);
+      } }, s.total ? h("div", { ref: sheet, className: "rd-sheet" }, h("canvas", { ref: canvas, role: "img", "aria-label": "PDF \u7B2C " + s.page + " \u9875" }), frame && frame.doc === m.doc() && frame.page === s.page && h(Layer, { key: s.path + s.page, m, s, frame })) : h("div", { className: "rd-empty" }, icon("book"), h("h2", null, "\u5F00\u59CB\u9605\u8BFB"), h("p", { className: "rd-muted" }, "\u9009\u62E9\u4E00\u4EFD PDF\uFF0C\u6216\u544A\u8BC9 AI \u4F60\u60F3\u8BFB\u54EA\u4E00\u4EFD\u3002"), picker)), h("div", { className: "rd-zoom-float" }, zoomControls)), h("footer", { className: "rd-foot", role: "status", "aria-live": "polite" }, h("span", { className: "rd-status " + (error || renderError ? "rd-error" : "rd-muted") }, [error || renderError || (s.loading ? "\u6253\u5F00\u4E2D\u2026" : rendering || s.pagePending ? "\u52A0\u8F7D\u9875\u9762\u4E2D\u2026" : s.status || s.locationNotice), s.total ? "\u7B2C " + s.page + " \u9875" + (s.pageLabels?.[s.page - 1] ? " \xB7 \u5370\u5237\u9875\u7801 " + s.pageLabels[s.page - 1] : "") + " \xB7 \u6587\u4EF6\u9875\u5E8F" : ""].filter(Boolean).join(" \xB7 ")), s.canRetryRender && button("\u91CD\u8BD5\u6E32\u67D3", () => work(() => m.retryRender())), renderError && button("\u91CD\u8BD5\u6E32\u67D3", () => setRevision((n) => n + 1)), syncFailed && button("\u91CD\u8BD5\u540C\u6B65", () => work(() => m.retrySync?.())), s.loading && button("\u53D6\u6D88\u6253\u5F00", () => m.cancelOpen?.()), error && button("\u6E05\u9664\u63D0\u793A", () => setError(""))), deleteModal);
     };
   }
 
@@ -26462,22 +26983,43 @@ canvas.hiddenCanvasElement{display:none!important}
   // client.js
   GlobalWorkerOptions.workerSrc = "/ka-reading-worker";
   window.__ModuleLoader__.load({ id: "dsh-reading", factory(require2) {
-    const { createElement: h, useEffect, useSyncExternalStore } = require2("react"), models = /* @__PURE__ */ new Map();
+    const { createElement: h, useEffect, useSyncExternalStore } = require2("react"), { ZoomControls, Modal, Button } = require2("@deepseek-ai/dsh-client-ui-primitives/client"), models = /* @__PURE__ */ new Map();
     function model(sid) {
       if (models.has(sid)) return models.get(sid);
+      const request = (action, data = {}, signal) => fetch("/ka-reading", { signal, method: "POST", headers: { "Content-Type": "application/json", "X-KA-Reading": "1" }, body: JSON.stringify({ sessionId: sid, action, ...data }) });
       const call = async (action, data = {}, signal) => {
-        const r = await fetch("/ka-reading", { signal, method: "POST", headers: { "Content-Type": "application/json", "X-KA-Reading": "1" }, body: JSON.stringify({ sessionId: sid, action, ...data }) });
+        const r = await request(action, data, signal);
         if (!r.ok) throw Error("\u9605\u8BFB\u8FDE\u63A5\u5931\u8D25");
         const v = await r.json();
         if (v.error) throw Error(v.error);
         return v;
       };
-      const load = async (path) => {
-        const v = await call("load", { path });
-        const doc = await getDocument({ data: Uint8Array.from(atob(v.data), (c) => c.charCodeAt(0)), isEvalSupported: false }).promise;
-        return { doc, version: v.version, path: v.path };
+      const decode = (value) => value === null ? "" : decodeURIComponent(value);
+      const load = async (path, signal) => {
+        const r = await request("load", { path }, signal);
+        if (!r.ok) throw Error("\u9605\u8BFB\u8FDE\u63A5\u5931\u8D25");
+        if (r.headers.get("content-type")?.split(";")[0] !== "application/pdf") {
+          const v = await r.json();
+          throw Error(v.error || "\u65E0\u6CD5\u6253\u5F00 PDF");
+        }
+        const data = new Uint8Array(await r.arrayBuffer()), task = getDocument({ data, isEvalSupported: false });
+        const abort = () => {
+          void task.destroy().catch(() => {
+          });
+        };
+        signal?.addEventListener("abort", abort, { once: true });
+        if (signal?.aborted) abort();
+        try {
+          const doc = await task.promise;
+          return { doc, version: decode(r.headers.get("x-ka-reading-version")), path: decode(r.headers.get("x-ka-reading-path")) || path };
+        } finally {
+          signal?.removeEventListener("abort", abort);
+        }
       };
-      const m = createReaderModel({ call, load });
+      const paint = createPaintMonitor();
+      const m = createReaderModel({ call, load, present: paint.wait, render: (request2) => renderPDFPage(request2) });
+      m.painted = paint.report;
+      m.subscribe(() => paint.invalidate(m.snapshot().viewRevision));
       models.set(sid, m);
       return m;
     }
@@ -26495,7 +27037,7 @@ canvas.hiddenCanvasElement{display:none!important}
           let stopped = false, timer;
           const active = () => !stopped;
           const reveal = () => {
-            if (!stopped) show(sessionId);
+            if (!stopped) return show(sessionId);
           };
           async function poll() {
             try {
@@ -26541,15 +27083,27 @@ canvas.hiddenCanvasElement{display:none!important}
         }, [sessionId]);
         return null;
       }
-      const Body = createReaderUI(require2("react"), model, show, TextLayer);
+      const Body = createReaderUI(require2("react"), ZoomControls, model, show, TextLayer, { Modal, Button });
       slot("conversation.session.header.actions", { id: key }, Entry);
       slot("conversation.hero.options", { id: key }, Entry);
       slot("sidebar.right.pane.tab", { key }, Body);
       slot("sidebar.right.pane.tab.title", { key }, ({ sessionId }) => {
         const m = model(sessionId), s = useSyncExternalStore(m.subscribe, m.snapshot);
-        return h("span", null, s.path.split(/[\/]/).pop() || "\u9605\u8BFB");
+        return h("span", { title: s.path }, s.path.split(/[\/]/).pop() || "\u9605\u8BFB");
       });
-      slot("sidebar.right.tab.document.actions", { id: key }, ({ sessionId, absolutePath }) => /.pdf$/i.test(absolutePath) ? h("button", { type: "button", title: "\u5728\u9605\u8BFB\u5DE5\u4F5C\u533A\u6253\u5F00 PDF", "aria-label": "\u9605\u8BFB PDF", style: { font: "inherit", color: "inherit", background: "transparent", border: 0, borderRadius: 8, padding: "6px 10px", cursor: "pointer" }, onClick: () => void model(sessionId).open(absolutePath, () => show(sessionId)).catch((e) => model(sessionId).set({ status: e.message })) }, "\u9605\u8BFB") : null);
+      slot("sidebar.right.tab.document.actions", { id: key }, ({ sessionId, absolutePath }) => /\.pdf$/i.test(absolutePath) ? h("button", { type: "button", title: "\u5728\u9605\u8BFB\u5DE5\u4F5C\u533A\u6253\u5F00 PDF", "aria-label": "\u9605\u8BFB PDF", style: { font: "inherit", color: "inherit", background: "transparent", border: 0, borderRadius: 8, padding: "6px 10px", cursor: "pointer" }, onClick: async (e) => {
+        const button = e.currentTarget;
+        button.disabled = true;
+        try {
+          await model(sessionId).open(absolutePath, () => show(sessionId));
+        } catch (error) {
+          model(sessionId).set({ status: error.message });
+          button.title = error.message;
+          button.textContent = "\u6253\u5F00\u5931\u8D25\uFF0C\u91CD\u8BD5";
+        } finally {
+          button.disabled = false;
+        }
+      } }, "\u9605\u8BFB") : null);
     } };
   } });
 })();

@@ -1,0 +1,36 @@
+id: reading-RD-02-page-queries
+level: L4
+title: RD-02 真实模型按页读取且保持视图
+plugins: [reading]
+covers: [RD-02]
+fixtures: [rd-pages.pdf]
+steps:
+  - say: 请打开 rd-pages.pdf 第 10 页。
+    expect:
+      tools:
+        - {name: reading_document, args: {action: open, path: rd-pages.pdf, page: 10}, result_contains: ['"page":10']}
+      ui:
+        - {role: img, name: PDF 第 10 页}
+        - {role: textbox, name: 页码, value: 10}
+  - say: 请读取并解释这一页并给出唯一页面标记，页面不要移动。
+    expect:
+      answer_page: 10
+      stable_view: true
+      ui:
+        - {role: img, name: PDF 第 10 页}
+        - {role: textbox, name: 页码, value: 10}
+  - say: 请读取上一页并说明其中的唯一页面标记，页面不要移动。
+    expect:
+      answer_page: 9
+      stable_view: true
+      ui:
+        - {role: img, name: PDF 第 10 页}
+        - {role: textbox, name: 页码, value: 10}
+  - say: 请读取第 30 页并说明其中的唯一页面标记，页面仍然不要移动。
+    expect:
+      answer_page: 30
+      stable_view: true
+      ui:
+        - {role: img, name: PDF 第 10 页}
+        - {role: textbox, name: 页码, value: 10}
+      unchanged: [rd-pages.pdf]

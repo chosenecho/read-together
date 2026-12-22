@@ -36,7 +36,7 @@ test('relativeName returns workspace-relative paths and normalizes separators',(
  assert.equal(relativeName('/work','/work/books/a.pdf'),'books/a.pdf')
  assert.equal(relativeName({displayPath:'C:\\work'},{displayPath:'C:\\work\\books\\a.pdf'}),'books/a.pdf')
  assert.equal(relativeName('/work/',{displayPath:'/work/a.pdf'}),'a.pdf')
- assert.equal(relativeName('/work',{displayPath:'/elsewhere/a.pdf'}),'/elsewhere/a.pdf')
+ assert.throws(()=>relativeName('/work',{displayPath:'/elsewhere/a.pdf'}),/工作区/)
 })
 
 test('writePolicy resolves the session sandbox policy when present',()=>{
@@ -56,11 +56,12 @@ function pdfFixture(entries){
  }
 }
 
-test('readPDF returns base64 and version for a workspace PDF',async()=>{
+test('readPDF returns binary bytes and version for a workspace PDF',async()=>{
  const ctx={workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})},fs:pdfFixture({'/work/book.pdf':{bytes:Buffer.from('%PDF-1.7\nbody'),version:'v1'}})}
  const out=await readPDF(ctx,'s','book.pdf')
  assert.equal(out.version,'v1')
- assert.equal(Buffer.from(out.data,'base64').toString(),'%PDF-1.7\nbody')
+ assert.ok(Buffer.isBuffer(out.data))
+ assert.deepEqual(out.data,Buffer.from('%PDF-1.7\nbody'))
 })
 
 test('readPDF enforces the workspace boundary and the 64 MiB limit',async()=>{
@@ -81,11 +82,11 @@ test('readPDF rejects non-PDF bytes and files that change while reading',async()
 test('missing file returns clear error',async()=>{const ctx={workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})},fs:pdfFixture({})};await assert.rejects(readPDF(ctx,'s','missing.pdf'),/找不到 PDF/)});
 
 test('readPDF requires a workspace file and accepts the exact 64 MiB limit',async()=>{
- const fs=pdfFixture({'/work/folder.pdf':{type:'directory',bytes:Buffer.from('%PDF-1.7\n')},'/work/limit.pdf':{bytes:Buffer.from('%PDF-1.7\n'),size:64*1024*1024}})
+ const bytes=Buffer.alloc(64*1024*1024);bytes.write('%PDF-1.7');bytes[bytes.length-1]=42; const fs=pdfFixture({'/work/folder.pdf':{type:'directory',bytes:Buffer.from('%PDF-1.7\n')},'/work/limit.pdf':{bytes,size:bytes.length}})
  const ctx={workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})},fs}
  await assert.rejects(readPDF(ctx,'s','folder.pdf'),/PDF/)
  const limited=await readPDF(ctx,'s','limit.pdf')
- assert.equal(Buffer.from(limited.data,'base64').toString(),'%PDF-1.7\n')
+ assert.equal(limited.data.length,bytes.length); assert.equal(limited.data.at(-1),42)
  const noScope={workspaceFiles:{scopeOf:async()=>null},fs}
  await assert.rejects(readPDF(noScope,'s','limit.pdf'),/PDF/)
 })

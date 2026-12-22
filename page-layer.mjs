@@ -21,6 +21,10 @@ export function makePanels(React,TextLayer){
    async function render(){
     const content=await frame.pdfPage.getTextContent()
     if(cancelled)return
+    if(!content.items?.some(item=>item.str?.trim())){
+     m.set({status:'这一页没有可提取的文字。'})
+     return
+    }
     layer=new TextLayer({textContentSource:content,container:node,viewport:v})
     await layer.render()
    }

@@ -1,0 +1,47 @@
+id: reading-RD-04-bookmark-session
+level: L4
+title: RD-04 同一工作区新会话管理唯一书签
+plugins: [reading]
+covers: [RD-04]
+fixtures: [rd-pages.pdf]
+steps:
+  - say: 请打开 rd-pages.pdf 第 12 页，并添加标题为“RD唯一书签”、备注为“跨会话验收”的书签。
+    expect:
+      tools:
+        - {name: reading_document, args: {action: bookmark_add}, result_contains: ['RD唯一书签', '跨会话验收', '"page":12']}
+      files:
+        .dsh-reading-bookmarks.json: {contains: [RD唯一书签, 跨会话验收]}
+      ui:
+        - {role: img, name: PDF 第 12 页}
+        - {role: textbox, name: 页码, value: 12}
+      unchanged: [rd-pages.pdf]
+  - do:
+      - {click: {role: button, name: 书签}}
+      - {click: {role: button, name: 书签更多操作}}
+      - {click: {role: button, name: 编辑}}
+      - {fill: {role: textbox, name: 书签备注, value: 面板修改后的备注}}
+      - {click: {role: button, name: 保存书签}}
+    expect:
+      ui:
+        - {role: button, name: RD唯一书签 · 第 12 页}
+      files:
+        .dsh-reading-bookmarks.json: {bookmark: {path: rd-pages.pdf, page: 12, title: RD唯一书签, note: 面板修改后的备注}}
+  - do:
+      - {new_session: true}
+  - say: 请打开工作区里名叫“RD唯一书签”的书签，告诉我备注内容。
+    expect:
+      live_reply_patterns: [面板修改后的备注]
+      ui:
+        - {role: img, name: PDF 第 12 页}
+        - {role: textbox, name: 页码, value: 12}
+      unchanged: [rd-pages.pdf, .dsh-reading-bookmarks.json]
+  - say: 请删除刚才打开的“RD唯一书签”。
+    expect:
+      files:
+        .dsh-reading-bookmarks.json: {absent: [RD唯一书签]}
+      unchanged: [rd-pages.pdf]
+  - do:
+      - {click: {role: button, name: 书签}}
+    expect:
+      ui:
+        - {role: button, name: RD唯一书签 · 第 12 页, state: hidden}

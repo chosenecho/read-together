@@ -88,7 +88,10 @@ test('request bodies survive multibyte UTF-8 split across chunks', async () => {
   const res = await httpPost(host.handler, null, {chunks: [bytes.subarray(0, split + 1), bytes.subarray(split + 1, split + 2), bytes.subarray(split + 2)]})
   assert.equal(res.status, 200)
   assert.deepEqual(res.json, {ok: true})
-  assert.deepEqual(JSON.parse(host.contextText({id: 'synthetic'}).replace(/^Current PDF at user message: /, '')), {path, page: 2})
+  const session={id:'synthetic'},message={id:'m',source:{kind:'user'}}
+  host.emit('agent/inbox/inserted',{agent:{session},message})
+  host.emit('agent/inbox/claimed',{agent:{session},message,turn:1})
+  assert.deepEqual(JSON.parse(host.contextText(session).split('\n')[1]), [{path,page:2}])
 })
 
 test('request bodies are limited to 14,000,000 UTF-8 bytes across chunks', async () => {
@@ -158,20 +161,21 @@ test('view snapshots feed context and load follows the minimal closed loop', asy
   let res = await send({action: 'view', path: 'book.pdf', page: 2, total: 5, version: 'v1', visible: true, viewRevision: 4, selection: {page: 2, kind: 'text'}, activeMark: 'mark-1', junk: 'ignored'})
   assert.deepEqual(res.json, {ok: true})
   assert.equal(res.headers['cache-control'], 'no-store')
-  assert.deepEqual(JSON.parse(host.contextText({id: 'synthetic'}).replace(/^Current PDF at user message: /, '')), {path: 'book.pdf', page: 2})
-  host.emit('agent/inbox/claimed', {agent: {session}, message: {source: {kind: 'user'}}})
+  assert.equal(host.contextText(session),'')
+  const message={id:'m',source:{kind:'user'}}
+  host.emit('agent/inbox/inserted', {agent: {session}, message})
+  host.emit('agent/inbox/claimed', {agent: {session}, message, turn:1})
+  assert.deepEqual(JSON.parse(host.contextText(session).split('\n')[1]), [{path: 'book.pdf', page: 2}])
   await send({action: 'view', path: 'book.pdf', page: 3, total: 5, version: 'v1', visible: false, viewRevision: 5, selection: {page: 3, kind: 'area'}})
-  assert.deepEqual(JSON.parse(host.contextText(session).replace(/^Current PDF at user message: /, '')), {path: 'book.pdf', page: 2})
+  assert.equal(host.contextText(session),'')
   assert.equal(host.contextText({id: 'other'}), '')
-  host.emit('agent/inbox/claimed', {agent: {session}, message: {source: {kind: 'user'}}})
-  assert.equal(host.contextText(session), '')
-  host.emit('agent/inbox/claimed', {agent: {session}, message: {source: {kind: 'assistant'}}})
-  assert.equal(host.contextText(session), '')
 
-  const loaded = (await send({action: 'load', path: 'book.pdf'})).json
-  assert.equal(loaded.path, 'book.pdf')
-  assert.equal(loaded.version, 'v1')
-  assert.equal(Buffer.from(loaded.data, 'base64').toString(), '%PDF-1.7\nbody')
+  const loaded = await send({action: 'load', path: 'book.pdf'})
+  assert.equal(loaded.headers['content-type'], 'application/pdf')
+  assert.equal(Number(loaded.headers['content-length']), pdf.length)
+  assert.equal(decodeURIComponent(loaded.headers['x-ka-reading-path']), 'book.pdf')
+  assert.equal(decodeURIComponent(loaded.headers['x-ka-reading-version']), 'v1')
+  assert.deepEqual(loaded.raw, pdf)
   assert.match((await send({action: 'load', path: '..\\secret.pdf'})).json.error, /PDF/)
   assert.deepEqual((await httpPost(host.handler, {sessionId: 'other', action: 'load', path: 'book.pdf'})).json, {error: '工作区不可用'})
 })
@@ -228,6 +232,10 @@ test('lost poll, claim and ack responses do not lose or replay a reading operati
   const host = createHost({workspaceFiles: {scopeOf: async () => true}})
   const sessionId = 'synthetic', controller = new AbortController()
   t.after(() => controller.abort())
+  await postAction(host.handler,sessionId,'view',{path:'book.pdf',page:2,total:5,version:'v1',visible:true,viewRevision:1})
+  const session={id:sessionId},message={id:'m',source:{kind:'user'}}
+  host.emit('agent/inbox/inserted',{agent:{session},message})
+  host.emit('agent/inbox/claimed',{agent:{session},message,turn:1})
   const pending = host.tool.execute({action: 'bookmark_add'}, {agent: {session: {id: sessionId}}, signal: controller.signal})
   const post = async (action, data = {}) => (await postAction(host.handler, sessionId, action, data)).json
   const job = await post('poll'), id = job.id

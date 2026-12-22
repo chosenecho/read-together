@@ -1,0 +1,27 @@
+id: reading-P03-manual-before-ask
+level: L3
+title: 手动翻页后按发言时位置取上一页
+plugins: [reading]
+covers: [P03]
+fixtures: [reading-demo.pdf]
+steps:
+  - say: 打开 reading-demo.pdf 第二页。
+    script:
+      - {tool: reading_document, args: {action: open, path: reading-demo.pdf, page: 2}}
+    expect:
+      ui:
+        - {role: textbox, name: 页码, value: 2}
+  - do:
+      - {click: {role: button, name: 下一页}}
+    expect:
+      ui:
+        - {role: textbox, name: 页码, value: 3}
+  - say: 把前面一页翻译一下。
+    script:
+      - {tool: reading_document, args: {action: pages, relative: -1}}
+    expect:
+      tools:
+        - {name: reading_document, args: {action: pages, relative: -1}, result_contains: ['"page":2', 'The Ferry and the Bridge']}
+      ui:
+        - {role: textbox, name: 页码, value: 3}
+      unchanged: [reading-demo.pdf]

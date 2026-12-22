@@ -1,4 +1,5 @@
 ﻿id: reading-P01-open-page
+level: L3
 title: 打开文字型 PDF 的指定页，再手动翻页
 plugins: [reading]
 covers: [P01]

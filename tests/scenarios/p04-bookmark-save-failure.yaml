@@ -1,0 +1,35 @@
+id: reading-P04-bookmark-save-failure
+level: L3
+title: 书签保存失败时保留编辑输入
+plugins: [reading]
+covers: [P04]
+fixtures: [reading-demo.pdf]
+steps:
+  - say: 打开 reading-demo.pdf 第二页。
+    script:
+      - {tool: reading_document, args: {action: open, path: reading-demo.pdf, page: 2}}
+    expect:
+      ui:
+        - {role: img, name: PDF 第 2 页}
+  - do:
+      - {click: {role: button, name: 书签}}
+      - {click: {role: button, name: 新增书签}}
+      - {fill: {role: textbox, name: 书签标题, value: 仍然保留的标题}}
+      - {fill: {role: textbox, name: 书签备注, value: 仍然保留的备注}}
+      - {write_file: {path: .dsh-reading-bookmarks.json, content: '{broken bookmark json'}}
+      - {click: {role: button, name: 保存书签}}
+    expect:
+      ui:
+        - {role: textbox, name: 书签标题, value: 仍然保留的标题}
+        - {role: textbox, name: 书签备注, value: 仍然保留的备注}
+      files:
+        .dsh-reading-bookmarks.json: {equals: '{broken bookmark json'}
+      unchanged: [reading-demo.pdf]
+  - do:
+      - {write_file: {path: .dsh-reading-bookmarks.json, content: '[]'}}
+      - {click: {role: button, name: 保存书签}}
+    expect:
+      ui:
+        - {role: button, name: 仍然保留的标题 · 第 2 页}
+      files:
+        .dsh-reading-bookmarks.json: {bookmark: {path: reading-demo.pdf, title: 仍然保留的标题, page: 2, note: 仍然保留的备注}}

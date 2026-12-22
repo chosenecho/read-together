@@ -10,9 +10,9 @@
 
 ## 插件简介
 
-dsh-reading 是 Harness 的轻量 PDF 阅读插件。它给普通对话补上一双看文字型 PDF 的眼睛，再加一个简单的阅读面板：你可以让对话按需阅读当前页原文，也可以让模型翻页或管理书签。它不是 PDF 工具箱，不提供书内搜索、高亮批注、导出或读图识别。
+dsh-reading 是 Harness 的轻量 PDF 阅读插件。它给普通对话补上一双看文字型 PDF 的眼睛，再加一个简单的阅读面板：你翻到哪一页，AI 就能按需读那一页的原文；只有你明确让它翻页时它才翻。它不是 PDF 工具箱，不提供书内搜索、高亮批注、导出或读图识别。
 
-[产品设计与行为规范](docs/product-design.md)定义 0.3.0 的范围与行为；[开发方案](docs/development-plan.md)记录实现、数据与维护约定。下文介绍 0.3.0 的使用方法。
+下文说明 0.3.0 的用法。开发设计见[产品需求](docs/PRD.md)、[架构](docs/architecture.md)、[界面](docs/ui-design.md)和[测试与验收](docs/testing.md)。
 
 ## 安装
 
@@ -45,11 +45,10 @@ dsh plugin --profile web add github:ChosenEcho/read-together
 ## 主要能力
 
 - **打开与阅读**：在阅读面板里选择或切换工作区 PDF；按文件名或目录过滤列表（只过滤文件，不搜索正文）；翻页、输入文件页序、调整缩放、查看内嵌目录并跳页。
-- **按需取文字**：`reading_document` 的 `pages` 按需读取当前 PDF 的一页文字，一次一页，单页最多 20000 个字符（超出会截断并标明）。取页不移动你的阅读位置；默认读你本轮发言时正在看的那一页，`relative` 接受任意整数偏移，超出文档范围时裁剪到第一页或最后一页。
-- **翻页**：`navigate` 移动阅读面板；`page` 是绝对文件页序，超出范围会报错并停在原页，`relative` 则裁剪到第一页或最后一页。`pages` 只读取内容，不移动当前页。
-- **书签**：在面板里新增、编辑、删除、点击跳转，也可以通过对话添加、列出、打开、删除、修改书签。书签跨会话保存在工作区，不改原 PDF。
+- **按需取文字**：只有你提问后，模型才用 `reading_document` 的 `pages` 读取当前 PDF 的一页文字，一次一页，单页最多 20000 个字符（超出会截断并标明）。取页只读，不移动你的阅读位置。`pages` 默认读你本轮发言时正在看的那一页；“前面一页”“后面一页”这类相对说法由插件按发言时的位置解析。
+- **明确才翻页**：只有你说“翻到下一页”“翻到第 10 页”等明确要求时，`navigate` 才移动阅读面板；越界会说明并停在原页。普通提问如“第 10 页讲了什么”只读取内容，不改变当前页。
+- **书签**：在面板里新增、编辑、删除、点击跳转，或在对话里明确要求添加、列出、打开、删除、修改书签。书签跨会话保存在工作区，不改原 PDF。
 - **模型知道得很少**：常驻上下文只有当前 PDF 的工作区相对路径和你发言时的文件页序；收起后不提供当前页。总页数、页码标签、目录、版本等内部信息不交给模型。
-- **精简的模型侧说明**：系统提示只保留一句英文简介，工具 description 用英文紧凑列出动作、参数和返回规则；不写行为约束，让模型自行判断是否需要翻页。
 
 ## 数据与升级
 
@@ -60,7 +59,7 @@ dsh plugin --profile web add github:ChosenEcho/read-together
 
 ## 兼容性与限制
 
-仅支持 PDF，不支持 EPUB、网页、密码 PDF、OCR、读图识别、书内搜索、批注或 PDF 导出；不跨设备同步位置。模型辅助阅读使用当前 Harness 会话，阅读面板需保持在线。运行环境见 [package.json](package.json) 的 `engines`（Node.js ≥24，Harness ≥0.3.0-rc.3）。本轮实跑的是 Node 单元测试与宿主 HTTP 契约测试（`npm test`，8 个文件 69 项）；try-together L3 剧本场景（P01–P03）是审计前已有的历史记录，本轮修改后未重跑 L2/L3，因此不能作为当前代码的通过证据。Desktop、真实模型体验需另行验证。
+仅支持 PDF，不支持 EPUB、网页、密码 PDF、OCR、读图识别、书内搜索、批注或 PDF 导出；不跨设备同步位置。模型辅助阅读使用当前 Harness 会话，阅读面板需保持在线。运行环境见 [package.json](package.json) 的 `engines`（Node.js ≥24，Harness ≥0.3.0-rc.3）。`npm test` 当前包含 13 个文件 103 项测试；本仓的 DSH L3 剧本回归覆盖 P01–P04，共 10 个场景。第五阶段的真实模型和 Desktop 验收结果见[验收记录](docs/acceptance.md)。
 
 ## 开发与测试
 
@@ -72,7 +71,7 @@ npm run build
 npm test
 ```
 
-`npm run build` 用 esbuild 从 `client.js` 重建 `bundle.js`，并从 `pdfjs-dist` 复制 `pdf.worker.mjs` 和 `PDFJS-LICENSE`；修改客户端或升级 PDF.js 后请提交更新后的这三个文件。`npm test` 运行 `node --test *.test.mjs`，当前 8 个测试文件共 69 项。运行时依赖只有 `pdfjs-dist`；结构、接口和维护约束见[开发方案](docs/development-plan.md)。
+`npm run build` 用 esbuild 从 `client.js` 重建 `bundle.js`，并从 `pdfjs-dist` 复制 `pdf.worker.mjs` 和 `PDFJS-LICENSE`；修改客户端或升级 PDF.js 后请提交更新后的这三个文件。`npm test` 运行 `node --test *.test.mjs tests/*.test.mjs`，当前 13 个测试文件共 103 项。运行时依赖只有 `pdfjs-dist`；目标架构见[架构设计](docs/architecture.md)。
 
 ## 一起试试插件矩阵
 

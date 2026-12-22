@@ -1,6 +1,8 @@
 node_modules/
 *.log
 deploy.tar
+/testkit-results*/
+__pycache__/
 
 # Generated screenshots and reports from earlier UI checks
 /*-preview.png

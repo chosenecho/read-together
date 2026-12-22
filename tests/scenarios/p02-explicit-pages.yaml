@@ -1,0 +1,24 @@
+id: reading-P02-explicit-pages
+level: L3
+title: 同一委托按明确页序取文且不移动视图
+plugins: [reading]
+covers: [P02]
+fixtures: [reading-demo.pdf]
+steps:
+  - say: 打开 reading-demo.pdf 第二页。
+    script:
+      - {tool: reading_document, args: {action: open, path: reading-demo.pdf, page: 2}}
+    expect:
+      ui:
+        - {role: textbox, name: 页码, value: 2}
+  - say: 解释第二页和第一页。
+    script:
+      - {tool: reading_document, args: {action: pages, page: 2}}
+      - {tool: reading_document, args: {action: pages, page: 1}}
+    expect:
+      tools:
+        - {name: reading_document, args: {action: pages, page: 2}, result_contains: ['"page":2', 'The Ferry and the Bridge']}
+        - {name: reading_document, args: {action: pages, page: 1}, result_contains: ['"page":1', 'A Walk Beside the River']}
+      ui:
+        - {role: textbox, name: 页码, value: 2}
+      unchanged: [reading-demo.pdf]

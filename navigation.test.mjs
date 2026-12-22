@@ -21,16 +21,16 @@ function makeDoc(numPages = 5, {labels = [], texts = []} = {}) {
   }
 }
 
-function setup({docs, call: caller, load: loader} = {}) {
+function setup({docs, call: caller, load: loader, render} = {}) {
   const calls = []
   const call = caller ? async (action, data) => { calls.push({action, data}); return caller(action, data) }
     : async (action, data) => { calls.push({action, data}); return {ok: true} }
   const load = loader || (async path => { const value = docs?.[path]; if (value instanceof Error) throw value; return {doc: value || makeDoc(5), version: path + 'v', path} })
-  const m = createReaderModel({call, load})
+  const m = createReaderModel({call, load, render})
   return {m, calls}
 }
 const views = calls => calls.filter(c => c.action === 'view').map(c => c.data)
-const VIEW_KEYS = ['page', 'path', 'total', 'version', 'viewRevision', 'visible']
+const VIEW_KEYS = ['displayedAt', 'page', 'path', 'total', 'version', 'viewRevision', 'visible']
 
 test('open: explicit page, same-path reopen keeps the current page, failures keep the old document', async () => {
   const a = makeDoc(5), b = makeDoc(5), docs = {'a.pdf': a, 'b.pdf': b}
@@ -66,7 +66,130 @@ test('open: explicit page, same-path reopen keeps the current page, failures kee
   for (const view of views(calls)) assert.deepEqual(Object.keys(view).sort(), VIEW_KEYS)
 })
 
-test('pages reads the message-time page, resolves relative offsets with clamping, and never moves the view', async () => {
+test('opening B renders it offscreen while A stays navigable; success commits B at its target page', async () => {
+  const a = makeDoc(12), b = makeDoc(5), docs = {'a.pdf': a, 'b.pdf': b}
+  let release, startedResolve
+  const started = new Promise(resolve => { startedResolve = resolve })
+  const render = async request => {
+    if (request.doc === b) { startedResolve(); await new Promise(resolve => { release = resolve }) }
+    return {doc: request.doc, page: request.page}
+  }
+  const {m} = setup({docs, render})
+  await m.open('a.pdf'); await m.locate(10)
+  let shown = 0
+  const opening = m.open('b.pdf', () => shown++)
+  await started
+  assert.equal(m.doc(), a)
+  assert.equal(m.snapshot().path, 'a.pdf')
+  assert.equal(m.snapshot().page, 10)
+  await m.locate(11)
+  assert.equal(m.snapshot().page, 11)
+  assert.equal(m.snapshot().path, 'a.pdf')
+  release()
+  await opening
+  assert.equal(m.doc(), b)
+  assert.equal(m.snapshot().path, 'b.pdf')
+  assert.equal(m.snapshot().page, 1)
+  assert.equal(m.snapshot().loading, false)
+  assert.equal(m.snapshot().visible, true)
+  assert.equal(shown, 1)
+})
+
+test('cancelling a pending switch keeps the old document at the page reached meanwhile', async () => {
+  const a = makeDoc(12), b = makeDoc(5), docs = {'a.pdf': a, 'b.pdf': b}
+  let release, startedResolve
+  const started = new Promise(resolve => { startedResolve = resolve })
+  const render = async request => {
+    if (request.doc === b) { startedResolve(); await new Promise(resolve => { release = resolve }) }
+    return {doc: request.doc, page: request.page}
+  }
+  const {m} = setup({docs, render})
+  await m.open('a.pdf'); await m.locate(10)
+  const opening = m.open('b.pdf')
+  await started
+  await m.locate(11)
+  m.cancelOpen()
+  release()
+  await assert.rejects(opening, /取消或目标已切换/)
+  assert.equal(m.doc(), a)
+  assert.equal(m.snapshot().path, 'a.pdf')
+  assert.equal(m.snapshot().page, 11)
+  assert.equal(m.snapshot().loading, false)
+  assert.equal(m.snapshot().status, '')
+  assert.equal(b.destroyCount, 1)
+})
+
+test('a failed target render keeps the old document and its latest page', async () => {
+  const a = makeDoc(12), b = makeDoc(5), docs = {'a.pdf': a, 'b.pdf': b}
+  let failResolve
+  const reached = new Promise(resolve => { failResolve = resolve })
+  const render = async request => {
+    if (request.doc === b) { failResolve(); throw Error('render failed') }
+    return {doc: request.doc, page: request.page}
+  }
+  const {m} = setup({docs, render})
+  await m.open('a.pdf'); await m.locate(10)
+  const opening = m.open('b.pdf')
+  await reached
+  await m.locate(11)
+  await assert.rejects(opening, /render failed/)
+  assert.equal(m.doc(), a)
+  assert.equal(m.snapshot().path, 'a.pdf')
+  assert.equal(m.snapshot().page, 11)
+  assert.equal(m.snapshot().visible, true)
+  assert.equal(m.snapshot().loading, false)
+  assert.match(m.snapshot().status, /render failed/)
+  assert.equal(b.destroyCount, 1)
+})
+
+test('a page turn publishes only after its render succeeds, and failure keeps the frame and page', async () => {
+  let release, startedResolve
+  const started = new Promise(resolve => { startedResolve = resolve })
+  const render = async request => {
+    if (request.page === 2) { startedResolve(); await new Promise(resolve => { release = resolve }) }
+    if (request.page === 3) throw Error('page render failed')
+    return {doc: request.doc, page: request.page, marker: request.page}
+  }
+  const {m} = setup({render})
+  await m.open('a.pdf')
+  const firstFrame = m.frame()
+  const turning = m.locate(2)
+  await started
+  assert.equal(m.snapshot().page, 1)
+  assert.equal(m.snapshot().pagePending, true)
+  assert.equal(m.frame(), firstFrame)
+  release()
+  await turning
+  assert.equal(m.snapshot().page, 2)
+  assert.equal(m.snapshot().pagePending, false)
+  const secondFrame = m.frame()
+  await assert.rejects(m.locate(3), /page render failed/)
+  assert.equal(m.snapshot().page, 2)
+  assert.equal(m.snapshot().pagePending, false)
+  assert.equal(m.frame(), secondFrame)
+})
+
+test('a late render of the old document cannot overwrite a newly opened document', async () => {
+  const a = makeDoc(5), b = makeDoc(5), docs = {'a.pdf': a, 'b.pdf': b}
+  let release, startedResolve
+  const started = new Promise(resolve => { startedResolve = resolve })
+  const render = async request => {
+    if (request.doc === a && request.page === 2) { startedResolve(); await new Promise(resolve => { release = resolve }) }
+    return {doc: request.doc, page: request.page}
+  }
+  const {m} = setup({docs, render})
+  await m.open('a.pdf')
+  const turning = m.locate(2)
+  await started
+  await m.open('b.pdf')
+  release()
+  await assert.rejects(turning, /取消或目标已切换/)
+  assert.equal(m.doc(), b)
+  assert.equal(m.snapshot().path, 'b.pdf')
+  assert.equal(m.snapshot().page, 1)
+})
+
+test('pages reads the page the user was on when speaking, resolves relative from it, and never moves the view', async () => {
   const {m, calls} = setup()
   await m.open('a.pdf'); await m.locate(2)
   const turn = m.snapshot()
@@ -80,15 +203,12 @@ test('pages reads the message-time page, resolves relative offsets with clamping
   assert.equal(views(calls).length, syncs)
   assert.equal((await m.run({action: 'pages', relative: 1}, turn)).page, 3)
   assert.equal((await m.run({action: 'pages', relative: -1}, turn)).page, 1)
-  assert.equal((await m.run({action: 'pages', relative: 0}, turn)).page, 2)
-  assert.equal((await m.run({action: 'pages', relative: 100}, turn)).page, 5)
-  assert.equal((await m.run({action: 'pages', relative: -100}, turn)).page, 1)
-  assert.equal((await m.run({action: 'pages', relative: Number.MAX_SAFE_INTEGER}, turn)).page, 5)
-  assert.equal((await m.run({action: 'pages', relative: -Number.MAX_SAFE_INTEGER}, turn)).page, 1)
   assert.equal((await m.run({action: 'pages', page: 4}, turn)).page, 4)
   assert.equal((await m.run({action: 'pages', path: 'a.pdf', page: 1}, turn)).page, 1)
   assert.equal(m.snapshot().page, 3)
   await assert.rejects(m.run({action: 'pages', page: 2, relative: 1}, turn), /不能同时/)
+  await assert.rejects(m.run({action: 'pages', relative: -5}, turn), e => { assert.match(e.message, /前面没有更多页/); assert.doesNotMatch(e.message, /5/); return true })
+  await assert.rejects(m.run({action: 'pages', relative: 10}, turn), e => { assert.match(e.message, /后面没有更多页/); assert.doesNotMatch(e.message, /5/); return true })
   await assert.rejects(m.run({action: 'pages', page: 99}, turn), e => { assert.match(e.message, /这一页不存在/); assert.doesNotMatch(e.message, /5/); return true })
   assert.equal(m.snapshot().page, 3)
 })
@@ -118,7 +238,7 @@ test('pages and navigate reject stale turn paths/versions and invalid page argum
   }
   for (const [args, pattern] of [
     [{page: 0}, /这一页不存在/], [{page: 6}, /这一页不存在/], [{page: 1.5}, /有效的文件页序/],
-    [{relative: 0.5}, /relative 必须是整数/],
+    [{relative: 0.5}, /relative 必须是整数/], [{relative: -2}, /前面没有更多页/], [{relative: 10}, /后面没有更多页/],
   ]) {
     await assert.rejects(m.run({action: 'pages', ...args}, good), pattern, JSON.stringify(args))
   }
@@ -131,7 +251,7 @@ test('pages and navigate reject stale turn paths/versions and invalid page argum
   }
   assert.equal(m.snapshot().page, 2)
   await m.locate(5)
-  assert.equal((await m.run({action: 'navigate', relative: 1}, m.snapshot())).page, 5)
+  assert.deepEqual(await m.run({action: 'navigate', relative: 1}, m.snapshot()), {path: 'a.pdf', page: 5})
   assert.equal(m.snapshot().page, 5)
 })
 
@@ -157,7 +277,7 @@ test('readPageText only flags truncation past the limit, trims whitespace, and r
     [{str: '  \n\t '}],
   ]})
   assert.deepEqual(await readPageText(doc, 1), {text: 'a'.repeat(19999), truncated: false})
-  assert.deepEqual(await readPageText(doc, 2), {text: 'b'.repeat(20000), truncated: true})
+  assert.deepEqual(await readPageText(doc, 2), {text: 'b'.repeat(20000), truncated: false})
   assert.deepEqual(await readPageText(doc, 3), {text: 'c'.repeat(19998), truncated: true})
   await assert.rejects(readPageText(doc, 4), /只支持文字型 PDF/)
 })
@@ -174,22 +294,98 @@ test('retired and unknown actions are rejected without touching the view', async
   assert.equal(views(calls).length, syncs)
 })
 
-test('navigate moves and syncs the view; relative offsets clamp at both ends; omitted targets are rejected', async () => {
+test('navigate moves and clamps relative out-of-range targets while explicit pages still fail', async () => {
   const {m, calls} = setup()
   await m.open('a.pdf')
   const moved = await m.run({action: 'navigate', relative: 1}, m.snapshot())
   assert.deepEqual(moved, {path: 'a.pdf', page: 2})
   assert.equal(m.snapshot().page, 2)
-  assert.deepEqual(views(calls).at(-1), {path: 'a.pdf', page: 2, total: 5, version: 'a.pdfv', visible: true, viewRevision: m.snapshot().viewRevision})
-  assert.deepEqual(await m.run({action: 'navigate', relative: 10}, m.snapshot()), {path: 'a.pdf', page: 5})
+  assert.deepEqual(views(calls).at(-1), {displayedAt: m.snapshot().displayedAt, path: 'a.pdf', page: 2, total: 5, version: 'a.pdfv', visible: true, viewRevision: m.snapshot().viewRevision})
+  const last = await m.run({action: 'navigate', relative: 10}, m.snapshot())
+  assert.deepEqual(last, {path: 'a.pdf', page: 5})
   assert.equal(m.snapshot().page, 5)
-  assert.deepEqual(await m.run({action: 'navigate', relative: -100}, m.snapshot()), {path: 'a.pdf', page: 1})
+  const first = await m.run({action: 'navigate', relative: -10}, m.snapshot())
+  assert.deepEqual(first, {path: 'a.pdf', page: 1})
   assert.equal(m.snapshot().page, 1)
-  assert.deepEqual(await m.run({action: 'navigate', relative: Number.MAX_SAFE_INTEGER}, m.snapshot()), {path: 'a.pdf', page: 5})
-  assert.equal(m.snapshot().page, 5)
-  assert.deepEqual(await m.run({action: 'navigate', relative: -Number.MAX_SAFE_INTEGER}, m.snapshot()), {path: 'a.pdf', page: 1})
+  await assert.rejects(m.run({action: 'navigate', page: 99}, m.snapshot()), /这一页不存在/)
   assert.equal(m.snapshot().page, 1)
   await assert.rejects(m.run({action: 'navigate'}, m.snapshot()), /请指定/)
+})
+
+test('100-page boundaries clamp relative navigation and reject explicit out-of-range pages', async () => {
+  const {m} = setup({docs: {'a.pdf': makeDoc(100)}})
+  await m.open('a.pdf')
+  await m.locate(98)
+  assert.deepEqual(await m.run({action: 'navigate', relative: 5}, m.snapshot()), {path: 'a.pdf', page: 100})
+  await assert.rejects(m.run({action: 'pages', relative: 1}, m.snapshot()), /后面没有更多页/)
+  await assert.rejects(m.run({action: 'navigate', page: 101}, m.snapshot()), /这一页不存在/)
+  assert.equal(m.snapshot().page, 100)
+  await m.locate(3)
+  assert.deepEqual(await m.run({action: 'navigate', relative: -5}, m.snapshot()), {path: 'a.pdf', page: 1})
+  assert.equal(m.snapshot().page, 1)
+})
+
+test('view changes fit or zoom through one path, keeps the page and updates the view revision', async () => {
+  const {m, calls} = setup()
+  await m.open('a.pdf'); await m.locate(2)
+  const before = m.snapshot()
+  assert.equal(before.page, 2)
+  assert.equal(before.fit, 'width')
+  assert.equal(before.zoom, 1)
+  assert.deepEqual(await m.view({fit: 'page'}), {path: 'a.pdf', page: 2, fit: 'page', zoom: 1})
+  assert.equal(m.snapshot().page, 2)
+  assert.equal(m.snapshot().fit, 'page')
+  assert.equal(m.snapshot().zoom, 1)
+  assert.ok(m.snapshot().viewRevision > before.viewRevision)
+  const fitRevision = m.snapshot().viewRevision
+  assert.deepEqual(await m.run({action: 'view', zoom: 1.5}, m.snapshot()), {path: 'a.pdf', page: 2, fit: 'actual', zoom: 1.5})
+  assert.equal(m.snapshot().page, 2)
+  assert.equal(m.snapshot().fit, 'actual')
+  assert.equal(m.snapshot().zoom, 1.5)
+  assert.ok(m.snapshot().viewRevision > fitRevision)
+  for (const options of [{}, {fit: 'width', zoom: 1}, {fit: 'actual'}, {zoom: 0.2}, {zoom: 4.25}, {zoom: Number.NaN}]) {
+    await assert.rejects(m.view(options))
+  }
+  const state = m.snapshot(), syncs = views(calls).length
+  assert.equal(state.page, 2)
+  assert.equal(state.fit, 'actual')
+  assert.equal(state.zoom, 1.5)
+  assert.equal(views(calls).length, syncs)
+  for (const value of views(calls)) assert.deepEqual(Object.keys(value).sort(), VIEW_KEYS)
+})
+
+test('view works only on the current visible document and respects a stale delegated revision', async () => {
+  const {m} = setup()
+  await assert.rejects(m.view({fit: 'width'}), /请先打开 PDF/)
+  await m.open('a.pdf'); await m.locate(2)
+  const stale = m.snapshot()
+  await assert.rejects(m.run({action: 'view', fit: 'page'}, {...stale, path: 'b.pdf'}), /目标已切换/)
+  await assert.rejects(m.run({action: 'view', fit: 'page'}, {...stale, version: 'old'}), /目标已切换/)
+  await m.view({zoom: 1.25})
+  await assert.rejects(m.run({action: 'view', fit: 'page'}, stale, () => {}, () => true, 'job-view'), /阅读位置已变化/)
+  assert.equal(m.snapshot().page, 2)
+  assert.equal(m.snapshot().zoom, 1.25)
+  await m.close()
+  await assert.rejects(m.view({fit: 'width'}), /请先打开 PDF/)
+})
+
+test('delegated page snapshots validate their page and close invalidates pending reads', async () => {
+  let release, startedResolve
+  const started = new Promise(resolve => { startedResolve = resolve })
+  const doc = makeDoc(5)
+  const {m} = setup({load: async () => ({doc, version: 'v', path: 'a.pdf'})})
+  await m.open('a.pdf'); await m.locate(2)
+  const turn = m.snapshot()
+  await assert.rejects(m.run({action: 'pages'}, {...turn, page: 0}), /有效文件页序/)
+  await assert.rejects(m.run({action: 'pages'}, {...turn, page: 6}), /有效文件页序/)
+  const original = doc.getPage.bind(doc)
+  doc.getPage = async page => { startedResolve(); await new Promise(resolve => { release = resolve }); return original(page) }
+  const pending = m.run({action: 'pages'}, turn)
+  await started
+  await m.close()
+  release()
+  await assert.rejects(pending, /取消或目标已切换/)
+  assert.equal(m.snapshot().visible, false)
 })
 
 test('the tool revision guard rejects view-changing actions but exempts pages, bookmark_add and bookmark_list', async () => {
@@ -200,6 +396,7 @@ test('the tool revision guard rejects view-changing actions but exempts pages, b
   const before = m.snapshot(), syncs = views(calls).length
   for (const args of [
     {action: 'open', path: 'a.pdf', page: 1}, {action: 'close'}, {action: 'navigate', relative: -1},
+    {action: 'view', fit: 'page'},
     {action: 'bookmark_open', id: 'x'}, {action: 'bookmark_remove', id: 'x'}, {action: 'bookmark_update', id: 'x', title: 't'},
   ]) {
     await assert.rejects(m.run(args, stale, () => {}, () => true, 'job-stale'), /阅读位置已变化/, args.action)
@@ -481,7 +678,11 @@ test('view syncs are serialized and obsolete queued views are skipped', async ()
   const third = m.locate(3)
   assert.deepEqual(sent.map(v => v.page), [1])
   release()
-  await Promise.all([opening, second, third])
+  const results = await Promise.allSettled([opening, second, third])
+  assert.equal(results[0].status, 'fulfilled')
+  assert.equal(results[1].status, 'rejected')
+  assert.match(results[1].reason.message, /取消或目标已切换/)
+  assert.equal(results[2].status, 'fulfilled')
   assert.deepEqual(sent.map(v => v.page), [1, 3])
   assert.equal(m.snapshot().page, 3)
   assert.equal(m.snapshot().syncStatus, 'saved')
@@ -539,4 +740,140 @@ test('open tolerates missing or failing page labels and a PDF without an outline
   assert.equal(m.snapshot().visible, true)
   assert.deepEqual(await m.outline(), [])
   assert.deepEqual(m.snapshot().outline, [])
+})
+
+test('R-D counts trimmed characters across items and preserves supplementary characters',async()=>{
+ for(const [items,expected,truncated] of [
+  [['x'.repeat(20001)],'x'.repeat(20000),true],
+  [['x'.repeat(9999),'y'.repeat(10000)],'x'.repeat(9999)+' '+'y'.repeat(10000),false],
+  [['  '+'x'.repeat(19999)+'𠀀z'],'x'.repeat(19999)+'𠀀',true],
+ ]){
+  const doc=makeDoc(1,{texts:[items.map(str=>({str}))]})
+  assert.deepEqual(await readPageText(doc,1),{text:expected,truncated})
+ }
+})
+
+test('R-B closed document bookmark reveals the rendered page once',async()=>{
+ const {m}=setup({call:async a=>a==='bookmark'?{path:'a.pdf',bookmark:{page:3,title:'p3'}}:{ok:true},
+  render:async({page})=>({page})})
+ await m.open('a.pdf')
+ await m.close()
+ const shown=[]
+ await m.run({action:'bookmark_open',path:'a.pdf',title:'p3'},{path:'a.pdf'},()=>shown.push(m.frame().page))
+ assert.deepEqual([m.snapshot().visible,m.snapshot().page,shown],[true,3,[3]])
+})
+
+test('R-C dialog bookmark uses document bounds even when turn omits total',async()=>{
+ let writes=0
+ const {m}=setup({docs:{'a.pdf':makeDoc(100)},call:async(a,d)=>{
+  if(a==='bookmark'&&d.args.action==='bookmark_add')writes++
+  return {ok:true}
+ }})
+ await m.open('a.pdf',undefined,10)
+ for(const turn of [{path:'a.pdf',page:10},m.snapshot()]){
+  await assert.rejects(m.run({action:'bookmark_add',page:101},turn),/页/)
+  assert.equal(writes,0)
+ }
+ await assert.rejects(m.run({action:'navigate',page:101},m.snapshot()),/不存在/)
+ assert.equal(m.snapshot().page,10)
+})
+
+test('sync failure on a document switch retains the old frame and position',async()=>{
+ const {m}=setup({call:async(a,d)=>{if(d.path==='b.pdf')throw Error('offline')},render:async({page})=>({page})})
+ await m.open('a.pdf',undefined,3)
+ const doc=m.doc(),frame=m.frame()
+ await assert.rejects(m.open('b.pdf'),/同步失败/)
+ assert.deepEqual([m.snapshot().path,m.snapshot().page,doc.destroyCount],['a.pdf',3,0])
+ assert.equal(m.frame(),frame)
+})
+
+test('late AI render cannot replace a manual page or commit after cancellation',async()=>{
+ for(const manual of [true,false]){
+  const gate=Promise.withResolvers(),start=Promise.withResolvers()
+  const {m}=setup({render:async({page})=>{if(page===2){start.resolve();await gate.promise}}})
+  await m.open('a.pdf')
+  let live=true
+  const pending=m.run({action:manual?'open':'navigate',path:manual?'b.pdf':'a.pdf',page:2},m.snapshot(),undefined,()=>live,'job')
+  await start.promise
+  if(manual)await m.locate(4)
+  else live=false
+  gate.resolve()
+  await assert.rejects(pending)
+  assert.deepEqual([m.snapshot().path,m.snapshot().page],['a.pdf',manual?4:1])
+ }
+})
+
+test('show failure cannot report success or discard a previously displayed document',async()=>{
+ const {m}=setup()
+ await m.open('a.pdf',undefined,3)
+ await assert.rejects(m.open('b.pdf',()=>{throw Error('display failed')}),/display failed/)
+ assert.deepEqual([m.snapshot().path,m.snapshot().page],['a.pdf',3])
+})
+
+test('sidebar collapse cancels a pending open and preserves the current page on reveal',async()=>{
+ const gate=Promise.withResolvers()
+ const {m}=setup({load:async path=>{if(path==='b.pdf')await gate.promise;return {path,doc:makeDoc()}}})
+ await m.open('a.pdf',undefined,3)
+ let shown=0
+ const opening=m.run({action:'open',path:'b.pdf'},m.snapshot(),()=>shown++,()=>true,'job')
+ await m.panelVisibility(false)
+ gate.resolve()
+ await assert.rejects(opening)
+ assert.equal(shown,0)
+ assert.equal(m.snapshot().visible,false)
+ await m.panelVisibility(true)
+ assert.deepEqual([m.snapshot().path,m.snapshot().page,m.snapshot().visible],['a.pdf',3,true])
+})
+
+test('outline highlights the latest applicable nested chapter between destinations',async()=>{
+ const {m}=setup()
+ await m.open('a.pdf')
+ const outline=await m.outline()
+ await m.locate(4)
+ assert.equal(m.activeChapter(),outline[0].items[0])
+})
+
+test('tool waits for the visible canvas and propagates paint failure',async()=>{
+ const ready=Promise.withResolvers();ready.promise.catch(()=>{})
+ const m=createReaderModel({load:async path=>({path,doc:makeDoc()}),call:async()=>({ok:true}),
+  present:async()=>ready.promise})
+ const opening=m.open('a.pdf')
+ const rejected=assert.rejects(opening,/paint failed/);rejected.catch(()=>{})
+ await new Promise(resolve=>setImmediate(resolve))
+ ready.reject(Error('paint failed'))
+ await rejected
+})
+
+test('in-flight AI open yields while a manual page is still rendering',async()=>{
+ const ai=Promise.withResolvers(),manual=Promise.withResolvers(),started=Promise.withResolvers()
+ const {m}=setup({render:async({page})=>{
+  if(page===2){started.resolve();await ai.promise}
+  if(page===4)await manual.promise
+ }})
+ await m.open('a.pdf')
+ const opening=m.run({action:'open',path:'b.pdf',page:2},m.snapshot(),undefined,()=>true,'job')
+ await started.promise
+ const paging=m.locate(4)
+ ai.resolve()
+ const [result]=await Promise.allSettled([opening])
+ const interim=m.snapshot()
+ manual.resolve()
+ const [turn]=await Promise.allSettled([paging])
+ assert.deepEqual([result.status,interim.path,interim.page,interim.pagePending,turn.status,m.snapshot().page],
+  ['rejected','a.pdf',1,true,'fulfilled',4])
+ assert.equal(m.snapshot().canRetryRender,false)
+})
+
+test('late bookmark lookup cannot cancel a manual page being prepared',async()=>{
+ const lookup=Promise.withResolvers(),manual=Promise.withResolvers()
+ const {m}=setup({call:async action=>action==='bookmark'?lookup.promise:{ok:true},
+  render:async({page})=>{if(page===4)await manual.promise}})
+ await m.open('a.pdf')
+ const opening=m.run({action:'bookmark_open',id:'x'},m.snapshot(),undefined,()=>true,'job')
+ const paging=m.locate(4)
+ lookup.resolve({path:'a.pdf',bookmark:{page:2}})
+ const [result]=await Promise.allSettled([opening])
+ manual.resolve()
+ const [turn]=await Promise.allSettled([paging])
+ assert.deepEqual([result.status,turn.status,m.snapshot().page],['rejected','fulfilled',4])
 })

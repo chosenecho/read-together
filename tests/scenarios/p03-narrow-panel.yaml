@@ -1,0 +1,40 @@
+id: reading-P03-narrow-panel
+level: L3
+title: 目录跳转后可关闭辅助面板且保留成功页序
+viewport: {width: 620, height: 900}
+plugins: [reading]
+covers: [P03]
+fixtures: [reading-demo.pdf]
+steps:
+  - say: 打开 reading-demo.pdf 第一页并切换为整页显示。
+    script:
+      - {tool: reading_document, args: {action: open, path: reading-demo.pdf, page: 1}}
+      - {tool: reading_document, args: {action: view, fit: page}}
+    expect:
+      tools:
+        - {name: reading_document, args: {action: open, path: reading-demo.pdf, page: 1}}
+        - {name: reading_document, args: {action: view, fit: page}, result_contains: ['"path":"reading-demo.pdf"', '"page":1', '"fit":"page"']}
+      ui:
+        - {role: img, name: PDF 第 1 页}
+  - do:
+      - {hover: {label: 阅读页面, position: {x: 300, y: 700}}}
+    expect:
+      zoom: fit_page
+      ui:
+        - {role: toolbar, name: 缩放}
+        - {role: button, name: 缩放比例}
+        - {role: img, name: PDF 第 1 页}
+        - {role: textbox, name: 页码, value: 1}
+  - do:
+      - {click: {role: button, name: 目录}}
+    expect:
+      ui:
+        - {role: heading, name: 目录}
+        - {role: button, name: The Ferry and the Bridge}
+  - do:
+      - {click: {role: button, name: The Ferry and the Bridge}}
+    expect:
+      ui:
+        - {role: heading, name: 目录, state: hidden}
+        - {role: img, name: PDF 第 2 页}
+        - {role: textbox, name: 页码, value: 2}

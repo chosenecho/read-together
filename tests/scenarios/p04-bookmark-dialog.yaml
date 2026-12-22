@@ -1,0 +1,41 @@
+id: reading-P04-bookmark-dialog
+level: L3
+title: 删除书签先经确认对话框且取消保留记录
+plugins: [reading]
+covers: [P04]
+fixtures: [reading-demo.pdf]
+steps:
+  - say: 打开 reading-demo.pdf 第二页，并给这一页添加书签“渡口与桥”。
+    script:
+      - {tool: reading_document, args: {action: open, path: reading-demo.pdf, page: 2}}
+      - {tool: reading_document, args: {action: bookmark_add, title: 渡口与桥}}
+    expect:
+      files:
+        .dsh-reading-bookmarks.json: {contains: [渡口与桥]}
+      unchanged: [reading-demo.pdf]
+  - do:
+      - {click: {role: button, name: 书签}}
+      - {click: {role: button, name: 书签更多操作}}
+      - {click: {role: button, name: 删除}}
+    expect:
+      ui:
+        - {role: dialog, name: 删除书签, contains: '渡口与桥 · 第 2 页'}
+        - {role: button, name: 取消}
+        - {role: button, name: 删除}
+      files:
+        .dsh-reading-bookmarks.json: {contains: [渡口与桥]}
+  - do:
+      - {click: {role: button, name: 取消}}
+    expect:
+      ui:
+        - {role: dialog, name: 删除书签, state: hidden}
+      files:
+        .dsh-reading-bookmarks.json: {contains: [渡口与桥]}
+  - do:
+      - {click: {role: button, name: 书签更多操作}}
+      - {click: {role: button, name: 删除}}
+      - {click: {role: button, name: 删除}}
+    expect:
+      files:
+        .dsh-reading-bookmarks.json: {absent: [渡口与桥]}
+      unchanged: [reading-demo.pdf]

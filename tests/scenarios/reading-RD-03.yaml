@@ -1,0 +1,36 @@
+id: reading-RD-03-user-takeover
+level: L4
+title: RD-03 用户接手优先，消息位置与当前视图保持分离
+plugins: [reading]
+covers: [RD-03]
+fixtures: [rd-pages.pdf]
+steps:
+  - say: 请打开 rd-pages.pdf 第 10 页。
+    expect:
+      tools:
+        - {name: reading_document, args: {action: open, path: rd-pages.pdf}, result_contains: ['"page":']}
+      ui:
+        - {role: img, name: PDF 第 10 页}
+        - {role: textbox, name: 页码, value: 10}
+  - say: 请直接回复“准备就绪”，不要调用工具。
+    hold_until_interrupt: true
+    wait_replies: 2
+    interrupts:
+      - when: {requests: 1}
+        do:
+          - queue_message: 请翻到下一页并解释该页，给出唯一页面标记。我会在你处理时手动翻到第 20 页。
+          - {fill: {role: textbox, name: 页码, value: 20}}
+          - {press: Enter}
+          - {wait_page: 20}
+    expect:
+      allow_tool_errors: true
+      answer_page: 11
+      ui:
+        - {role: img, name: PDF 第 20 页}
+        - {role: textbox, name: 页码, value: 20}
+  - say: 请只回答我当前这一页的唯一页面标记，不要提及之前的页。
+    expect:
+      answer_page: 20
+      ui:
+        - {role: img, name: PDF 第 20 页}
+        - {role: textbox, name: 页码, value: 20}

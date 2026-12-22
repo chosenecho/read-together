@@ -2,7 +2,8 @@ const slash=p=>String(p).replaceAll(String.fromCharCode(92),'/')
 export function relativeName(root,target){
  const base=slash(root.displayPath??root).replace(/[/]$/,'')+'/'
  const full=slash(target.displayPath??target)
- return full.startsWith(base)?full.slice(base.length):full
+ if(!full.startsWith(base)&&!(/^[A-Za-z]:\//.test(base)&&full.toLowerCase().startsWith(base.toLowerCase())))throw Error('无法确定工作区相对路径。')
+ return full.slice(base.length)
 }
 export function writePolicy(ctx,sid){
  const service=ctx.get?.('sandboxPolicy');if(!service)return
@@ -59,5 +60,5 @@ export async function readPDF(ctx,sessionId,path) {
  if(!stat) throw Error('找不到 PDF，请刷新文件列表。'); if(stat.type!=='file'||stat.size>maxPDFBytes) throw Error('体验版支持不超过 64 MiB 的 PDF。')
  const bytes=await ctx.fs.readBytes(file,undefined,maxPDFBytes)
  if(!Buffer.from(bytes).subarray(0,1024).includes(Buffer.from('%PDF-'))||(await ctx.fs.stat(file))?.version!==stat.version) throw Error('PDF 无效或读取时已变化。')
- return {data:Buffer.from(bytes).toString('base64'),version:stat.version}
+ return {data:Buffer.from(bytes),version:stat.version}
 }

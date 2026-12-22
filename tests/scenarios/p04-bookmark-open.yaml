@@ -1,0 +1,33 @@
+id: reading-P04-bookmark-open
+level: L3
+title: 新会话按唯一书签名和明确路径打开 PDF 页面
+plugins: [reading]
+covers: [P04]
+fixtures: [reading-demo.pdf]
+allowed_tools: [glob, reading_document]
+steps:
+  - say: 打开 reading-demo.pdf 第二页，并给这一页添加唯一书签“渡口与桥”。
+    script:
+      - {tool: reading_document, args: {action: open, path: reading-demo.pdf, page: 2}}
+      - {tool: reading_document, args: {action: bookmark_add, title: 渡口与桥}}
+    expect:
+      tools:
+        - {name: reading_document, args: {action: open, path: reading-demo.pdf, page: 2}}
+        - {name: reading_document, args: {action: bookmark_add, title: 渡口与桥}}
+      files:
+        .dsh-reading-bookmarks.json: {contains: [渡口与桥]}
+      unchanged: [reading-demo.pdf]
+  - do:
+      - {new_session: true}
+  - say: 我已经用工作区文件工具查到路径 reading-demo.pdf。请按唯一书签名“渡口与桥”和明确路径 reading-demo.pdf 打开它。
+    script:
+      - {tool: glob, args: {pattern: reading-demo.pdf}}
+      - {tool: reading_document, args: {action: bookmark_open, path: reading-demo.pdf, title: 渡口与桥}}
+    expect:
+      tools:
+        - {name: glob, args: {pattern: reading-demo.pdf}}
+        - {name: reading_document, args: {action: bookmark_open, path: reading-demo.pdf, title: 渡口与桥}, result_contains: ['渡口与桥', '"page":2']}
+      ui:
+        - {role: img, name: PDF 第 2 页}
+        - {role: textbox, name: 页码, value: 2}
+      unchanged: [reading-demo.pdf]

@@ -1,5 +1,6 @@
-id: reading-P02-current-page
-title: 当前页、相对页与翻页，视图按发言时位置和委托行动
+﻿id: reading-P02-current-page
+level: L3
+title: 当前页、相对页与明确翻页，视图按发言时位置和委托行动
 plugins: [reading]
 covers: [P02]
 fixtures: [reading-demo.pdf]

@@ -101,7 +101,7 @@ test('a cancelled render never creates a layer and a mounted render failure is r
     static cleanup() { failureCleanups++ }
   }
   const failing = build(FailingTextLayer)
-  const failingTree = failing.Layer({m: {set: p => patches.push(p)}, s: {focusId: 2}, frame: {view: {scale: 1}, pdfPage: {async getTextContent() { return {items: []} }}}})
+  const failingTree = failing.Layer({m: {set: p => patches.push(p)}, s: {focusId: 2}, frame: {view: {scale: 1}, pdfPage: {async getTextContent() { return {items: [{str: 'render me'}]} }}}})
   failingTree.children[0].props.ref.current = textNode()
   const cleanupFailure = failing.react.effects[0].fn()
   await flush()
@@ -122,7 +122,7 @@ test('a render that fails after unmount does not write status and still releases
   }
   const {Layer, react} = build(DeferredFailureLayer)
   const patches = []
-  const tree = Layer({m: {set: p => patches.push(p)}, s: {focusId: 3}, frame: {view: {scale: 1}, pdfPage: {async getTextContent() { return {items: []} }}}})
+  const tree = Layer({m: {set: p => patches.push(p)}, s: {focusId: 3}, frame: {view: {scale: 1}, pdfPage: {async getTextContent() { return {items: [{str: 'render me'}]} }}}})
   tree.children[0].props.ref.current = textNode()
   const cleanup = react.effects[0].fn()
   await flush()

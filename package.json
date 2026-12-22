@@ -1,7 +1,7 @@
 {
   "icon": "./icons/icon.png",
   "name": "dsh-reading",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "private": false,
   "exports": {
@@ -30,7 +30,9 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test *.test.mjs"
+    "test": "node --test *.test.mjs tests/*.test.mjs",
+    "check": "node testkit/check_plugin.mjs .",
+    "test:host": "python -B testkit/tt.py test"
   },
   "engines": {
     "node": ">=24",
@@ -46,7 +48,10 @@
     "context.mjs",
     "core.mjs",
     "delivery.mjs",
+    "message-positions.mjs",
     "navigation.mjs",
+    "page-render.mjs",
+    "view-controls.mjs",
     "ui.mjs",
     "bundle.js",
     "pdf.worker.mjs",

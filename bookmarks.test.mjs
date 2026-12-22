@@ -43,7 +43,7 @@ function fixture({pdfs = ['/work/book.pdf'], bookmarks, policy, conflictOnWrite 
         if (!entry) throw Object.assign(Error('not found'), {code: 'FS_NOT_FOUND'})
         if (maxBytes && Buffer.byteLength(entry.text) > maxBytes) throw Error('too large')
         const bytes = Buffer.from(entry.text, 'utf8')
-        hooks.afterBookmarkRead?.()
+        await hooks.afterBookmarkRead?.()
         return bytes
       },
       writeText: async (path, text, intent, _encoding, boundPolicy) => {
@@ -78,7 +78,7 @@ test('bookmarks persist across sessions, stay per PDF and remove by id', async (
   const {ctx} = fixture({pdfs: ['/work/book.pdf', '/work/other.pdf']})
   const view = {path: 'book.pdf', page: 2, total: 3}
   const a = await bookmarkAction(ctx, 'one', {action: 'bookmark_add', title: '桥'}, view)
-  await bookmarkAction(ctx, 'one', {action: 'bookmark_add', path: 'other.pdf', page: 1, title: '另一份'}, view)
+  await bookmarkAction(ctx, 'one', {action: 'bookmark_add', path: 'other.pdf', page: 1, title: '另一份'}, {path:'other.pdf',total:3})
   const listed = await bookmarkAction(ctx, 'two', {action: 'bookmark_list', path: 'book.pdf'})
   assert.equal(listed.path, 'book.pdf')
   assert.deepEqual(listed.bookmarks.map(b => b.title), ['桥'])
@@ -88,12 +88,14 @@ test('bookmarks persist across sessions, stay per PDF and remove by id', async (
   assert.deepEqual((await bookmarkAction(ctx, 'one', {action: 'bookmark_list', path: 'other.pdf'})).bookmarks.map(b => b.title), ['另一份'])
 })
 
-test('bookmark_open refuses a bookmark whose PDF changed, while listing still works', async () => {
+test('bookmark_open follows the current PDF and page after its version changes', async () => {
   const {ctx, change} = fixture()
   const view = {path: 'book.pdf', page: 2, total: 3}
   await bookmarkAction(ctx, 's', {action: 'bookmark_add', title: 'test'}, view)
   change()
-  await assert.rejects(bookmarkAction(ctx, 's', {action: 'bookmark_open', title: 'test'}, view), /版本已变化/)
+  const opened = await bookmarkAction(ctx, 's', {action: 'bookmark_open', title: 'test'}, view)
+  assert.equal(opened.path, 'book.pdf')
+  assert.equal(opened.bookmark.page, 2)
   assert.equal((await bookmarkAction(ctx, 's', {action: 'bookmark_list'}, view)).bookmarks.length, 1)
 })
 
@@ -139,7 +141,7 @@ test('bookmark paths are workspace-relative, legacy paths are normalized, and ou
   assert.equal(listed.path, 'book.pdf')
   assert.equal(listed.bookmarks[0].path, 'book.pdf')
 
-  const sub = await bookmarkAction(ctx, 's', {action: 'bookmark_add', path: 'sub/other.pdf', page: 1, title: 'sub'})
+  const sub = await bookmarkAction(ctx, 's', {action: 'bookmark_add', path: 'sub/other.pdf', page: 1, title: 'sub'}, {path:'sub/other.pdf',total:3})
   assert.equal(sub.path, 'sub/other.pdf')
   assert.equal(sub.bookmark.path, 'sub/other.pdf')
   const absolute = await bookmarkAction(ctx, 's', {action: 'bookmark_add', path: '/work/book.pdf', page: 1, title: 'abs'}, {path: '/work/book.pdf', version: 'pdf-v1', page: 1, total: 3})
@@ -194,11 +196,31 @@ test('bookmark writes are optimistic, byte-limited and bound to the session writ
   assert.equal(conflict.writes.length, 1)
 })
 
+test('concurrent sessions cannot overwrite each other from the same bookmark version', async () => {
+  const {ctx, files, writes, hooks} = fixture()
+  const view = {path: 'book.pdf', page: 2, total: 3}
+  let reads = 0, release
+  const bothRead = new Promise(resolve => { release = resolve })
+  hooks.afterBookmarkRead = async () => {
+    if (++reads === 2) release()
+    await bothRead
+  }
+  const results = await Promise.allSettled([
+    bookmarkAction(ctx, 'one', {action: 'bookmark_add', title: 'from one'}, view),
+    bookmarkAction(ctx, 'two', {action: 'bookmark_add', title: 'from two'}, view),
+  ])
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
+  assert.equal(results.filter(result => result.status === 'rejected').length, 1)
+  assert.match(results.find(result => result.status === 'rejected').reason.message, /conflict/)
+  assert.equal(writes.length, 2)
+  assert.equal(JSON.parse(files.get(BOOKMARK_FILE).text).length, 1)
+})
+
 test('bookmark_add only borrows the turn page for the viewed PDF and validates pages', async () => {
   const {ctx} = fixture({pdfs: ['/work/book.pdf', '/work/other.pdf']})
   const view = {path: 'book.pdf', page: 2, total: 3, version: 'pdf-v1'}
   await assert.rejects(bookmarkAction(ctx, 's', {action: 'bookmark_add', path: 'other.pdf', title: 'other'}, view), /有效页码/)
-  const added = await bookmarkAction(ctx, 's', {action: 'bookmark_add', path: 'other.pdf', page: 1, title: 'other'}, view)
+  const added = await bookmarkAction(ctx, 's', {action: 'bookmark_add', path: 'other.pdf', page: 1, title: 'other'}, {path:'other.pdf',total:3})
   assert.equal(added.path, 'other.pdf')
   assert.equal(added.bookmark.page, 1)
   assert.deepEqual((await bookmarkAction(ctx, 's', {action: 'bookmark_list', path: 'book.pdf'})).bookmarks, [])
@@ -206,4 +228,80 @@ test('bookmark_add only borrows the turn page for the viewed PDF and validates p
   for (const page of [0, 1.5, 4]) {
     await assert.rejects(bookmarkAction(ctx, 's', {action: 'bookmark_add', title: 'bad', page}, view), /有效页码/)
   }
+})
+
+test('R-C out of range bookmark writes nothing for both turn and panel',async()=>{
+ for(const total of [undefined,100]){
+  const {ctx,writes}=fixture()
+  await assert.rejects(bookmarkAction(ctx,'s',{action:'bookmark_add',page:101},{path:'book.pdf',page:10,total}),/页/)
+  assert.deepEqual(writes,[])
+ }
+})
+
+test('async workspace containment rejection prevents bookmark writes',async()=>{
+ const {ctx,writes}=fixture()
+ ctx.fs.contains=async()=>false
+ await assert.rejects(bookmarkAction(ctx,'s',{action:'bookmark_add',page:1},{path:'book.pdf',page:1,total:2}),/工作区/)
+ assert.deepEqual(writes,[])
+})
+
+test('stale edit form cannot overwrite a newer bookmark',async()=>{
+ const initial=seedItem()
+ const {ctx,writes}=fixture({bookmarks:[initial]})
+ await bookmarkAction(ctx,'one',{action:'bookmark_update',path:initial.path,id:initial.id,note:'new'})
+ await assert.rejects(bookmarkAction(ctx,'two',{action:'bookmark_update',path:initial.path,id:initial.id,expected:initial,note:'old'}),/变化/)
+ assert.equal(writes.length,1)
+})
+
+import {createReaderModel} from './navigation.mjs'
+for(const pages of [4,1,0])test('same-path bookmark resolves against updated PDF with '+pages+' pages',async()=>{
+ const {ctx,change}=fixture({bookmarks:[seedItem()]})
+ let version='pdf-v1',count=3
+ const m=createReaderModel({
+  load:async path=>{
+   if(!count)throw Error('PDF 不存在')
+   const marker=version
+   return {path,version,doc:{numPages:count,getPage:async n=>({getTextContent:async()=>({items:[{str:marker+'#'+n}]})})}}
+  },
+  render:async({page})=>({page,version}),
+  call:async(a,d)=>a==='bookmark'?bookmarkAction(ctx,'s',d.args,d.view):{ok:true}
+ })
+ await m.open('book.pdf')
+ const frame=m.frame(),doc=m.doc()
+ change();version='pdf-v2';count=pages
+ if(!pages)ctx.fs.stat=async()=>undefined
+ const pending=m.run({action:'bookmark_open',title:'旧书签'},m.snapshot())
+ if(pages>=2){
+  await pending
+  assert.deepEqual(m.frame(),{page:2,version})
+  assert.equal((await m.run({action:'pages'},m.snapshot())).text,'pdf-v2#2')
+ }else{
+  await assert.rejects(pending,pages?/页/:/不存在/)
+  assert.equal(m.doc(),doc)
+  assert.equal(m.frame(),frame)
+  assert.equal(m.snapshot().page,1)
+ }
+})
+
+test('orphaned bookmarks remain manageable but cannot reopen missing documents',async()=>{
+ const {ctx}=fixture({pdfs:[],bookmarks:[seedItem()]})
+ const target={path:'book.pdf',id:'seed-1'}
+ const run=action=>bookmarkAction(ctx,'s',{action,...target})
+ assert.equal((await run('bookmark_list')).bookmarks.length,1)
+ await assert.rejects(run('bookmark_open'),/不存在/)
+ assert.equal((await run('bookmark_remove')).removed,true)
+})
+
+test('malformed bookmark rows are not silently dropped by a later save',async()=>{
+ for(const bad of [null,seedItem({page:0}),seedItem({id:''}),seedItem({path:'../book.pdf'})]){
+  const {ctx,writes}=fixture({bookmarks:[bad]})
+  await assert.rejects(bookmarkAction(ctx,'s',{action:'bookmark_add'},{path:'book.pdf',page:1,total:3}),/损坏/)
+  assert.equal(writes.length,0)
+ }
+})
+
+test('storage refuses additions without matching target bounds',async()=>{
+ const {ctx,writes}=fixture({pdfs:['/work/book.pdf','/work/other.pdf']})
+ await assert.rejects(bookmarkAction(ctx,'s',{action:'bookmark_add',path:'other.pdf',page:101},{path:'book.pdf',page:2,total:300}),/有效页码/)
+ assert.equal(writes.length,0)
 })

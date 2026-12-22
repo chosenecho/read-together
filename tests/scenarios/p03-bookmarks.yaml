@@ -1,4 +1,5 @@
 id: reading-P03-bookmarks
+level: L3
 title: 对话添加、列出、删除书签，书签存于工作区且不改 PDF
 plugins: [reading]
 covers: [P03]
@@ -14,6 +15,22 @@ steps:
       files:
         .dsh-reading-bookmarks.json: {contains: [渡口与桥]}
       unchanged: [reading-demo.pdf]
+  - do:
+      - {click: {role: button, name: 书签}}
+      - {click: {role: button, name: 新增书签}}
+      - {click: {role: textbox, name: 书签标题}}
+      - {capture_zoom: true}
+      - {press: Control+=}
+      - {wait: 1000}
+      - {hover: {label: 阅读页面, position: {x: 150, y: 700}}}
+    expect:
+      zoom: same
+      ui:
+        - {role: button, name: 缩放比例}
+        - {role: textbox, name: 书签标题}
+        - {role: textbox, name: 页码, value: 2}
+  - do:
+      - {click: {role: button, name: 关闭面板}}
   - say: 列出书签，然后把“渡口与桥”删掉。
     script:
       - {tool: reading_document, args: {action: bookmark_list}}

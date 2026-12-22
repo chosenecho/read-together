@@ -1,0 +1,42 @@
+id: reading-RD-05-collapse-reopen
+level: L4
+title: RD-05 收起面板后同会话恢复位置
+plugins: [reading]
+covers: [RD-05]
+fixtures: [rd-pages.pdf]
+steps:
+  - say: 请打开 rd-pages.pdf 第 15 页。
+    expect:
+      tools:
+        - {name: reading_document, args: {action: open, path: rd-pages.pdf, page: 15}, result_contains: ['"page":15']}
+      ui:
+        - {role: img, name: PDF 第 15 页}
+        - {role: textbox, name: 页码, value: 15}
+  - do:
+      - {click: {role: button, name: 关闭}}
+    expect:
+      ui:
+        - {role: img, name: PDF 第 15 页, state: hidden}
+  - say: 先暂停阅读。请只回复“好的”，不要打开或读取 PDF，也不要调用任何工具。
+    expect:
+      hidden_context: true
+      stable_view: true
+      no_tools: true
+      ui:
+        - {role: img, name: PDF 第 15 页, state: hidden}
+  - say: 请在当前会话重新打开 rd-pages.pdf，保持之前的阅读位置。
+    expect:
+      tools:
+        - {name: reading_document, args: {action: open, path: rd-pages.pdf}, result_contains: ['"page":15']}
+      ui:
+        - {role: img, name: PDF 第 15 页}
+        - {role: textbox, name: 页码, value: 15}
+      unchanged: [rd-pages.pdf]
+  - do:
+      - {new_session: true}
+  - say: 请打开 rd-pages.pdf。
+    expect:
+      ui:
+        - {role: img, name: PDF 第 1 页}
+        - {role: textbox, name: 页码, value: 1}
+      unchanged: [rd-pages.pdf]
