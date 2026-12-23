@@ -9,7 +9,7 @@ import {pollReader} from './delivery.mjs'
 
 test('auth-required routes register the exact reader API and the shipped PDF.js worker', async () => {
   const host = createHost()
-  assert.deepEqual(host.routeList.map(r => r.path).sort(), ['/ka-reading', '/ka-reading-worker'])
+  assert.deepEqual(host.routeList.map(r => r.path).sort(), ['/ka-reading', '/ka-reading-cmap', '/ka-reading-worker'])
   for (const route of host.routeList) {
     assert.equal(route.kind, 'exact')
     assert.equal(route.auth, 'required')
@@ -262,4 +262,16 @@ test('lost poll, claim and ack responses do not lose or replay a reading operati
   assert.deepEqual([claims, acks, runs], [2, 3, 1])
   controller.abort()
   assert.deepEqual(await pending, {saved: true})
+})
+
+test('local CMap route serves packed CJK mappings and rejects other paths',async()=>{
+  const serve=createHost().route('/ka-reading-cmap').handler
+  for(const file of ['/UniGB-UCS2-H.bcmap','/Adobe-GB1-UCS2.bcmap','/../package.json','/other.bcmap','/x/y.bcmap']){
+    const res=fakeResponse()
+    await serve({method:'GET',url:'/ka-reading-cmap?file='+encodeURIComponent(file)},res)
+    if(file.startsWith('/UniGB')||file.startsWith('/Adobe')){
+      assert.equal(res.status,200)
+      assert.ok(res.raw.equals(await readFile(new URL(import.meta.resolve('pdfjs-dist/cmaps'+file)))))
+    }else assert.equal(res.status,404)
+  }
 })

@@ -14,7 +14,11 @@ function model(sid){
  const load=async(path,signal)=>{
   const r=await request('load',{path},signal);if(!r.ok)throw Error('阅读连接失败');
   if(r.headers.get('content-type')?.split(';')[0]!=='application/pdf'){const v=await r.json();throw Error(v.error||'无法打开 PDF')}
-  const data=new Uint8Array(await r.arrayBuffer()),task=pdfjs.getDocument({data,isEvalSupported:false});
+  const data=new Uint8Array(await r.arrayBuffer()),task=pdfjs.getDocument({
+   data,isEvalSupported:false,
+   // Keep PDF.js CMap lookups on the authenticated plugin origin, including Desktop.
+   cMapUrl:'/ka-reading-cmap?file=/',cMapPacked:true,useWorkerFetch:false
+  });
   const abort=()=>{void task.destroy().catch(()=>{})};signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
   try{const doc=await task.promise;return {doc,version:decode(r.headers.get('x-ka-reading-version')),path:decode(r.headers.get('x-ka-reading-path'))||path}}
   finally{signal?.removeEventListener('abort',abort)}

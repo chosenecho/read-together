@@ -27002,7 +27002,14 @@ canvas.hiddenCanvasElement{display:none!important}
           const v = await r.json();
           throw Error(v.error || "\u65E0\u6CD5\u6253\u5F00 PDF");
         }
-        const data = new Uint8Array(await r.arrayBuffer()), task = getDocument({ data, isEvalSupported: false });
+        const data = new Uint8Array(await r.arrayBuffer()), task = getDocument({
+          data,
+          isEvalSupported: false,
+          // Keep PDF.js CMap lookups on the authenticated plugin origin, including Desktop.
+          cMapUrl: "/ka-reading-cmap?file=/",
+          cMapPacked: true,
+          useWorkerFetch: false
+        });
         const abort = () => {
           void task.destroy().catch(() => {
           });

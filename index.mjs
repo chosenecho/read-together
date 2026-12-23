@@ -97,6 +97,17 @@ export function apply(ctx) {
   ctx.effect(()=>ctx.webServer.register({kind:'exact',path:'/ka-reading-worker',auth:'required',async handler(req,res){
     res.setHeader('Content-Type','text/javascript');res.setHeader('Cache-Control','private, max-age=3600');res.end(await worker)
   }}))
+  // Only named, packed CMaps from our pinned pdfjs-dist dependency are served.
+  ctx.effect(()=>ctx.webServer.register({kind:'exact',path:'/ka-reading-cmap',auth:'required',async handler(req,res){
+    const file=new URL(req.url,'http://localhost').searchParams.get('file')
+    if(req.method!=='GET'||!/^\/[A-Za-z0-9_-]{1,80}\.bcmap$/.test(file))return res.writeHead(404).end()
+    try {
+      const bytes=await readFile(new URL(import.meta.resolve('pdfjs-dist/cmaps'+file)))
+      res.setHeader('Content-Type','application/octet-stream')
+      res.setHeader('Cache-Control','private, max-age=3600')
+      res.end(bytes)
+    }catch{return res.writeHead(404).end()}
+  }}))
   ctx.effect(()=>ctx.webServer.register({kind:'exact',path:'/ka-reading',auth:'required',async handler(req,res){
     res.setHeader('Cache-Control','no-store')
     if(req.method!=='POST'||req.headers['x-ka-reading']!=='1'||(req.headers['sec-fetch-site']!==undefined && req.headers['sec-fetch-site']!=='same-origin')||(req.headers.origin!==undefined && !['http://','https://'].some(s=>req.headers.origin===s+req.headers.host))) return res.writeHead(403).end()

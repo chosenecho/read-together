@@ -7,6 +7,7 @@ let source = await readFile(new URL('../index.mjs', import.meta.url), 'utf8')
 source = source.replace("import {defineTool} from '@deepseek-ai/dsh-tools'", 'const defineTool=x=>x')
 source = source.replace(/from '([.][/][^']+)'/g, (_, path) => 'from ' + JSON.stringify(new URL(path, repo).href))
 source = source.replace("new URL('./pdf.worker.mjs',import.meta.url)", 'new URL(' + JSON.stringify(new URL('./pdf.worker.mjs', repo).href) + ')')
+source = source.replace("import.meta.resolve('pdfjs-dist/cmaps'+file)", JSON.stringify(new URL('./cmaps',import.meta.resolve('pdfjs-dist/package.json')).href) + '+file')
 const {apply} = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
 
 export {apply}
