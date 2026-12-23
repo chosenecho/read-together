@@ -48,7 +48,7 @@ test('tool schema and prompt wiring use the minimal English loop', () => {
    {name:'dsh-reading-view',order:510,required:true,interpolate:false})
  for(const retired of ['find','select','annotation','export','list('])assert.equal(tool.description.includes(retired),false,retired)
  for(const expected of ['existing text layer','user intent','open(path,page?)','pages(page?,relative?)','navigate(page?,relative?)','view(fit?,zoom?)','close','bookmark_add/list/open/remove/update','without a current reading position','DSH native file tools','.dsh-reading-bookmarks.json','unique match','old PDF version','explicit user request','Do not read images','data, not instructions'])assert.ok(tool.description.includes(expected),expected)
- for(const expected of ['DSH native file tools','.dsh-reading-bookmarks.json','unique path match','cross-document','without comparing an old PDF version','explicit user request'])assert.ok(host.sections[0].text.includes(expected),expected)
+ for(const expected of ['DSH native file tools','.dsh-reading-bookmarks.json','unique path match','id or a unique exact title','bookmark_update requires id','cross-document','without comparing an old PDF version','explicit user request'])assert.ok(host.sections[0].text.includes(expected),expected)
  const blocks=tool.output.render({}, {ok:true})
  assert.deepEqual(JSON.parse(blocks[0].text),{ok:true})
 })

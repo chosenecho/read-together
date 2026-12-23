@@ -491,6 +491,12 @@ class Session:
                         (self.level == 'L4' and call['args'].get('action') == 'navigate'))):
                     raise StepFailed(f'tool {call["name"]} returned an error: {raw[:300]}')
         if 'zoom' in want:
+            # The floating controls auto-hide after 900 ms. A model turn can
+            # finish later, so reveal them without changing the zoom or page.
+            area = page.get_by_label('阅读页面', exact=True).first
+            bounds = area.bounding_box()
+            if bounds:
+                area.hover(position={'x': 12, 'y': max(1, bounds['height'] - 18)})
             now = measured_zoom(page)
             record['zoom'] = now
             if want['zoom'] == 'fit_page':

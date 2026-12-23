@@ -12,10 +12,37 @@ export async function readOutline(doc) {
 }
 export function validPage(page,total) {if(!Number.isInteger(page)||page<1||page>total)throw Error('请指定有效文件页序。');return page}
 export const MAX_PAGE_TEXT=20000;
+// Some PDFs simulate bold with consecutive impressions of the same glyph.
+// Compare to the first impression so small offsets cannot drift across a line.
+export function withoutOverprint(content) {
+ const items=[]
+ for(const [i,item] of content.items.entries()){
+  const prev=items.at(-1),a=prev?.transform,b=item.transform
+  // PDF.js can join the last impression of one glyph to the first of
+  // the next. Drop the pair only if both single glyphs cover it.
+  if(item.str?.length===2 && !item.hasEOL && !prev?.hasEOL && prev?.str===item.str[0]){
+   const next=content.items[i+1],c=next?.transform
+   if(next?.str===item.str[1] && item.dir==='ltr' && b?.[0]>0 && b[1]===0 && b[2]===0 &&
+      [prev,next].every(x=>x.fontName===item.fontName && x.dir===item.dir && x.height===item.height && x.width>0) &&
+      a?.[5]===b[5] && c?.[5]===b[5] && Math.abs(a[4]-b[4])<=prev.width*.04 &&
+      Math.abs(c[4]+next.width-b[4]-item.width)<=next.width*.04 &&
+      Math.abs(item.width-prev.width-next.width)<=item.height*.04)continue
+  }
+  if(prev && !prev.hasEOL && prev.str===item.str && item.str?.trim() &&
+     prev.fontName===item.fontName && prev.dir===item.dir &&
+     item.width>0 && item.height>0 && prev.width===item.width && prev.height===item.height &&
+     a?.length===6 && b?.length===6 && a[0]===b[0] && a[1]===b[1] && a[2]===b[2] && a[3]===b[3] &&
+     Math.hypot(a[4]-b[4],a[5]-b[5])<=Math.min(item.width,item.height)*0.04){
+   if(item.hasEOL)items[items.length-1]={...prev,hasEOL:true}
+  }else items.push(item)
+ }
+ return items.length===content.items.length?content:{...content,items}
+}
 // Plain PDF.js text extraction only: no rendering, no images, no OCR fallback.
 export async function readPageText(doc,page,limit=MAX_PAGE_TEXT) {
  const p=await doc.getPage(page),content=await p.getTextContent();
- let text=(content?.items??[]).map(x=>(x.str||'')+(x.hasEOL?'\n':' ')).join('');
+ const items=content?.items?withoutOverprint(content).items:[]
+ let text=items.map(x=>(x.str||'')+(x.hasEOL?'\n':' ')).join('');
  text=text.trim();
  let end=0,count=0;
  for(const char of text){

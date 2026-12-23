@@ -1,3 +1,4 @@
+import {withoutOverprint} from './navigation.mjs'
 // Minimal PDF.js text layer. It only provides native browser text selection and
 // accessibility; there are no marks, overlays, toolbars or thumbnails any more.
 export const layerCSS=`
@@ -25,7 +26,7 @@ export function makePanels(React,TextLayer){
      m.set({status:'这一页没有可提取的文字。'})
      return
     }
-    layer=new TextLayer({textContentSource:content,container:node,viewport:v})
+    layer=new TextLayer({textContentSource:withoutOverprint(content),container:node,viewport:v})
     await layer.render()
    }
    render().catch(()=>{if(!cancelled)m.set({status:'文字层不可用。'})})

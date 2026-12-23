@@ -1,6 +1,29 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
-import {createReaderModel,readPageText} from './navigation.mjs'
+import {createReaderModel,readPageText,withoutOverprint} from './navigation.mjs'
+
+test('faux bold collapses for selection and reading without losing repeated words or line breaks',async()=>{
+ const glyph=(x,y=100)=>({str:'人',fontName:'Song',width:14,height:14,transform:[14,0,0,14,x,y]})
+ const items=[glyph(0),glyph(.21),glyph(.42),glyph(14),{...glyph(14.21),hasEOL:true},glyph(0,86)]
+ const source={items,styles:{}}
+ const layer=withoutOverprint(source)
+ assert.equal(layer.styles,source.styles)
+ assert.deepEqual(layer.items,[items[0],{...items[3],hasEOL:true},items[5]])
+ assert.equal(items[3].hasEOL,undefined)
+ const doc={getPage:async()=>({getTextContent:async()=>source})}
+ assert.deepEqual(await readPageText(doc,1),{text:'人 人\n人',truncated:false})
+ const distinct={items:[glyph(0),{...glyph(.2),fontName:'Other'},glyph(.4),glyph(.99),glyph(1,80),{str:'人'},{str:'人'}]}
+ assert.equal(withoutOverprint(distinct),distinct)
+})
+
+test('joined overprint needs both flanking glyphs at matching coordinates',()=>{
+ const glyph=(str,x,width=10)=>({str,width,height:10,dir:'ltr',fontName:'bold',transform:[10,0,0,10,x,12]})
+ const a=glyph('明',0),pair=glyph('明明',.3,20),b=glyph('明',10.45)
+ assert.deepEqual(withoutOverprint({items:[a,pair,b]}).items,[a,b])
+ for(const items of [[a,pair],[a,pair,glyph('明',30)],[a,pair,glyph('天',10.45)]]){
+  assert.deepEqual(withoutOverprint({items}).items,items)
+ }
+})
 
 function makeDoc(numPages = 5, {labels = [], texts = []} = {}) {
   function page(n) {
