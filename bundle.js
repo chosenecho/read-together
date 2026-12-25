@@ -1305,25 +1305,25 @@
         return null;
       }
       this.#regex ||= new RegExp("^D:(\\d{4})(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?(\\d{2})?([Z|+|-])?(\\d{2})?'?(\\d{2})?'?");
-      const matches = this.#regex.exec(input);
-      if (!matches) {
+      const matches2 = this.#regex.exec(input);
+      if (!matches2) {
         return null;
       }
-      const year = parseInt(matches[1], 10);
-      let month = parseInt(matches[2], 10);
+      const year = parseInt(matches2[1], 10);
+      let month = parseInt(matches2[2], 10);
       month = month >= 1 && month <= 12 ? month - 1 : 0;
-      let day = parseInt(matches[3], 10);
+      let day = parseInt(matches2[3], 10);
       day = day >= 1 && day <= 31 ? day : 1;
-      let hour = parseInt(matches[4], 10);
+      let hour = parseInt(matches2[4], 10);
       hour = hour >= 0 && hour <= 23 ? hour : 0;
-      let minute = parseInt(matches[5], 10);
+      let minute = parseInt(matches2[5], 10);
       minute = minute >= 0 && minute <= 59 ? minute : 0;
-      let second = parseInt(matches[6], 10);
+      let second = parseInt(matches2[6], 10);
       second = second >= 0 && second <= 59 ? second : 0;
-      const universalTimeRelation = matches[7] || "Z";
-      let offsetHour = parseInt(matches[8], 10);
+      const universalTimeRelation = matches2[7] || "Z";
+      let offsetHour = parseInt(matches2[8], 10);
       offsetHour = offsetHour >= 0 && offsetHour <= 23 ? offsetHour : 0;
-      let offsetMinute = parseInt(matches[9], 10) || 0;
+      let offsetMinute = parseInt(matches2[9], 10) || 0;
       offsetMinute = offsetMinute >= 0 && offsetMinute <= 59 ? offsetMinute : 0;
       if (universalTimeRelation === "-") {
         hour += offsetHour;
@@ -12756,26 +12756,26 @@
       return value;
     }
     function rfc2231getparam(contentDispositionStr) {
-      const matches = [];
+      const matches2 = [];
       let match;
       const iter = toParamRegExp("filename\\*((?!0\\d)\\d+)(\\*?)", "ig");
       while ((match = iter.exec(contentDispositionStr)) !== null) {
         let [, n, quot, part] = match;
         n = parseInt(n, 10);
-        if (n in matches) {
+        if (n in matches2) {
           if (n === 0) {
             break;
           }
           continue;
         }
-        matches[n] = [quot, part];
+        matches2[n] = [quot, part];
       }
       const parts = [];
-      for (let n = 0; n < matches.length; ++n) {
-        if (!(n in matches)) {
+      for (let n = 0; n < matches2.length; ++n) {
+        if (!(n in matches2)) {
           break;
         }
-        let [quot, part] = matches[n];
+        let [quot, part] = matches2[n];
         part = rfc2616unquote(part);
         if (quot) {
           part = unescape(part);
@@ -12816,7 +12816,7 @@
       if (!value.startsWith("=?") || /[\x00-\x19\x80-\xff]/.test(value)) {
         return value;
       }
-      return value.replaceAll(/=\?([\w-]*)\?([QqBb])\?((?:[^?]|\?(?!=))*)\?=/g, function(matches, charset, encoding, text) {
+      return value.replaceAll(/=\?([\w-]*)\?([QqBb])\?((?:[^?]|\?(?!=))*)\?=/g, function(matches2, charset, encoding, text) {
         if (encoding === "q" || encoding === "Q") {
           text = text.replaceAll("_", " ");
           text = text.replaceAll(/=([0-9a-fA-F]{2})/g, function(match, hex) {
@@ -26413,6 +26413,168 @@
     return { wait, report, invalidate };
   }
 
+  // selection-ui.mjs
+  function readSelection(layer) {
+    const sel = layer.ownerDocument.getSelection();
+    if (!sel || sel.rangeCount !== 1 || sel.isCollapsed || !layer.contains(sel.anchorNode) || !layer.contains(sel.focusNode)) return null;
+    const text = sel.toString();
+    if (!text.trim()) return null;
+    const { startContainer, startOffset, endContainer, endOffset } = sel.getRangeAt(0);
+    return { text, startContainer, startOffset, endContainer, endOffset };
+  }
+  function matches(a, b) {
+    return a && b && a.text === b.text && a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
+  }
+  function bindSelection(paper, m, frame, show) {
+    const layer = paper.querySelector(".rd-text");
+    if (!layer) return;
+    const doc = paper.ownerDocument, win = doc.defaultView;
+    const { path, page, focusId, viewRevision, version: version2 } = m.snapshot();
+    const controller = new AbortController();
+    const { signal } = controller;
+    let active = null, dismissed = null, drag = null;
+    function current() {
+      if (signal.aborted || !layer.isConnected || paper.querySelector(".rd-text") !== layer) return false;
+      const s = m.snapshot();
+      return s.visible && !s.pagePending && !s.loading && s.path === path && s.page === page && s.version === version2 && s.focusId === focusId && s.viewRevision === viewRevision && frame.doc === m.doc() && frame.page === page && frame.viewRevision === viewRevision && (paper.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
+    }
+    function close() {
+      dismissed = active;
+      active = null;
+      show(null);
+    }
+    function refresh() {
+      if (signal.aborted || drag !== null) return;
+      const next = current() && readSelection(layer);
+      if (matches(next, dismissed) || matches(next, active)) return;
+      dismissed = null;
+      if (!next) {
+        if (active) {
+          active = null;
+          show(null);
+        }
+        return;
+      }
+      active = next;
+      const { text } = next;
+      const valid = () => active === next && current() && matches(next, readSelection(layer));
+      function fail(message) {
+        if (valid()) show({ ...actions, message });
+      }
+      function insert(translate) {
+        if (!valid()) return;
+        let ok = false;
+        const selection = { text, path, page };
+        if (translate) selection.translate = true;
+        try {
+          ok = m.insertQuote?.(selection) === true;
+        } catch {
+        }
+        if (ok) {
+          if (active === next && !signal.aborted) close();
+        } else fail("\u672A\u80FD\u52A0\u5165\u5BF9\u8BDD\uFF0C\u8BF7\u91CD\u8BD5\u6216\u590D\u5236\u9009\u6587");
+      }
+      const actions = {
+        range: () => valid() ? doc.getSelection().getRangeAt(0) : null,
+        quote: () => insert(false),
+        translate: () => insert(true),
+        async copy() {
+          if (!valid()) return;
+          try {
+            if (win.navigator.clipboard?.writeText) await win.navigator.clipboard.writeText(text);
+            else if (!doc.execCommand?.("copy")) throw Error();
+            if (valid()) close();
+          } catch {
+            fail("\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u4F7F\u7528\u5FEB\u6377\u952E\u590D\u5236");
+          }
+        }
+      };
+      show(actions);
+    }
+    function start(e) {
+      if (e.button !== 0 || !paper.contains(e.target)) return;
+      drag = e.pointerId;
+      if (active) close();
+      dismissed = null;
+    }
+    function finish(e) {
+      if (e.pointerId !== drag) return;
+      drag = null;
+      queueMicrotask(refresh);
+    }
+    function escape2(e) {
+      if (e.key !== "Escape" || e.isComposing || !active || !current()) return;
+      const popup = paper.parentElement.querySelector(".rd-selection");
+      if (!popup || popup.style.visibility === "hidden" || !(paper.contains(e.target) || popup.contains(e.target) || e.target === doc.body && matches(active, readSelection(layer)))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (popup.contains(e.target)) paper.focus({ preventScroll: true });
+      close();
+    }
+    doc.addEventListener("pointerdown", start, { capture: true, signal });
+    doc.addEventListener("pointerup", finish, { capture: true, signal });
+    doc.addEventListener("pointercancel", finish, { capture: true, signal });
+    win.addEventListener("blur", () => {
+      drag = null;
+    }, { signal });
+    doc.addEventListener("selectionchange", refresh, { signal });
+    doc.addEventListener("keydown", escape2, { capture: true, signal });
+    return () => {
+      controller.abort();
+      active = null;
+      show(null);
+    };
+  }
+  function selectionPosition(rects, box, width, height, zoom) {
+    let left = box.right, right = box.left, top = box.bottom, bottom = box.top;
+    for (const r of rects) {
+      if (r.right <= r.left || r.bottom <= r.top || r.right <= box.left || r.left >= box.right || r.bottom <= box.top || r.top >= box.bottom) continue;
+      left = Math.min(left, Math.max(box.left, r.left));
+      right = Math.max(right, Math.min(box.right, r.right));
+      top = Math.min(top, Math.max(box.top, r.top));
+      bottom = Math.max(bottom, Math.min(box.bottom, r.bottom));
+    }
+    if (left >= right || top >= bottom) return null;
+    const x = Math.max(box.left + 4, Math.min((left + right - width) / 2, box.right - width - 4));
+    const maxY = box.bottom - height - 4, minY = box.top + 4;
+    if (maxY < minY) return null;
+    const above = top - height - 6, below = bottom + 6;
+    const candidates = [above, below];
+    if (zoom) candidates.push(zoom.top - height - 6, zoom.bottom + 6);
+    for (const y of candidates) {
+      if (y < minY || y > maxY || y < bottom && y + height > top) continue;
+      if (zoom && y < zoom.bottom && y + height > zoom.top) continue;
+      return { x, y };
+    }
+    return { x, y: above >= minY ? above : minY };
+  }
+  function followSelection(paper, popup, actions, zoomVisible) {
+    const main = paper.parentElement;
+    function place() {
+      const range = actions.range();
+      const { left, top } = paper.getBoundingClientRect();
+      const box = { left, top, right: left + paper.clientWidth, bottom: top + paper.clientHeight };
+      popup.style.maxWidth = Math.max(0, paper.clientWidth - 8) + "px";
+      popup.dataset.compact = paper.clientWidth < 245 ? "icons" : paper.clientWidth < 310 ? "short" : "full";
+      const zoom = zoomVisible && main.querySelector(".rd-fit-page")?.getBoundingClientRect();
+      const point = range && selectionPosition(range.getClientRects(), box, popup.offsetWidth, popup.offsetHeight, zoom);
+      popup.style.visibility = point ? "visible" : "hidden";
+      if (!point) return;
+      const origin = main.getBoundingClientRect();
+      popup.style.left = point.x - origin.left + "px";
+      popup.style.top = point.y - origin.top + "px";
+    }
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(paper);
+    observer.observe(popup);
+    paper.addEventListener("scroll", place);
+    return () => {
+      observer.disconnect();
+      paper.removeEventListener("scroll", place);
+    };
+  }
+
   // page-layer.mjs
   var layerCSS = `
 canvas.hiddenCanvasElement{display:none!important}
@@ -26421,16 +26583,212 @@ canvas.hiddenCanvasElement{display:none!important}
 .rd-text ::selection{background:#569cff66;color:transparent}
 .rd-text[data-main-rotation='90']{transform:rotate(90deg) translateY(-100%)}.rd-text[data-main-rotation='180']{transform:rotate(180deg) translate(-100%,-100%)}.rd-text[data-main-rotation='270']{transform:rotate(270deg) translateX(-100%)}
 `;
+  function splitWords(item, glyphs) {
+    const [size, b, c, d, x, y] = item.transform;
+    if (!(size > 0) || b || c || d <= 0 || item.dir !== "ltr") return;
+    const words = item.str.split(" ");
+    if (words.some((w) => !w)) return;
+    const parts = [];
+    let offset = 0, index = 0, word = "", left = 0;
+    for (const glyph of glyphs) {
+      if (typeof glyph === "number") {
+        offset -= glyph;
+        continue;
+      }
+      if (glyph.unicode !== " ") {
+        if (!word) left = offset;
+        word += glyph.unicode.normalize("NFKC");
+      }
+      offset += glyph.width;
+      if (word === words[index]) {
+        parts.push({ left, right: offset, word });
+        index++;
+        word = "";
+      }
+    }
+    const unit = size / 1e3;
+    if (word || index !== words.length || !(Math.abs(offset * unit - item.width) < size * 0.02)) return;
+    const result = [];
+    function add(str, start, end) {
+      result.push({ ...item, str, width: (end - start) * unit, transform: [size, b, c, d, x + start * unit, y], hasEOL: false });
+    }
+    for (const [i, part] of parts.entries()) {
+      if (i) {
+        const previous = parts[i - 1].right;
+        if (!(part.left > previous)) return;
+        add(" ", previous, part.left);
+      }
+      add(part.word, part.left, part.right);
+    }
+    result.at(-1).hasEOL = item.hasEOL;
+    return result;
+  }
+  async function positionedText(page, source) {
+    if (!page.getOperatorList || !source.items.some((i) => /\S \S/.test(i.str))) return source;
+    try {
+      const { fnArray, argsArray } = await page.getOperatorList();
+      const runs = /* @__PURE__ */ new Map();
+      for (let i = 0; i < fnArray.length; i++) {
+        if (fnArray[i] !== 44) continue;
+        const glyphs = argsArray[i][0];
+        if (!glyphs.some((g) => typeof g === "number" && g !== 0)) continue;
+        const key = glyphs.map((g) => g.unicode || "").join("").normalize("NFKC").replaceAll(" ", "");
+        runs.set(key, runs.has(key) ? null : glyphs);
+      }
+      const items = source.items.flatMap((item) => {
+        if (!item.str?.includes(" ") || source.styles?.[item.fontName]?.vertical) return item;
+        const glyphs = runs.get(item.str.replaceAll(" ", ""));
+        return glyphs && splitWords(item, glyphs) || item;
+      });
+      return items.length > 1e5 ? source : { ...source, items };
+    } catch {
+      return source;
+    }
+  }
+  function alignText(layer, content, view, scale) {
+    const edits = [];
+    let index = 0;
+    for (const item of content.items) {
+      if (item.str === void 0) continue;
+      const span = layer.textDivs[index++];
+      if (!span || !item.str) continue;
+      const angle = (view.rotation || 0) + (parseFloat(span.style.getPropertyValue("--rotate")) || 0);
+      if (angle % 90) continue;
+      const rect = span.getBoundingClientRect();
+      const actual = angle % 180 ? rect.height : rect.width;
+      const target = scale * (content.styles?.[item.fontName]?.vertical ? item.height : item.width);
+      if (actual > 0 && target > 0 && Math.abs(actual - target) > 0.05) {
+        const factor = Number(span.style.getPropertyValue("--scale-x") || 1) * target / actual;
+        if (Number.isFinite(factor)) edits.push([span, factor]);
+      }
+    }
+    for (const [span, factor] of edits) span.style.setProperty("--scale-x", String(factor));
+  }
+  function caret(doc, x, y) {
+    const pos = doc.caretPositionFromPoint?.(x, y);
+    if (pos) return [pos.offsetNode, pos.offset];
+    const range = doc.caretRangeFromPoint?.(x, y);
+    return range && [range.startContainer, range.startOffset];
+  }
+  function inside(p, min, size) {
+    const inset = Math.min(0.25, size / 2);
+    return Math.max(min + inset, Math.min(p, min + size - inset));
+  }
+  function trackSelection(node, spans, rotation) {
+    const doc = node.ownerDocument, win = doc.defaultView;
+    const vertical = rotation % 180 !== 0;
+    const paper = node.closest?.(".rd-paper");
+    let drag;
+    function stop() {
+      if (drag?.frame != null) win.cancelAnimationFrame(drag.frame);
+      drag = null;
+      win.removeEventListener("mousemove", move, true);
+      win.removeEventListener("mouseup", stop, true);
+      win.removeEventListener("blur", stop);
+    }
+    function start(e) {
+      if (e.button !== 0 || e.detail !== 1 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      const selection = doc.getSelection();
+      if (!selection) return;
+      const origin = node.getBoundingClientRect();
+      const boxes = [];
+      for (const span of spans) {
+        if (!span.firstChild) continue;
+        const r = span.getBoundingClientRect();
+        if (r.width && r.height) boxes.push(r);
+      }
+      if (!boxes.length) return;
+      const start2 = vertical ? e.clientX : e.clientY;
+      const anchor = endpoint(boxes, start2, e.clientX, e.clientY, 0, 0, true);
+      if (!anchor) return;
+      e.preventDefault();
+      selection.collapse(...anchor);
+      drag = { anchor, origin, boxes, selection, start: start2 };
+      win.addEventListener("mousemove", move, true);
+      win.addEventListener("mouseup", stop, true);
+      win.addEventListener("blur", stop);
+    }
+    function move(e) {
+      if (!(e.buttons & 1)) return stop();
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      update();
+    }
+    function update() {
+      const { anchor, origin, boxes, selection, start: start2 } = drag;
+      if (selection.anchorNode !== anchor[0] || !node.contains(selection.focusNode)) return stop();
+      let { x, y } = drag;
+      if (paper) {
+        const r = paper.getBoundingClientRect();
+        const vx = x - inside(x, r.left, r.width), vy = y - inside(y, r.top, r.height);
+        x -= vx;
+        y -= vy;
+        drag.vx = vx;
+        drag.vy = vy;
+        if ((vx || vy) && drag.frame == null) {
+          drag.frame = win.requestAnimationFrame(() => {
+            drag.frame = null;
+            const { scrollLeft, scrollTop } = paper;
+            const speed = (v) => Math.sign(v) * Math.min(32, Math.ceil(Math.abs(v) / 3));
+            paper.scrollBy(speed(drag.vx), speed(drag.vy));
+            if (scrollTop !== paper.scrollTop || scrollLeft !== paper.scrollLeft) update();
+          });
+        }
+      }
+      const now = node.getBoundingClientRect();
+      const dx = now.left - origin.left, dy = now.top - origin.top;
+      x -= dx;
+      y -= dy;
+      const end = endpoint(boxes, start2, x, y, dx, dy, false);
+      if (end) selection.setBaseAndExtent(...anchor, ...end);
+    }
+    function endpoint(boxes, start2, x, y, dx, dy, initial) {
+      let best, line = Infinity, along = Infinity, tie = Infinity;
+      for (const r of boxes) {
+        const a = Math.max(r.left - x, 0, x - r.right), b = Math.max(r.top - y, 0, y - r.bottom);
+        const cross = vertical ? a : b, inline = vertical ? b : a;
+        const from = Math.abs(start2 - (vertical ? r.left + r.width / 2 : r.top + r.height / 2));
+        if (cross < line || cross === line && (from < tie || from === tie && inline < along)) {
+          best = r;
+          line = cross;
+          along = inline;
+          tie = from;
+        }
+      }
+      if (initial && line > 0) return;
+      const row = best;
+      for (const r of boxes) {
+        const overlap = vertical ? Math.min(row.right, r.right) - Math.max(row.left, r.left) : Math.min(row.bottom, r.bottom) - Math.max(row.top, r.top);
+        const height = vertical ? Math.min(row.width, r.width) : Math.min(row.height, r.height);
+        if (overlap < height * 0.5) continue;
+        const inline = vertical ? Math.max(r.top - y, 0, y - r.bottom) : Math.max(r.left - x, 0, x - r.right);
+        if (inline < along) {
+          best = r;
+          along = inline;
+        }
+      }
+      const end = caret(
+        doc,
+        dx + (vertical ? best.left + best.width / 2 : inside(x, best.left, best.width)),
+        dy + (vertical ? inside(y, best.top, best.height) : best.top + best.height / 2)
+      );
+      if (end?.[0]?.nodeType === 3 && node.contains(end[0])) return end;
+    }
+    node.addEventListener("mousedown", start);
+    return () => {
+      stop();
+      node.removeEventListener("mousedown", start);
+    };
+  }
   function makePanels(React, TextLayer2) {
     const { createElement: h, useRef, useEffect } = React;
     function Layer({ m, s, frame }) {
       const root = useRef(), text = useRef(), v = frame.view;
       useEffect(() => {
-        let cancelled = false, layer;
-        const node = text.current;
-        if (!node) return;
-        node.replaceChildren();
-        node.style.setProperty("--total-scale-factor", String(v.scale * v.userUnit || v.scale));
+        let cancelled = false, layer, dispose;
+        const host = text.current;
+        if (!host) return;
+        host.replaceChildren();
         async function render() {
           const content = await frame.pdfPage.getTextContent();
           if (cancelled) return;
@@ -26438,14 +26796,37 @@ canvas.hiddenCanvasElement{display:none!important}
             m.set({ status: "\u8FD9\u4E00\u9875\u6CA1\u6709\u53EF\u63D0\u53D6\u7684\u6587\u5B57\u3002" });
             return;
           }
-          layer = new TextLayer2({ textContentSource: withoutOverprint(content), container: node, viewport: v });
+          const source = await positionedText(frame.pdfPage, withoutOverprint(content));
+          if (cancelled) return;
+          const node = host.cloneNode(false);
+          const scale = v.scale * (v.userUnit || 1);
+          node.style.setProperty("--total-scale-factor", String(scale));
+          node.lang = source.lang || "";
+          layer = new TextLayer2({ textContentSource: source, container: node, viewport: v });
+          if (v.rawDims) {
+            node.style.width = v.rawDims.pageWidth * scale + "px";
+            node.style.height = v.rawDims.pageHeight * scale + "px";
+          }
           await layer.render();
+          if (cancelled) return;
+          const fragment = host.ownerDocument.createDocumentFragment();
+          while (node.firstChild) fragment.appendChild(node.firstChild);
+          host.style.cssText = node.style.cssText;
+          host.lang = node.lang;
+          host.dataset.mainRotation = node.dataset.mainRotation || "0";
+          host.replaceChildren(fragment);
+          if (!layer.textDivs?.length) return;
+          await host.ownerDocument.fonts?.ready;
+          if (cancelled) return;
+          alignText(layer, source, v, scale);
+          dispose = trackSelection(host, layer.textDivs, v.rotation || 0);
         }
         render().catch(() => {
           if (!cancelled) m.set({ status: "\u6587\u5B57\u5C42\u4E0D\u53EF\u7528\u3002" });
         });
         return () => {
           cancelled = true;
+          dispose?.();
           try {
             layer?.cancel();
           } catch {
@@ -26475,6 +26856,13 @@ canvas.hiddenCanvasElement{display:none!important}
 .rd button:hover:not(:disabled),.rd button:is([aria-pressed=true],[aria-expanded=true],[aria-current=page]){background:var(--hover)}.rd button:active:not(:disabled){box-shadow:inset 0 0 0 1px currentColor}.rd button:disabled{opacity:.4;cursor:default}.rd :focus-visible{outline:2px solid currentColor;outline-offset:-2px}.rd svg{width:16px;height:16px;flex:none}
 .rd :is(input,select,textarea){background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}.rd select{padding-inline:4px}.rd input.rd-page{width:46px;text-align:center;padding-inline:2px}.rd small,.rd-muted{font-size:12px;color:var(--dsw-alias-label-secondary,inherit)}
 .rd-bar{padding:8px;gap:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}.rd-group{gap:2px;flex-wrap:wrap}.rd-tools{margin-left:auto}.rd-bar small{font-variant-numeric:tabular-nums;white-space:nowrap}.rd-zoom-float{display:contents}.rd .rd-doc-zoom{left:calc(50% - 28px);bottom:48px}.rd .rd-fit-page{position:absolute;z-index:4;left:calc(50% + 39px);bottom:48px;min-width:56px;min-height:32px;padding:4px 10px;border:0.5px solid var(--line);border-radius:999px;background:var(--dsw-alias-bg-layer-1,var(--bg));box-shadow:var(--shadow);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(16px) scale(.98);transition:opacity 160ms ease-in,transform 160ms cubic-bezier(.4,0,1,1),visibility 0s linear 160ms}.rd .rd-fit-page[data-visible=true]{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity 140ms ease-out,transform 180ms cubic-bezier(.22,1,.36,1),visibility 0s}
+.rd-selection{position:absolute;z-index:2;visibility:hidden;user-select:none;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--dsw-alias-button-floating-fill,var(--bg));box-shadow:var(--shadow);width:max-content}
+.rd-selection .rd-row{gap:3px;justify-content:center}
+.rd-selection button+button{position:relative}
+.rd-selection button+button::before{content:"";position:absolute;left:-2px;top:50%;transform:translateY(-50%);height:16px;width:1px;background:var(--line)}
+.rd-selection [role=alert]{padding:3px 6px;font-size:12px;overflow-wrap:anywhere}
+.rd-selection[data-compact=short] button:last-child .rd-label{display:none}
+.rd-selection[data-compact=icons] .rd-label{display:none}
 .rd-menu{position:absolute;right:8px;top:46px;z-index:5;max-height:calc(100% - 48px);max-width:calc(100% - 16px);overflow:auto;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);background:var(--dsw-alias-bg-popup,var(--bg))}.rd-menu>button{justify-content:flex-start}
 .rd-main{flex:1;min-height:0;position:relative;display:flex;overflow:hidden}.rd-paper{flex:1;overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;padding:16px;background:color-mix(in srgb,currentColor 4%,transparent)}.rd-sheet{position:relative;width:max-content;margin:auto}.rd canvas{display:block;max-width:none;box-shadow:var(--shadow)}
 .rd-side{width:264px;max-width:100%;overflow:auto;border-right:1px solid var(--line);padding:0 12px 16px;background:var(--bg);flex:none;overflow-wrap:anywhere}.rd-side header{position:sticky;top:0;background:var(--bg);justify-content:space-between;padding:8px 0;z-index:1}.rd-side h3{font-size:14px;margin:0}.rd-side form,.rd label{display:flex;flex-direction:column;gap:8px}.rd label{gap:4px}.rd-result{padding:8px 0;border-bottom:1px solid var(--line)}.rd-result p{margin:4px 8px;white-space:pre-wrap}.rd button.rd-item{justify-content:flex-start;width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}.rd button[aria-current=page]{box-shadow:inset 3px 0 var(--accent);font-weight:600}.rd-side .rd-row>.rd-item{flex:1 1 0;width:0}.rd-side .rd-row>button[aria-label="\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C"]{flex:0 0 32px;width:32px;padding:4px}.rd-side button[aria-label="\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C"] .rd-label{display:none}.rd-side ul{padding:0;list-style:none;margin:0}.rd-side ul ul{margin-left:12px;border-left:1px solid var(--line)}.rd-side summary{cursor:pointer;padding:6px}
@@ -26513,8 +26901,28 @@ canvas.hiddenCanvasElement{display:none!important}
 .rd textarea{min-height:84px;resize:vertical}.rd :is(input,textarea,select):disabled{opacity:.5;cursor:default}.rd :is(input,textarea,select)[aria-invalid=true]{border-color:var(--dsw-alias-state-error-primary)}.rd :is(input,textarea,select):focus-visible{outline:2px solid var(--dsw-alias-label-secondary);outline-offset:2px}@media(pointer:coarse){.rd button{min-height:40px}}
 @media (hover:none),(pointer:coarse){.rd .rd-fit-page{opacity:1;pointer-events:auto;transform:none}}
 `;
-    const icons = { file: "M5 2h9l6 6v14H5z M14 2v6h6 M9 13h7 M9 17h5", refresh: "M20 10a8 8 0 1 0-1 7 M20 4v6h-6", book: "M12 6C9 4 6 4 2 5v14q6-2 10 0 4-2 10 0V5q-6-1-10 1v13", prev: "m15 18-6-6 6-6", next: "m9 18 6-6-6-6", search: "M21 21l-5-5 M19 10a9 9 0 1 1-18 0 9 9 0 0 1 18 0", bookmark: "M6 3h12v18l-6-4-6 4z", open: "M3 7h7l2-3h9v15H3z", close: "m6 6 12 12 M6 18 18 6", outline: "M8 5h13 M8 12h13 M8 19h13 M3 5h1 M3 12h1 M3 19h1", more: "M5 12h1 M11 12h1 M17 12h1" };
+    const icons = { translate: "M2 5h13 M8.5 2v3 M12 5C11 11 7 15 2 17 M5 9c1.5 3 3.5 5 6 6 M12 21l5-12 5 12 M14 17h6", quote: "M4 6h6v6c0 4-2 6-6 7l3-6H4z M14 6h6v6c0 4-2 6-6 7l3-6h-3z", copy: "M9 9h12v12H9z M15 6V3H3v12h3", file: "M5 2h9l6 6v14H5z M14 2v6h6 M9 13h7 M9 17h5", refresh: "M20 10a8 8 0 1 0-1 7 M20 4v6h-6", book: "M12 6C9 4 6 4 2 5v14q6-2 10 0 4-2 10 0V5q-6-1-10 1v13", prev: "m15 18-6-6 6-6", next: "m9 18 6-6-6-6", search: "M21 21l-5-5 M19 10a9 9 0 1 1-18 0 9 9 0 0 1 18 0", bookmark: "M6 3h12v18l-6-4-6 4z", open: "M3 7h7l2-3h9v15H3z", close: "m6 6 12 12 M6 18 18 6", outline: "M8 5h13 M8 12h13 M8 19h13 M3 5h1 M3 12h1 M3 19h1", more: "M5 12h1 M11 12h1 M17 12h1" };
     const icon = (name) => h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, h("path", { d: icons[name] }));
+    function SelectionActions({ box, m, frame, zoomVisible, button }) {
+      const popup = useRef(), [actions, showActions] = useState(null);
+      React.useLayoutEffect(() => bindSelection(box.current, m, frame, showActions), [box, m, frame]);
+      React.useLayoutEffect(() => {
+        if (actions && popup.current) return followSelection(box.current, popup.current, actions, zoomVisible);
+      }, [box, actions, zoomVisible]);
+      if (!actions) return null;
+      return h(
+        "div",
+        {
+          ref: popup,
+          className: "rd-selection",
+          role: "group",
+          "aria-label": "\u9009\u6587\u64CD\u4F5C",
+          onMouseDown: (e) => e.preventDefault()
+        },
+        h("div", { className: "rd-row" }, button("\u5F15\u7528", actions.quote, "quote"), button("\u7FFB\u8BD1", actions.translate, "translate"), button("\u590D\u5236", actions.copy, "copy")),
+        actions.message && h("div", { role: "alert" }, actions.message)
+      );
+    }
     function PDFPicker({ m, path, disabled, choose }) {
       const [query, setQuery] = useState(""), [revision, refresh] = useState(0);
       const [result, setResult] = useState({ files: [], loading: true });
@@ -26724,7 +27132,7 @@ canvas.hiddenCanvasElement{display:none!important}
           c.getContext("2d").drawImage(next.canvas, 0, 0);
           c.setAttribute("aria-label", "PDF \u7B2C " + next.page + " \u9875");
           painted.current = { doc, page: next.page, width, height, scale: next.viewport.scale };
-          setFrame({ doc, page: next.page, view: next.viewport, pdfPage: next.pdfPage });
+          setFrame({ doc, viewRevision: s.viewRevision, page: next.page, view: next.viewport, pdfPage: next.pdfPage });
           const wanted = zoomAnchor.current;
           if (same && wanted?.doc === doc && wanted.page === next.page) {
             restoreZoomAnchor(el, c, wanted.anchor);
@@ -26804,6 +27212,7 @@ canvas.hiddenCanvasElement{display:none!important}
           if (document.activeElement !== e.currentTarget) setZoomPageActive(false);
         }, onFocus: () => setZoomPageActive(true), onBlur: () => setZoomPageActive(false) }, "\u6574\u9875")
       ] : null;
+      const selection = frame && frame.doc === m.doc() && frame.page === s.page && frame.viewRevision === s.viewRevision && s.visible && !s.loading && !s.pagePending && !rendering && !renderError && !(narrow && s.panel) && h(SelectionActions, { key: sessionId, box, m, frame, button, zoomVisible: zoomVisible || zoomControlActive || zoomPageActive });
       const activeChapter = s.panel === "outline" ? m.activeChapter() : null;
       const outline = (items, depth = 0) => h("ul", null, (items || []).map((x, i) => h("li", { key: i }, h("div", { className: "rd-row" }, button(x.title || "\u672A\u547D\u540D\u7AE0\u8282", () => work(async () => {
         await locate(x.page, { source: "outline" });
@@ -26965,7 +27374,7 @@ canvas.hiddenCanvasElement{display:none!important}
         clearTimeout(zoomHide.current);
         zoomHide.current = 0;
         if (!zoomControlActive && !zoomPageActive) setZoomVisible(false);
-      } }, s.total ? h("div", { ref: sheet, className: "rd-sheet" }, h("canvas", { ref: canvas, role: "img", "aria-label": "PDF \u7B2C " + s.page + " \u9875" }), frame && frame.doc === m.doc() && frame.page === s.page && h(Layer, { key: s.path + s.page, m, s, frame })) : h("div", { className: "rd-empty" }, icon("book"), h("h2", null, "\u5F00\u59CB\u9605\u8BFB"), h("p", { className: "rd-muted" }, "\u9009\u62E9\u4E00\u4EFD PDF\uFF0C\u6216\u544A\u8BC9 AI \u4F60\u60F3\u8BFB\u54EA\u4E00\u4EFD\u3002"), picker)), h("div", { className: "rd-zoom-float" }, zoomControls)), h("footer", { className: "rd-foot", role: "status", "aria-live": "polite" }, h("span", { className: "rd-status " + (error || renderError ? "rd-error" : "rd-muted") }, [error || renderError || (s.loading ? "\u6253\u5F00\u4E2D\u2026" : rendering || s.pagePending ? "\u52A0\u8F7D\u9875\u9762\u4E2D\u2026" : s.status || s.locationNotice), s.total ? "\u7B2C " + s.page + " \u9875" + (s.pageLabels?.[s.page - 1] ? " \xB7 \u5370\u5237\u9875\u7801 " + s.pageLabels[s.page - 1] : "") + " \xB7 \u6587\u4EF6\u9875\u5E8F" : ""].filter(Boolean).join(" \xB7 ")), s.canRetryRender && button("\u91CD\u8BD5\u6E32\u67D3", () => work(() => m.retryRender())), renderError && button("\u91CD\u8BD5\u6E32\u67D3", () => setRevision((n) => n + 1)), syncFailed && button("\u91CD\u8BD5\u540C\u6B65", () => work(() => m.retrySync?.())), s.loading && button("\u53D6\u6D88\u6253\u5F00", () => m.cancelOpen?.()), error && button("\u6E05\u9664\u63D0\u793A", () => setError(""))), deleteModal);
+      } }, s.total ? h("div", { ref: sheet, className: "rd-sheet" }, h("canvas", { ref: canvas, role: "img", "aria-label": "PDF \u7B2C " + s.page + " \u9875" }), frame && frame.doc === m.doc() && frame.page === s.page && h(Layer, { key: s.path + s.page, m, s, frame })) : h("div", { className: "rd-empty" }, icon("book"), h("h2", null, "\u5F00\u59CB\u9605\u8BFB"), h("p", { className: "rd-muted" }, "\u9009\u62E9\u4E00\u4EFD PDF\uFF0C\u6216\u544A\u8BC9 AI \u4F60\u60F3\u8BFB\u54EA\u4E00\u4EFD\u3002"), picker)), selection, h("div", { className: "rd-zoom-float" }, zoomControls)), h("footer", { className: "rd-foot", role: "status", "aria-live": "polite" }, h("span", { className: "rd-status " + (error || renderError ? "rd-error" : "rd-muted") }, [error || renderError || (s.loading ? "\u6253\u5F00\u4E2D\u2026" : rendering || s.pagePending ? "\u52A0\u8F7D\u9875\u9762\u4E2D\u2026" : s.status || s.locationNotice), s.total ? "\u7B2C " + s.page + " \u9875" + (s.pageLabels?.[s.page - 1] ? " \xB7 \u5370\u5237\u9875\u7801 " + s.pageLabels[s.page - 1] : "") + " \xB7 \u6587\u4EF6\u9875\u5E8F" : ""].filter(Boolean).join(" \xB7 ")), s.canRetryRender && button("\u91CD\u8BD5\u6E32\u67D3", () => work(() => m.retryRender())), renderError && button("\u91CD\u8BD5\u6E32\u67D3", () => setRevision((n) => n + 1)), syncFailed && button("\u91CD\u8BD5\u540C\u6B65", () => work(() => m.retrySync?.())), s.loading && button("\u53D6\u6D88\u6253\u5F00", () => m.cancelOpen?.()), error && button("\u6E05\u9664\u63D0\u793A", () => setError(""))), deleteModal);
     };
   }
 
@@ -26995,10 +27404,71 @@ canvas.hiddenCanvasElement{display:none!important}
     await retry(call, "ack", { ...claim, result });
   }
 
+  // quote.mjs
+  var unavailableQuote = () => false;
+  var bindings = /* @__PURE__ */ new WeakMap();
+  var prompt = "\u7FFB\u8BD1\u4EE5\u4E0B\u6587\u5B57\uFF1A";
+  function sameCaret(a, b) {
+    return a && b && a.draftRev === b.draftRev && a.start === b.start && a.end === b.end;
+  }
+  function bindQuoteInput(model, inputActions) {
+    const inputs = bindings.get(model) ?? [];
+    bindings.set(model, inputs);
+    let translationEnd;
+    function insertQuote({ text, path, page, translate = false } = {}) {
+      if (model.insertQuote !== insertQuote || typeof text !== "string" || !text.trim()) return false;
+      if (!Number.isSafeInteger(page) || page < 1 || typeof path !== "string") return false;
+      const title = path.replaceAll("\\", "/");
+      if (!/\.pdf$/i.test(title) || /^(?:\/|[a-z]:)|[\r\n]/i.test(title) || title.split("/").includes("..")) return false;
+      const detail = `\u7B2C ${page} \u9875`;
+      const label = `${title.split("/").pop()} \xB7 ${detail}`;
+      try {
+        const quote = () => inputActions?.insertQuote?.(`${title} \xB7 ${detail}
+${text}`, { label, title, detail, body: text }) === true;
+        if (!translate) return quote();
+        if (typeof inputActions?.insertText !== "function" || typeof inputActions.insertQuote !== "function") return false;
+        const before = inputActions.captureInsertion();
+        const at = before.end;
+        const prefix = at ? "\n" + prompt : prompt;
+        const reuse = sameCaret(translationEnd, before);
+        if (!reuse && !inputActions.insertText(prefix, { ...before, start: at })) return false;
+        let accepted = false;
+        try {
+          accepted = quote();
+          return accepted;
+        } finally {
+          if (accepted) {
+            translationEnd = void 0;
+            try {
+              translationEnd = inputActions.captureInsertion();
+            } catch {
+            }
+          } else if (!reuse) {
+            const end = at + prefix.length;
+            const written = { start: end, end, draftRev: before.draftRev + 1 };
+            if (sameCaret(written, inputActions.captureInsertion())) {
+              inputActions.insertText("", { ...written, start: at });
+            }
+          }
+        }
+      } catch {
+        return false;
+      }
+    }
+    inputs.push(insertQuote);
+    model.insertQuote = insertQuote;
+    return () => {
+      const index = inputs.indexOf(insertQuote);
+      if (index < 0) return;
+      inputs.splice(index, 1);
+      model.insertQuote = inputs.at(-1) ?? unavailableQuote;
+    };
+  }
+
   // client.js
   GlobalWorkerOptions.workerSrc = "/ka-reading-worker";
-  window.__ModuleLoader__.load({ id: "dsh-reading", factory(require2) {
-    const { createElement: h, useEffect, useSyncExternalStore } = require2("react"), { ZoomControls, Modal, Button } = require2("@deepseek-ai/dsh-client-ui-primitives/client"), models = /* @__PURE__ */ new Map();
+  window.__ModuleLoader__.load({ id: "dsh-reading-together", factory(require2) {
+    const { createElement: h, useEffect, useLayoutEffect, useSyncExternalStore } = require2("react"), { ZoomControls, Modal, Button } = require2("@deepseek-ai/dsh-client-ui-primitives/client"), models = /* @__PURE__ */ new Map();
     function model(sid) {
       if (models.has(sid)) return models.get(sid);
       const request = (action, data = {}, signal) => fetch("/ka-reading", { signal, method: "POST", headers: { "Content-Type": "application/json", "X-KA-Reading": "1" }, body: JSON.stringify({ sessionId: sid, action, ...data }) });
@@ -27041,6 +27511,7 @@ canvas.hiddenCanvasElement{display:none!important}
       const paint = createPaintMonitor();
       const m = createReaderModel({ call, load, present: paint.wait, render: (request2) => renderPDFPage(request2) });
       m.painted = paint.report;
+      m.insertQuote = unavailableQuote;
       m.subscribe(() => paint.invalidate(m.snapshot().viewRevision));
       models.set(sid, m);
       return m;
@@ -27053,7 +27524,8 @@ canvas.hiddenCanvasElement{display:none!important}
         void models.get(sid)?.close().catch(() => {
         });
       }));
-      function Entry({ sessionId }) {
+      function Entry({ sessionId, inputActions }) {
+        useLayoutEffect(() => bindQuoteInput(model(sessionId), inputActions), [sessionId, inputActions]);
         useEffect(() => {
           const m = model(sessionId);
           let stopped = false, timer;

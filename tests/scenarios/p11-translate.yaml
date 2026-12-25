@@ -1,0 +1,46 @@
+id: reading-P11-translate
+level: L3
+title: 连续选文翻译仅准备草稿，手动发送后核对提示词与原生引用
+plugins: [reading]
+covers: [R09]
+fixtures: [selection.pdf]
+steps:
+  - say: 打开 selection.pdf。
+    script:
+      - {tool: reading_document, args: {action: open, path: selection.pdf, page: 1}}
+    expect:
+      ui: [{role: img, name: PDF 第 1 页}]
+  - do:
+      - draft: 保留这个问题。
+      - select_pdf: {from: [32, 84], to: [[88, 84]], text: ALPHA, toolbar: true}
+      - {click: {role: button, name: 翻译}}
+    expect:
+      focused: true
+      no_send: true
+      draft: 翻译以下文字：
+      ui:
+        - {text: selection.pdf · 第 1 页}
+        - {role: textbox, name: 页码, value: 1}
+  - do:
+      - select_pdf: {from: [200, 84], to: [[256, 84]], text: BRAVO}
+      - {click: {role: button, name: 翻译}}
+    expect:
+      focused: true
+      no_send: true
+      draft: 保留这个问题。
+      ui: [{role: textbox, name: 页码, value: 1}]
+  - send_draft: true
+    expect:
+      user_counts:
+        '翻译以下文字：': 1
+        '(?s)保留这个问题。\s*翻译以下文字：\s*>\s*selection\.pdf · 第 1 页\s*>\s*ALPHA.*?>\s*selection\.pdf · 第 1 页\s*>\s*BRAVO': 1
+        'DISTANT|DELTA|SECOND|two BRAVO|BRAVO red': 0
+      no_tools: true
+  - do:
+      - select_pdf: {from: [32, 84], to: [[88, 84]], text: ALPHA}
+      - {click: {role: button, name: 翻译}}
+    expect:
+      focused: true
+      no_send: true
+      draft: 翻译以下文字：
+      ui: [{text: selection.pdf · 第 1 页}]

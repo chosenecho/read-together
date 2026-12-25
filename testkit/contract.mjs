@@ -43,15 +43,15 @@ for (const entry of entries) {
   catch (error) { fail(`${entry}: apply(ctx) threw: ${error.message}`) }
 }
 
-if (pkg.name === 'dsh-reading') {
+if (pkg.name === 'dsh-reading-together') {
   for (const [label, actual, expected] of [
     ['tools', tools.map(t=>t.name), ['reading_document']],
-    ['routes', routes.map(r=>r.path), ['/ka-reading', '/ka-reading-worker']],
+    ['routes', routes.map(r=>r.path), ['/ka-reading', '/ka-reading-cmap', '/ka-reading-worker']],
     ['contexts', contexts.map(c=>c.name), ['dsh-reading-view']],
   ]) if (JSON.stringify(actual.sort()) !== JSON.stringify(expected)) fail('unexpected ' + label + ': ' + actual)
   for (const event of ['agent/inbox/inserted','agent/inbox/claimed','dispose'])
     if (!handlers.get(event)?.length) fail('missing handler: ' + event)
-  const rules = sections.filter(s => s.name === pkg.name + '-guidance')
+  const rules = sections.filter(s => s.name === 'dsh-reading-guidance')
   if (rules.length !== 1 || rules[0].complete || !rules[0].text) fail('missing or invalid domain guidance')
 }
 const names = new Set()

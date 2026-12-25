@@ -1,20 +1,31 @@
 <p align="center"><img src="https://raw.githubusercontent.com/ChosenEcho/read-together/main/icons/icon.png" width="112" height="112" alt="一起阅读 图标"></p>
 
-<h1 align="center">一起阅读 · dsh-reading</h1>
+<h1 align="center">一起阅读 · Read Together · dsh-reading-together</h1>
 
-<p align="center"><strong>让对话读懂你正在看的文字型 PDF，也让你随时回到原文。</strong><br>Read Together</p>
+<p align="center"><strong>读到哪一页，就和 AI 聊到哪一页。</strong><br>Read Together</p>
 
 <p align="center"><a href="https://github.com/ChosenEcho/dsh-plugin-index">一起试试 · Try Together</a> · <a href="https://chosenecho.github.io/dsh-plugin-index/index.json">在 Harness 中发现全部插件</a></p>
 
 ---
 
-## 插件简介
+## 一起阅读能做什么
 
-dsh-reading 是 Harness 的轻量 PDF 阅读插件。它给普通对话补上一双看文字型 PDF 的眼睛，再加一个简单的阅读面板：你翻到哪一页，AI 就能按需读那一页的原文；只有你明确让它翻页时它才翻。它不是 PDF 工具箱，不提供书内搜索、高亮批注、导出或读图识别。
+在 DeepSeek Harness 里，一边看 PDF，一边和 AI 讨论原文。读到难懂的一段，选中它，点「引用」，再问一句“这里为什么能得出这个结论？”引用会带上文件名和页码，方便你对照原文。
 
-下文说明 0.3.0 的用法。开发设计见[产品需求](docs/PRD.md)、[架构](docs/architecture.md)、[界面](docs/ui-design.md)和[测试与验收](docs/testing.md)。
+- **问这一页**　打开阅读面板，直接问“这一页的主要观点是什么？”如果你在等待回答时继续翻页，AI 仍会按你提问时的页面作答。
+- **翻译选文**　选中一句或几段外文，点「翻译」。你可以先补充术语要求，再发送给当前会话里的 AI。
+- **对照阅读**　从不同页面或文档各选一段，依次加入对话，让 AI 比较两段话的异同。
+- **回到原文**　给重要页面加上书签和备注。下次在同一个工作区里，告诉 AI 书签名就能回到那一页。
+
+## 第一次使用
+
+1. 把 PDF 放到当前工作区，点击右侧「阅读」选择文件，或直接说“打开《逻辑学》这份 PDF”。
+2. 用目录或页码框找到要读的页面。问“上一页讲了什么？页面别动”，可以一边看当前页，一边回顾上一页。
+3. 拖选正文或双击选词，在浮层中选择「引用」「翻译」或「复制」。引用和翻译只会填入草稿，由你决定何时发送。
 
 ## 安装
+
+**旧版升级**　包名从 `dsh-reading` 改为 `dsh-reading-together`。保留工作区内的 PDF 和 `.dsh-reading-bookmarks.json`，新包沿用原书签文件。请备份当前 Harness 配置，停用并移除旧包，再在同一环境安装新包，按原启用状态恢复并完整重启。不要同时启用两包。若安装失败，移除新包并从备份恢复旧版。
 
 在 DeepSeek Harness Web profile 中运行：
 
@@ -22,33 +33,30 @@ dsh-reading 是 Harness 的轻量 PDF 阅读插件。它给普通对话补上一
 dsh plugin --profile web add github:ChosenEcho/read-together
 ```
 
-也可把仓库地址交给有本机 profile 访问权限的 AI 助手，要求先检查 Harness 与 Node.js 版本、确认 profile 路径、备份配置，再按官方流程安装，并在重启后确认插件加载。执行前查看计划修改的文件。升级前备份 profile。卸载运行 `dsh plugin --profile web remove dsh-reading`，不会删除工作区作品。升级后请完整重启 Harness。
+也可把仓库地址交给有本机 profile 访问权限的 AI 助手，要求先检查 Harness 与 Node.js 版本、确认 profile 路径、备份配置，再按官方流程安装，并在重启后确认插件加载。执行前查看计划修改的文件。升级前备份 profile。卸载运行 `dsh plugin --profile web remove dsh-reading-together`，不会删除工作区作品。升级后请完整重启 Harness。
 
 ## 适用 PDF
 
-- 当前工作区内、不超过 64 MiB、有**原生文字层**且可提取正文的 PDF，例如电子书、论文、报告。面板可以显示页面，但对话取页只取原生文字。
-- 不支持纯扫描图片型、照片转 PDF、转为轮廓的文字、OCR 隐藏文字层、无文字的图片页、密码 PDF、EPUB 和网页。取不到文字时会如实说明，不猜测，不读图，不安装或调用 OCR。
+- 当前工作区内、不超过 64 MiB、已有可直接提取的文字层、正文基本完整且阅读顺序正确的 PDF，例如电子书、论文、报告。原生文字和已有 OCR 文字均可。
+- 不支持纯扫描图片型、照片转 PDF、转为轮廓的文字、无文字的图片页、密码 PDF、EPUB 和网页。取不到文字时会如实说明，不猜测，不读图，不安装或调用 OCR。
 
 页码标签和内嵌目录可有可无：有则在界面显示、可用来跳页；没有也不影响使用。它们不会交给模型。
 
-## 对话示例
+## 选中文字与引用
 
-- “打开 reading-demo.pdf。”
-- “这一页讲了什么？”
-- “把前面一页翻译一下。”
-- “翻到下一页。”
-- “第 2 页讲了什么？”
-- “给这一页加个书签，叫渡口与桥。”
-- “回到渡口与桥。”
-- “先收起来吧。”
+在当前页拖选文字，或双击选词。松开鼠标后，在选区附近点击「引用」「翻译」或「复制」。按 Esc 可收起浮层，仍可用 Ctrl+C（macOS 用 ⌘C）复制。
 
-## 主要能力
+「引用」会把选文放入当前会话的草稿，并将焦点移到对话输入框。你可以继续输入问题、从其他页添加引用，或单独移除其中一条。点击发送后，模型会收到完整选文、工作区相对路径和选文所在的文件页序。仅选中或复制不会发送内容。
 
-- **打开与阅读**：在阅读面板里选择或切换工作区 PDF；按文件名或目录过滤列表（只过滤文件，不搜索正文）；翻页、输入文件页序、调整缩放、查看内嵌目录并跳页。
-- **按需取文字**：只有你提问后，模型才用 `reading_document` 的 `pages` 读取当前 PDF 的一页文字，一次一页，单页最多 20000 个字符（超出会截断并标明）。取页只读，不移动你的阅读位置。`pages` 默认读你本轮发言时正在看的那一页；“前面一页”“后面一页”这类相对说法由插件按发言时的位置解析。
-- **明确才翻页**：只有你说“翻到下一页”“翻到第 10 页”等明确要求时，`navigate` 才移动阅读面板；越界会说明并停在原页。普通提问如“第 10 页讲了什么”只读取内容，不改变当前页。
-- **书签**：在面板里新增、编辑、删除、点击跳转，或在对话里明确要求添加、列出、打开、删除、修改书签。书签跨会话保存在工作区，不改原 PDF。
-- **模型知道得很少**：常驻上下文只有当前 PDF 的工作区相对路径和你发言时的文件页序；收起后不提供当前页。总页数、页码标签、目录、版本等内部信息不交给模型。
+点击「翻译」，输入框会填入「翻译以下文字：」和带来源的选文。你可以补充目标语言、术语或格式要求，再自行发送。连续选择多段翻译时，未改动的草稿可共用一条提示词。
+
+例如，在第 10 页引用一句话，翻到第 12 页再问「这句话和这一页有什么关系？」。引文仍来自第 10 页，「这一页」指第 12 页。
+
+## 阅读位置与原文
+
+- 阅读面板可见时，插件向当前会话提供 PDF 的工作区相对路径和你发言时的文件页序。收起面板后停止提供当前位置。
+- AI 按需读取原文，每次一页，最多 20,000 个字符，超出时会注明。读取原文本身不会翻页。
+- 文件页序从第 1 页开始，可能与书上印刷的页码不同。相对翻页越界时停在首页或末页，指定不存在的页码时保留原位置。
 
 ## 数据与升级
 
@@ -59,7 +67,7 @@ dsh plugin --profile web add github:ChosenEcho/read-together
 
 ## 兼容性与限制
 
-仅支持 PDF，不支持 EPUB、网页、密码 PDF、OCR、读图识别、书内搜索、批注或 PDF 导出；不跨设备同步位置。模型辅助阅读使用当前 Harness 会话，阅读面板需保持在线。运行环境见 [package.json](package.json) 的 `engines`（Node.js ≥24，Harness ≥0.3.0-rc.3）。`npm test` 当前包含 13 个文件 103 项测试；本仓的 DSH L3 剧本回归覆盖 P01–P04，共 10 个场景。第五阶段的真实模型和 Desktop 验收结果见[验收记录](docs/acceptance.md)。
+仅支持 PDF，不支持 EPUB、网页、密码 PDF、自动文字识别、读图识别、书内搜索、批注或 PDF 导出；不跨设备同步位置。模型辅助阅读使用当前 Harness 会话，阅读面板需保持在线。运行环境见 [package.json](package.json) 的 `engines`（Node.js ≥24，Harness ≥0.3.0-rc.3）。开发设计见[产品需求](docs/PRD.md)、[架构](docs/architecture.md)和[界面规范](docs/ui-design.md)。测试范围见[测试规范](docs/testing.md)，各版本实测结果见[验收记录](docs/acceptance.md)。
 
 ## 开发与测试
 
@@ -71,7 +79,7 @@ npm run build
 npm test
 ```
 
-`npm run build` 用 esbuild 从 `client.js` 重建 `bundle.js`，并从 `pdfjs-dist` 复制 `pdf.worker.mjs` 和 `PDFJS-LICENSE`；修改客户端或升级 PDF.js 后请提交更新后的这三个文件。`npm test` 运行 `node --test *.test.mjs tests/*.test.mjs`，当前 13 个测试文件共 103 项。运行时依赖只有 `pdfjs-dist`；目标架构见[架构设计](docs/architecture.md)。
+`npm run build` 用 esbuild 从 `client.js` 重建 `bundle.js`，并从 `pdfjs-dist` 复制 `pdf.worker.mjs` 和 `PDFJS-LICENSE`；修改客户端或升级 PDF.js 后请提交更新后的这三个文件。`npm test` 运行 `node --test *.test.mjs tests/*.test.mjs`。运行时依赖只有 `pdfjs-dist`；目标架构见[架构设计](docs/architecture.md)。
 
 ## 一起试试插件矩阵
 

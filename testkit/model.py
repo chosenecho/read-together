@@ -10,6 +10,7 @@ Both modes record every tool call the model made and the result the host returne
 """
 import http.client
 import json
+import re
 import threading
 import time
 import uuid
@@ -40,6 +41,7 @@ class ModelServer:
         self.offered = {}      # turn -> tool names offered to the agent
         self.snapshots = {}
         self.markers = ()
+        self.user_patterns = ()
         self.finished = set()  # turns whose last agent response carried no tool call
         self.final_responses = 0
         self.interrupt_done = threading.Event()
@@ -69,11 +71,13 @@ class ModelServer:
         self.httpd.shutdown()
         self.httpd.server_close()
 
-    def begin_turn(self, script=(), markers=()):
+    def begin_turn(self, script=(), markers=(), user_patterns=()):
         with self.lock:
             self.turn += 1
             self.last_reply = ''
+            self.context_calls = []
             self.markers = tuple(markers)
+            self.user_patterns = tuple(user_patterns)
             self.pending = [dict(step) for step in script]
 
     def turn_calls(self, turn=None):
@@ -82,12 +86,14 @@ class ModelServer:
 
     def _attach_results(self, messages):
         by_id = {c['id']: c for c in self.calls}
+        self.context_calls = []
         for m in messages:
             if m.get('role') == 'tool' and m.get('tool_call_id') in by_id:
                 content = m.get('content')
                 if isinstance(content, list):
                     content = ' '.join(p.get('text', '[' + p.get('type', '?') + ']') for p in content if isinstance(p, dict))
                 by_id[m['tool_call_id']]['result'] = str(content) if content is not None else ''
+                self.context_calls.append(by_id[m['tool_call_id']])
 
     def _handle(self, h):
         if urlsplit(h.path).path != '/v1/chat/completions':
@@ -112,6 +118,16 @@ class ModelServer:
                               'views': [name for name, label in [('reading', 'PDF positions for the current user messages')]
                                         if label in reminder],
                               'system': {key: system.count(key) for key in self.markers}})
+            if offered and self.user_patterns:
+                # Keep only match counts, including for real model requests.
+                parts = []
+                for msg in body.get('messages', []):
+                    if msg.get('role') == 'user':
+                        content = msg.get('content', '')
+                        parts.append(content if isinstance(content, str) else ''.join(
+                            part.get('text', '') for part in content or [] if isinstance(part, dict)))
+                text = '\n'.join(parts)
+                snapshots[-1]['user_counts'] = {pat: len(re.findall(pat, text)) for pat in self.user_patterns}
             body['_offered'] = offered
         try:
             if not self.interrupt_done.wait(timeout=30):

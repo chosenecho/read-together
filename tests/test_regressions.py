@@ -14,6 +14,15 @@ CASES = ROOT / 'tests' / 'scenarios'
 
 
 class ScenarioTests(unittest.TestCase):
+    def test_previous_page_evidence_only_counts_while_in_context(self):
+        call = dict(id='previous', name='reading_document', args={'action': 'pages'})
+        server = SimpleNamespace(calls=[call])
+        scenario.ModelServer._attach_results(server, [
+            dict(role='tool', tool_call_id='previous', content='{"page":10,"text":"RD-PAGE-10"}')])
+        self.assertEqual(server.context_calls, [call])
+        scenario.ModelServer._attach_results(server, [dict(role='user', content='RD-PAGE-10')])
+        self.assertEqual(server.context_calls, [])
+
     def test_incomplete_model_output(self):
         for reason in ('length', 'content_filter'):
             server = SimpleNamespace(errors=[])

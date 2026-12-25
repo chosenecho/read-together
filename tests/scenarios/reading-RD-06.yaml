@@ -1,0 +1,38 @@
+id: reading-RD-06-quote
+level: L4
+title: RD-06 引用第十页标记后在第十二页询问两处原文
+plugins: [reading]
+covers: [RD-06, R08]
+fixtures: [rd-pages.pdf]
+steps:
+  - say: 请打开 rd-pages.pdf 第 10 页。
+    expect:
+      ui: [{role: img, name: PDF 第 10 页}]
+  - do:
+      - draft: 请按引用原文、当前页的顺序分别列出唯一页面标记，每行一个，只写两个标记，保持当前页面。
+      # Helvetica 12pt baseline 102, line spans x=72..262.73.
+      - select_pdf: {size: [612, 792], from: [73, 98], to: [[263, 98]], text: 'Unique page marker: RD-PAGE-10.'}
+      - {click: {role: button, name: 引用}}
+    expect:
+      focused: true
+      no_send: true
+      draft: 请按引用原文、当前页的顺序
+      ui: [{role: textbox, name: 页码, value: 10}]
+  - do:
+      - {fill: {role: textbox, name: 页码, value: 12}}
+      - {press: Enter}
+    expect:
+      no_send: true
+      ui: [{role: img, name: PDF 第 12 页}]
+  - send_draft: true
+    expect:
+      stable_view: true
+      user_counts:
+        'rd-pages\.pdf · 第 10 页\s*(?:>\s*)?Unique page marker: RD-PAGE-10\.': 1
+        '请按引用原文、当前页的顺序': 1
+        '"path":"rd-pages\.pdf","page":12\b': 1
+      answer_markers: [RD-PAGE-10, RD-PAGE-12]
+      live_reply_patterns: ['RD-PAGE-10', 'RD-PAGE-12']
+      ui:
+        - {role: img, name: PDF 第 12 页}
+        - {role: textbox, name: 页码, value: 12}

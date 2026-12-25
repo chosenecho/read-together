@@ -1,0 +1,38 @@
+id: reading-P06-inline
+level: L3
+title: 无语言标记的英文行首行中行尾与中文选词
+plugins: [reading]
+covers: [R07]
+fixtures: [selection.pdf]
+steps:
+  - say: 打开 selection.pdf。
+    script:
+      - {tool: reading_document, args: {action: open, path: selection.pdf, page: 1}}
+    expect:
+      ui: [{role: img, name: PDF 第 1 页}]
+  # Courier 20pt, x=30+12*column. Inset endpoints by 2pt.
+  - do:
+      - select_pdf: &left {from: [32, 84], to: [[88, 84]], text: ALPHA, copy: keyboard}
+      - select_pdf: &middle {from: [200, 84], to: [[256, 84]], text: BRAVO, copy: keyboard}
+      - select_pdf: &right {from: [380, 84], to: [[436, 84]], text: DELTA, copy: keyboard}
+      - select_pdf: {from: [436, 84], to: [[380, 84]], text: DELTA, copy: keyboard}
+      - select_pdf: {from: [220, 84], double: true, text: BRAVO, copy: keyboard}
+      - select_pdf: {from: [33, 278], to: [[147, 278]], text: 春风吹过山谷, copy: keyboard}
+      - select_pdf: {from: [33, 322], to: [[152, 322]], text: 中文 PDF 混排, copy: keyboard}
+    expect: {no_send: true}
+  - do:
+      - {click: {text: SHORT line}}
+      - {press: Control+0}
+      - select_pdf: {<<: *left, scale: "100%"}
+      - select_pdf: *middle
+      - select_pdf: *right
+    expect: {no_send: true}
+  - do:
+      - {click: {text: SHORT line}}
+      - {press: Control+=}
+      - select_pdf: {<<: *left, scale: larger}
+      - select_pdf: *middle
+      - select_pdf: *right
+    expect:
+      no_send: true
+      ui: [{role: textbox, name: 页码, value: 1}]

@@ -20,6 +20,13 @@ test('hidden, invalid, and empty positions are not exposed',()=>{
  assert.equal(readingContext([{visible:false,path:'b.pdf',page:1},{path:'b.pdf',page:0}]),'')
 })
 
+test('a quote never changes the message position or enters automatic context',()=>{
+ const text=readingContext({path:'current.pdf',page:12,selection:{path:'earlier.pdf',page:10,text:'unsubmitted'}})
+ assert.deepEqual(JSON.parse(text.split('\n')[1]),[{path:'current.pdf',page:12}])
+ assert.match(text,/quoted excerpt has its own source/)
+ assert.doesNotMatch(text,/earlier|unsubmitted/)
+})
+
 test('mixed positions retain message order and exclude absolute paths',()=>{
  const valid={path:'book.pdf',page:1}
  assert.deepEqual(JSON.parse(readingContext([null,valid]).split('\n')[1]),[null,valid])

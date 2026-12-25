@@ -90,7 +90,7 @@ class Host:
             repo = plugin_repo(self.cfg, plugin)
             meta = json.loads((repo / 'package.json').read_text(encoding='utf8'))
             info = pack(self.cfg, repo, modules / meta['name'])
-            if meta['name'] == 'dsh-reading':
+            if meta['name'] == 'dsh-reading-together':
                 link_dir(modules / 'pdfjs-dist', repo / 'node_modules' / 'pdfjs-dist')
             self.installed[plugin] = modules / meta['name']
             bundles.append(meta['name'])

@@ -7,8 +7,9 @@ fixtures: [rd-pages.pdf]
 steps:
   - say: 请打开 rd-pages.pdf 第 10 页。
     expect:
+      # Opening directly or opening then navigating are both legitimate.
       tools:
-        - {name: reading_document, args: {action: open, path: rd-pages.pdf, page: 10}, result_contains: ['"page":10']}
+        - {name: reading_document, args: {action: open, path: rd-pages.pdf}}
       ui:
         - {role: img, name: PDF 第 10 页}
         - {role: textbox, name: 页码, value: 10}

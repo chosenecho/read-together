@@ -1,0 +1,49 @@
+id: reading-P10-quote
+level: L3
+title: 复制与引用保留问题，翻页后手动发送原页选文
+plugins: [reading]
+covers: [R07, R08]
+fixtures: [selection.pdf]
+steps:
+  - say: 打开 selection.pdf。
+    script:
+      - {tool: reading_document, args: {action: open, path: selection.pdf, page: 1}}
+    expect:
+      ui: [{role: img, name: PDF 第 1 页}]
+  - do:
+      - draft: 请解释我引用的词。
+      - select_pdf: {from: [32, 84], to: [[88, 84]], text: ALPHA, toolbar: true}
+      - {press: Escape}
+    expect:
+      draft: 请解释我引用的词。
+      no_send: true
+      ui: [{role: button, name: 引用, state: hidden}]
+  - do:
+      - select_pdf: {from: [104, 134], to: [[160, 134], [160, 150]], text: amber, copy: button}
+    expect: {draft: 请解释我引用的词。, no_send: true}
+  - do:
+      - select_pdf: {from: [200, 84], to: [[256, 84]], text: BRAVO, toolbar: true}
+      - {click: {role: button, name: 引用}}
+    expect:
+      focused: true
+      draft: 请解释我引用的词。
+      no_send: true
+      ui:
+        - {role: button, name: 引用, state: hidden}
+        - {role: textbox, name: 页码, value: 1}
+        - {text: selection.pdf · 第 1 页}
+  - do:
+      - {click: {role: button, name: 下一页}}
+    expect:
+      draft: 请解释我引用的词。
+      no_send: true
+      ui: [{role: img, name: PDF 第 2 页}]
+  - send_draft: true
+    expect:
+      user_counts:
+        '请解释我引用的词。': 1
+        'selection\.pdf · 第 1 页\s*(?:>\s*)?BRAVO\b': 1
+        'ALPHA|amber|DISTANT|DELTA|SECOND|two BRAVO|BRAVO red': 0
+        '"path":"selection\.pdf","page":2\b': 1
+      ui: [{role: textbox, name: 页码, value: 2}]
+      no_tools: true

@@ -44,14 +44,14 @@ def measured_zoom(page):
 
 def validate_conditions(want):
     allowed = set(('system_counts each_offered initial_views tools no_tools offered allow_tool_errors '
-                   'ui files unchanged live_reply_patterns reply_contains answer_page stable_view hidden_context zoom').split())
+                   'ui files unchanged live_reply_patterns reply_contains answer_page stable_view hidden_context zoom answer_markers user_counts no_send draft focused').split())
     if unknown := set(want) - allowed:
         raise StepFailed(f'unknown expectation: {sorted(unknown)}')
 
 
 def load(folder, case=None, level=None):
     found = []
-    required = {'L3': ['p01-open-page', 'p02-current-page', 'p02-explicit-pages', 'p03-bookmarks', 'p03-manual-before-ask', 'p03-narrow-panel', 'p03-view-controls', 'p04-bookmark-dialog', 'p04-bookmark-open', 'p04-bookmark-save-failure'], 'L4': ['reading-RD-01', 'reading-RD-02', 'reading-RD-03', 'reading-RD-03-inflight', 'reading-RD-04', 'reading-RD-05']}
+    required = {'L3': ['p01-open-page', 'p02-current-page', 'p02-explicit-pages', 'p03-bookmarks', 'p03-manual-before-ask', 'p03-narrow-panel', 'p03-view-controls', 'p04-bookmark-dialog', 'p04-bookmark-open', 'p04-bookmark-save-failure', 'p06-inline', 'p06-gap', 'p10-quote'], 'L4': ['reading-RD-01', 'reading-RD-02', 'reading-RD-03', 'reading-RD-03-inflight', 'reading-RD-04', 'reading-RD-05', 'reading-RD-06']}
     stems = {p.stem for p in folder.glob('*.yaml')}
     missing = {name for key, names in required.items() if not level or level == key
                for name in names if name not in stems}
@@ -106,7 +106,11 @@ def digest(path):
 def file_problem(path, rule):
     if rule.get('exists', True) != path.exists():
         return f'exists={path.exists()}'
-    text = path.read_text(encoding='utf8', errors='replace') if path.exists() else ''
+    try:
+        text = path.read_text(encoding='utf8', errors='replace') if path.exists() else ''
+    except (PermissionError, FileNotFoundError) as error:
+        # Let the bounded file check retry while Windows replaces the bookmark file.
+        return str(error)
     for piece in rule.get('contains', []):
         if piece not in text:
             return f'does not contain {piece!r}'
@@ -204,7 +208,7 @@ class Session:
         page.goto(host.url, wait_until='domcontentloaded')
         notice = page.get_by_role('button', name='继续', exact=True)
         workspace = page.get_by_role('button', name='选择工作区')
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + self.cfg['host']['startup_seconds']
         while time.monotonic() < deadline:
             try:
                 if notice.count() and notice.first.is_visible(timeout=500) and notice.first.is_enabled(timeout=500):
@@ -230,6 +234,8 @@ class Session:
 
     def _step(self, page, host, model, index, step):
         start = time.monotonic()
+        self.selections = []
+        agents_before = sum(bool(r['tools']) for r in model.snapshots.get(model.turn, []))
         record = {'index': index, 'say': step.get('say'), 'do': step.get('do'), 'status': 'pass', 'reason': None,
                   'tool_calls': []}
         expect_ = step.get('expect', {})
@@ -240,16 +246,16 @@ class Session:
         try:
             for action in step.get('before', []):
                 self._do(page, host, action)
-            if 'say' in step:
+            if 'say' in step or step.get('send_draft'):
                 model.begin_turn(step.get('script', []) if self.mode == 'scripted' else [],
-                                 expect_.get('system_counts', {}))
+                                 expect_.get('system_counts', {}), expect_.get('user_counts', {}))
                 if step.get('hold_until_interrupt'):
                     model.interrupt_done.clear()
                 self._say(
                     page,
                     host,
                     model,
-                    step['say'],
+                    step.get('say'),
                     step.get('interrupts', []),
                     int(step.get('wait_replies', 1)),
                 )
@@ -260,6 +266,10 @@ class Session:
                 record['requests'] = list(model.snapshots.get(model.turn, []))
             for action in step.get('do', []):
                 self._do(page, host, action)
+            if expect_.get('no_send'):
+                page.wait_for_timeout(300)
+                if sum(bool(r['tools']) for r in model.snapshots.get(model.turn, [])) != agents_before:
+                    raise StepFailed('unexpected agent request before explicit send')
             self._check(page, host, model, record, expect_, before)
         except Unverified as error:
             record.update(status='unverified', reason=str(error), tool_calls=model.turn_calls())
@@ -267,6 +277,8 @@ class Session:
             record['status'], record['reason'] = 'fail', str(error)
         except Exception as error:
             record['status'], record['reason'] = 'fail', f'{type(error).__name__}: {str(error).splitlines()[0][:300]}'
+        if self.selections:
+            record['selections'] = self.selections
         shot = self.out / f'{index:02d}.png'
         page.screenshot(path=str(shot))
         record['screenshot'] = shot.name
@@ -275,7 +287,8 @@ class Session:
 
     def _say(self, page, host, model, text, interrupts=(), wait_replies=1):
         editor = page.get_by_role('textbox', name=re.compile('描述你想要构建|发消息或创建任务'))
-        editor.fill(text)
+        if text is not None:
+            editor.fill(text)
         start_requests = model.requests
         target_replies = model.final_responses + wait_replies
         page.get_by_role('button', name='发送消息', exact=True).click()
@@ -309,8 +322,69 @@ class Session:
                 return
         raise StepFailed(f'turn did not finish within {TURN_TIMEOUT[self.level]}s')
 
+    def _select_pdf(self, page, spec):
+        # Absolute fixture points from the top left, independent of text-layer metrics.
+        canvas = page.locator('canvas[aria-label^="PDF 第"]').first
+        expect(canvas).to_be_visible()
+        page.locator('.rd-text span').first.wait_for(state='attached')
+        page.evaluate('() => document.fonts.ready.then(() => true)')
+        box = canvas.bounding_box()
+        width, height = spec.get('size', [480, 500])
+
+        def point(x, y):
+            return box['x'] + x * box['width'] / width, box['y'] + y * box['height'] / height
+
+        evidence = dict(spec, scale=box['width'] / width)
+        if spec.get('scale') == '100%' and abs(box['width'] - width) > 1:
+            raise StepFailed(f'expected 100% canvas: {box}')
+        if spec.get('scale') == 'larger' and box['width'] <= width:
+            raise StepFailed(f'expected enlarged canvas: {box}')
+        self.selections.append(evidence)
+        if spec.get('copy'):
+            origin = page.evaluate('location.origin')
+            if re.fullmatch(r'http://127\.0\.0\.1(?::[0-9]+)?', origin):
+                page.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=origin)
+            page.evaluate("navigator.clipboard.writeText('TT_EMPTY')")
+        start = point(*spec['from'])
+        if spec.get('double'):
+            page.mouse.dblclick(*start)
+        else:
+            page.mouse.move(*start)
+            page.mouse.down()
+            try:
+                for target in spec['to']:
+                    page.mouse.move(*point(*target), steps=12)
+                    page.wait_for_timeout(40)
+                if spec.get('toolbar'):
+                    expect(page.get_by_role('button', name='引用', exact=True)).to_be_hidden(timeout=500)
+            finally:
+                page.mouse.up()
+        page.wait_for_timeout(120)
+        evidence['selected'] = page.evaluate('String(window.getSelection())')
+        selected = evidence['selected'].replace('\r\n', '\n')
+        # Chromium on Windows includes one trailing space on double-click.
+        if selected != spec['text'] and not (spec.get('double') and selected == spec['text'] + ' '):
+            raise StepFailed(f'selected mismatch: {evidence!r}')
+        if spec.get('copy') == 'button':
+            page.locator('.rd-selection').get_by_role('button', name='复制', exact=True).click(timeout=3000)
+        elif spec.get('copy') == 'keyboard':
+            page.keyboard.press('Control+c')
+        if spec.get('copy'):
+            for _ in range(20):
+                evidence['clipboard_matches'] = page.evaluate(
+                    r"""async text => (await navigator.clipboard.readText()).replace(/\r\n/g, '\n') === text""", selected)
+                if evidence['clipboard_matches']:
+                    break
+                page.wait_for_timeout(50)
+            else:
+                raise StepFailed('clipboard differs from selection')
+
     def _do(self, page, host, action):
-        if 'capture_zoom' in action:
+        if 'select_pdf' in action:
+            self._select_pdf(page, action['select_pdf'])
+        elif 'draft' in action:
+            page.get_by_role('textbox', name=re.compile('描述你想要构建|发消息或创建任务')).fill(action['draft'])
+        elif 'capture_zoom' in action:
             self.zoom = measured_zoom(page)
         elif 'click' in action:
             role_locator(page, action['click']).first.click()
@@ -428,6 +502,18 @@ class Session:
     def _check(self, page, host, model, record, want, before):
         validate_conditions(want)
         calls = record['tool_calls']
+        if 'draft' in want or want.get('focused'):
+            editor = page.get_by_role('textbox', name=re.compile('描述你想要构建|发消息或创建任务'))
+            if want.get('focused'):
+                expect(editor).to_be_focused()
+            if 'draft' in want:
+                value = editor.evaluate("el => el.value ?? el.innerText")
+                if want['draft'] not in value:
+                    raise StepFailed('draft text was lost')
+        if 'user_counts' in want:
+            first = next((r for r in record.get('requests', []) if r['tools']), {})
+            if first.get('user_counts') != want['user_counts']:
+                raise StepFailed(f"sent user message mismatch: {first.get('user_counts')}")
         if want.get('stable_view') and any(
                 c['name'] == 'reading_document' and c['args'].get('action') in
                 ('open', 'close', 'navigate', 'bookmark_open') for c in calls):
@@ -436,15 +522,25 @@ class Session:
             requests = [a for a in record.get('requests', []) if a['tools']]
             if not requests or any('reading' in a['views'] for a in requests):
                 raise StepFailed('expected an agent request without an injected reading position')
+        if 'answer_markers' in want:
+            markers = re.findall(r'RD-PAGE-[0-9]+', model.last_reply)
+            if markers != want['answer_markers']:
+                raise StepFailed(f'unexpected quote and current page markers: {markers}')
+            # Accept any tool or sequence, but require evidence for the unquoted fact.
+            if not any(markers[-1] in (call['result'] or '') for call in calls):
+                raise StepFailed('no source for the current page marker in this turn')
         if 'answer_page' in want:
             target = int(want['answer_page'])
             marker = f'RD-PAGE-{target:02}'
             actual = set(re.findall(r'RD-PAGE-[0-9]+', model.last_reply))
             if actual != {marker} or marker not in page.locator('body').inner_text():
                 raise StepFailed(f'expected only {marker} in the final answer, got {sorted(actual)}')
+            # A model may have read this page when opening it. Count only
+            # results still present in the request, never unrelated sessions.
+            sources = calls + getattr(model, 'context_calls', [])
             if not any(c['name'] == 'reading_document' and c['args'].get('action') == 'pages'
                        and marker in (c['result'] or '') and re.search(
-                           rf'"page"\s*:\s*{target}\b', c['result']) for c in calls):
+                           rf'"page"\s*:\s*{target}\b', c['result']) for c in sources):
                 raise StepFailed(f'missing matching source for {marker}')
         if 'system_counts' in want or 'each_offered' in want or 'initial_views' in want:
             requests = [r for r in record.get('requests', []) if r['tools']]

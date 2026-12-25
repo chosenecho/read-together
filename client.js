@@ -3,9 +3,10 @@ import {createReaderModel} from './navigation.mjs';
 import {renderPDFPage,createPaintMonitor} from './page-render.mjs';
 import {createReaderUI} from './ui.mjs';
 import {pollReader} from './delivery.mjs';
+import {bindQuoteInput,unavailableQuote} from './quote.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc='/ka-reading-worker';
-window.__ModuleLoader__.load({id:'dsh-reading',factory(require){
- const {createElement:h,useEffect,useSyncExternalStore}=require('react'),{ZoomControls,Modal,Button}=require('@deepseek-ai/dsh-client-ui-primitives/client'),models=new Map();
+window.__ModuleLoader__.load({id:'dsh-reading-together',factory(require){
+ const {createElement:h,useEffect,useLayoutEffect,useSyncExternalStore}=require('react'),{ZoomControls,Modal,Button}=require('@deepseek-ai/dsh-client-ui-primitives/client'),models=new Map();
 function model(sid){
  if(models.has(sid))return models.get(sid);
  const request=(action,data={},signal)=>fetch('/ka-reading',{signal,method:'POST',headers:{'Content-Type':'application/json','X-KA-Reading':'1'},body:JSON.stringify({sessionId:sid,action,...data})});
@@ -26,13 +27,16 @@ function model(sid){
  const paint=createPaintMonitor();
  const m=createReaderModel({call,load,present:paint.wait,render:request=>renderPDFPage(request)});
  m.painted=paint.report;
+ m.insertQuote=unavailableQuote;
  m.subscribe(()=>paint.invalidate(m.snapshot().viewRevision));
  models.set(sid,m);return m;
 }
 return {inject:['slots','sidebarRightTabs','sidebarRight'],apply(ctx){const key='dsh-reading',kind='reading',show=sid=>ctx.sidebarRight.openTabIn(sid,kind),slot=(name,attrs,body)=>ctx.effect(()=>ctx.slots.inject(name,()=>ctx.slots.register({name,...attrs},body)));
 const icon=({size=22,className})=>h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.7,strokeLinecap:'round',strokeLinejoin:'round',className,'aria-hidden':true},h('path',{d:'M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1m0-14c2-2 5-2 9-1v14c-4-1-7-1-9 1m0-14v14'}));
 ctx.effect(()=>ctx.sidebarRightTabs.register({id:key,kind,title:()=> '阅读',keepMounted:true,guide:[{id:'reading',order:41,title:()=> '阅读',description:()=> 'PDF 翻译与导读',icon}]}));ctx.effect(()=>ctx.sidebarRight.registerCloseHandler(kind,sid=>{void models.get(sid)?.close().catch(()=>{})}));
-function Entry({sessionId}){useEffect(()=>{
+function Entry({sessionId,inputActions}){
+ useLayoutEffect(()=>bindQuoteInput(model(sessionId),inputActions),[sessionId,inputActions]);
+ useEffect(()=>{
  const m=model(sessionId);let stopped=false,timer;const active=()=>!stopped;
  const reveal=()=>{if(!stopped)return show(sessionId)};
  async function poll(){try{await pollReader(m.call,active,async j=>{

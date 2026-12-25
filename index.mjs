@@ -8,7 +8,7 @@ import {createMessagePositions} from './message-positions.mjs'
 import {resolveView} from './view-controls.mjs'
 // Desktop strips Origin/Fetch-Site after checking its application origin.
 // Retain Host authentication, custom request headers and explicit origin checks.
-export const name='dsh-reading'
+export const name='dsh-reading-together'
 export const inject=['webServer','workspaceFiles','fs','tools','sessions','systemPrompt']
 const toolActions=['open','pages','navigate','view','close','bookmark_add','bookmark_list','bookmark_open','bookmark_remove','bookmark_update']
 const captureActions=new Set(['open','navigate','view','bookmark_open'])

@@ -1,0 +1,23 @@
+id: reading-P06-gap
+level: L3
+title: 固定横坐标拖到行间、行尾留白及相邻短行后回拖
+plugins: [reading]
+covers: [R07]
+fixtures: [selection.pdf]
+steps:
+  - say: 打开 selection.pdf。
+    script:
+      - {tool: reading_document, args: {action: open, path: selection.pdf, page: 1}}
+    expect:
+      ui: [{role: img, name: PDF 第 1 页}]
+  - do:
+      - select_pdf: {from: [104, 134], to: [[160, 134]], text: amber, copy: keyboard}
+      - select_pdf: {from: [104, 134], to: [[160, 134], [160, 150]], text: amber, copy: keyboard}
+      - select_pdf: {from: [160, 134], to: [[104, 134], [104, 150]], text: amber, copy: keyboard}
+      - select_pdf: {from: [176, 134], to: [[350, 134]], text: SOUTH, copy: keyboard}
+      - select_pdf: {from: [176, 134], to: [[88, 176]], text: "SOUTH\nSHORT", copy: keyboard}
+      - select_pdf: {from: [88, 176], to: [[176, 134]], text: "SOUTH\nSHORT", copy: keyboard}
+      - select_pdf: {from: [104, 134], to: [[148, 218], [160, 150]], text: amber, copy: keyboard}
+    expect:
+      no_send: true
+      ui: [{role: textbox, name: 页码, value: 1}]

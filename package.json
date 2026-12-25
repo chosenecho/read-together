@@ -1,10 +1,13 @@
 {
   "icon": "./icons/icon.png",
-  "name": "dsh-reading",
-  "version": "0.3.3",
+  "name": "dsh-reading-together",
+  "description": "Read PDFs with AI. Select a passage to quote it, ask a question, or translate it. Bookmark pages to revisit later.",
+  "version": "0.4.0",
   "type": "module",
   "private": false,
   "exports": {
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
     ".": "./index.mjs",
     "./client": "./bundle.js",
     "./package.json": "./package.json"
@@ -41,6 +44,8 @@
   "repository": "github:ChosenEcho/read-together",
   "homepage": "https://github.com/ChosenEcho/read-together",
   "files": [
+    "locale/en.json",
+    "locale/zh.json",
     "icons/icon.png",
     "cordis.patch.yml",
     "index.mjs",
@@ -51,6 +56,8 @@
     "message-positions.mjs",
     "navigation.mjs",
     "page-render.mjs",
+    "quote.mjs",
+    "selection-ui.mjs",
     "view-controls.mjs",
     "ui.mjs",
     "bundle.js",
