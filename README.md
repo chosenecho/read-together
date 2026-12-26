@@ -1,95 +1,132 @@
-<p align="center"><img src="https://raw.githubusercontent.com/ChosenEcho/read-together/main/icons/icon.png" width="112" height="112" alt="一起阅读 图标"></p>
+<p align="center"><img src="icons/icon.png" width="88" alt="一起阅读图标"></p>
 
-<h1 align="center">一起阅读 · Read Together · dsh-reading-together</h1>
+<a id="一起阅读--read-together--dsh-reading-together"></a>
 
-<p align="center"><strong>读到哪一页，就和 AI 聊到哪一页。</strong><br>Read Together</p>
+# 一起阅读 · Read Together
 
-<p align="center"><a href="https://github.com/ChosenEcho/dsh-plugin-index">一起试试 · Try Together</a> · <a href="https://chosenecho.github.io/dsh-plugin-index/index.json">在 Harness 中发现全部插件</a></p>
+在 DeepSeek Harness 里读 PDF，选一段原文就能向 AI 提问或请它翻译。
 
----
+[一起试试](https://github.com/ChosenEcho/try-together) · [安装指南](https://github.com/ChosenEcho/try-together/blob/main/document/install.md) · [数据与隐私](https://github.com/ChosenEcho/try-together/blob/main/document/privacy.md) · [常见问题](#常见问题) · [反馈问题](https://github.com/ChosenEcho/try-together/issues/new/choose)
 
-## 一起阅读能做什么
+<a id="第一次使用"></a>
+<a id="一起阅读能做什么"></a>
 
-在 DeepSeek Harness 里，一边看 PDF，一边和 AI 讨论原文。读到难懂的一段，选中它，点「引用」，再问一句“这里为什么能得出这个结论？”引用会带上文件名和页码，方便你对照原文。
+## 先试一次
 
-- **问这一页**　打开阅读面板，直接问“这一页的主要观点是什么？”如果你在等待回答时继续翻页，AI 仍会按你提问时的页面作答。
-- **翻译选文**　选中一句或几段外文，点「翻译」。你可以先补充术语要求，再发送给当前会话里的 AI。
-- **对照阅读**　从不同页面或文档各选一段，依次加入对话，让 AI 比较两段话的异同。
-- **回到原文**　给重要页面加上书签和备注。下次在同一个工作区里，告诉 AI 书签名就能回到那一页。
-
-## 第一次使用
-
-1. 把 PDF 放到当前工作区，点击右侧「阅读」选择文件，或直接说“打开《逻辑学》这份 PDF”。
-2. 用目录或页码框找到要读的页面。问“上一页讲了什么？页面别动”，可以一边看当前页，一边回顾上一页。
-3. 拖选正文或双击选词，在浮层中选择「引用」「翻译」或「复制」。引用和翻译只会填入草稿，由你决定何时发送。
+1. 把一份能复制正文的 PDF 放进当前工作区。点击右侧「阅读」，按文件名或目录找到它并打开。
+2. 拖选一句话，点「引用」。对话草稿里会出现带文件名和页序的引文，此时还没发送。
+3. 输入「用一个生活中的例子解释这句话」，检查引文后发送。读完回答，可以对照右侧原文核实解释。
 
 ## 安装与升级
 
-[0.5.0 的变化](CHANGELOG.md)包括顶部工具栏、从草稿定位原文和中英文界面。需要 Node.js 24 或更高版本，DeepSeek Harness 版本范围为 `0.3.0-rc.1` 至 `0.3.0-rc.5`。
+[0.5.0](CHANGELOG.md) 适用于 DeepSeek Harness（DSH）Web 和 Desktop，要求 DSH `0.3.0-rc.1` 至 `0.3.0-rc.5`、Node.js 24 或更高版本。安装其他版本时请核对对应发布包的兼容范围。
 
-以下命令用于 Web profile。确认目标环境并备份 Harness 配置。使用本地安装包时，在存放该包的目录中运行以下命令。
+1. 在「设置 → 实验性插件」中启用「自定义插件索引」。
+2. 打开 「插件 → 发现 → 添加索引源」，添加系列索引 `https://chosenecho.github.io/dsh-plugin-index/index.json`。
+3. 在「发现」中选择「一起阅读」（`dsh-reading-together`），确认安装并启用。完整重启 DSH，打开工作区，检查右侧「阅读」入口。
+
+升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。
+
+- **已安装 `dsh-reading-together`（含 0.4.x）** 在「发现」里刷新，若显示「更新」即可更新同名包，沿用已有书签。
+- **仍在用 `dsh-reading`** 先停用并卸载旧包，再在同一配置中安装新包。不要同时启用新旧两包。Web 的旧包移除命令为 `dsh plugin --profile web remove dsh-reading`。
+
+恢复启用状态并完整重启 DSH。核对版本，打开原 PDF，点一个已有书签，确认能回到预期页面。
+
+<details>
+<summary>Web 命令行安装指定版本</summary>
+
+确认目标配置为 `web`。使用本地包时，在安装包所在目录运行第一条命令。也可用第二条命令安装已发布的 Git 标签。二选一即可。
 
 ```sh
 dsh plugin --profile web add "./dsh-reading-together-0.5.0.tgz"
-```
-
-发布后也可从 GitHub 安装指定版本。
-
-```sh
 dsh plugin --profile web add "github:ChosenEcho/read-together#v0.5.0"
 ```
 
-- **从 0.4.x 升级**　包名仍为 `dsh-reading-together`。记下启用状态，停用后用 `dsh plugin --profile web remove dsh-reading-together` 移除原版本，再任选上面一种方式安装。
-- **从旧包迁移**　如果装的是 `dsh-reading`，先停用并运行 `dsh plugin --profile web remove dsh-reading`，再安装新包。不要同时启用两包。
-- **验证与恢复**　保留工作区 PDF 和 `.dsh-reading-bookmarks.json`。恢复启用状态并完整重启 Harness，核对插件版本、阅读入口和原有书签。升级失败时移除新包，装回原版本并恢复配置备份。
+</details>
 
-也可请有本机 profile 访问权限的 AI 助手按上述步骤操作，执行前查看计划修改的文件。卸载运行 `dsh plugin --profile web remove dsh-reading-together`，不会删除工作区作品。
+## 使用方法
 
-## 适用 PDF
+<a id="适用-pdf"></a>
 
-- 当前工作区内、不超过 64 MiB、已有可直接提取的文字层、正文基本完整且阅读顺序正确的 PDF，例如电子书、论文、报告。原生文字和已有 OCR 文字均可。
-- 不支持纯扫描图片型、照片转 PDF、转为轮廓的文字、无文字的图片页、密码 PDF、EPUB 和网页。取不到文字时会如实说明，不猜测，不读图，不安装或调用 OCR。
+### 选一份适合阅读的 PDF
 
-页码标签和内嵌目录可有可无：有则在界面显示、可用来跳页；没有也不影响使用。它们不会交给模型。
+使用当前工作区内、大小不超过 **64 MiB** 的 PDF。原生文字层和已有的 OCR 文字层都可以。先复制一段正文，检查有没有漏句、乱码或双栏串行。少量断行和空格通常不影响理解。
 
-## 选中文字与引用
+<a id="阅读位置与原文"></a>
 
-在当前页拖选文字，或双击选词。松开鼠标后，在选区附近点击「引用」「翻译」或「复制」。按 Esc 可收起浮层，仍可用 Ctrl+C（macOS 用 ⌘C）复制。
+### 问一页，或翻到另一页
 
-「引用」会把选文放入当前会话的草稿，并将焦点移到对话输入框。你可以继续输入问题、从其他页添加引用，或单独移除其中一条。点击发送后，模型会收到完整选文、工作区相对路径和选文所在的文件页序。仅选中或复制不会发送内容。
+工具栏可输入页序、翻页或通过内嵌目录跳转。页序从 PDF 的第 1 页算起，可能与书上印的页码不同。可按需缩放、适合宽度或显示整页。
 
-点击「翻译」，输入框会填入「翻译以下文字：」和带来源的选文。你可以补充目标语言、术语或格式要求，再自行发送。连续选择多段翻译时，未改动的草稿可共用一条提示词。
+- 停在第 10 页问「上一页讲了什么？页面别动」，AI 可以读取第 9 页，面板仍显示第 10 页。要一起看原文，可以说「翻到第 9 页」。
+- 在第 10 页引用一句话，翻到第 12 页再发「这句话和这一页的论证有什么关系？」引文仍来自第 10 页，「这一页」指发送时的第 12 页。等待回答时继续翻页不会改掉这个位置。
 
-草稿中有引用时，点击输入框旁的「定位原文」，按路径、页序和选文片段选择来源。全屏阅读时，插入引用或翻译后可点击「返回阅读」。
+<a id="选中文字与引用"></a>
 
-例如，在第 10 页引用一句话，翻到第 12 页再问「这句话和这一页有什么关系？」。引文仍来自第 10 页，「这一页」指第 12 页。
+### 引用、翻译与回看
 
-## 阅读位置与原文
+在当前页拖选或双击选词，点「引用」「翻译」或「复制」。按 Esc 收起浮层后，仍可用 Ctrl+C（macOS 用 ⌘C）复制。
 
-- 阅读面板可见时，插件向当前会话提供 PDF 的工作区相对路径和你发言时的文件页序。收起面板后停止提供当前位置。
-- AI 按需读取原文，每次一页，最多 20,000 个字符，超出时会注明。读取原文本身不会翻页。
-- 文件页序从第 1 页开始，可能与书上印刷的页码不同。相对翻页越界时停在首页或末页，指定不存在的页码时保留原位置。
+- 「引用」可从不同页面或文档逐条添加。发送前可移除单条引用，也可在输入框旁点「定位原文」，按路径、页序和片段选回来源。全屏时可点「返回阅读」。
+- 「翻译」会在草稿中加入提示词和引文。中文界面默认为「翻译以下文字：」，可补充目标语言和术语要求。连续添加多段时，保持草稿和光标位置不变可共用一条提示词。
 
-## 数据与升级
+### 下次接着读
 
-- 唯一长期保存的用户数据是工作区根目录的 `.dsh-reading-bookmarks.json`（整页书签的位置、标题和可选备注）。共享工作区时注意文件权限和内容。
-- 阅读位置只在当前阅读视图里保留：收起后同一会话再打开会回到原页；新会话从第 1 页开始，除非用书签或明确指定页码。不跨会话共享或同步位置。
-- 0.2.0 的 `.dsh-reading-*-notes.json`（批注/笔记）和 `.dsh-reading-*-progress.json`（共享进度）文件**保留、不删除、不读取、不写入**；旧批注和高亮不迁移到 0.5.0，如需保留旧批注请保留 0.2.0 或另存记录。
-- 不依赖也不调用旧的 `dsh-pdf-index`。之前单独安装或部署过它、现在不再需要的话，可以按旧方式停用并移除插件（`dsh plugin --profile web remove dsh-pdf-index`），保留它的数据目录即可。
+点「书签」为当前页添加标题和可选备注，或说「给这一页加书签，叫研究方法」。在同一工作区的新会话里说「打开《报告.pdf》的书签‘研究方法’」即可按书签回到原页。书签按整页保存，不标记选区。
 
-## 兼容性与限制
+<a id="数据与升级"></a>
 
-当前源码支持 DeepSeek Harness `0.3.0-rc.1` 至 `0.3.0-rc.5`，需要 Node.js 24 或更高版本。详见 [package.json](package.json) 的 `engines`。
+## 数据与隐私
 
-仅支持 PDF，不支持 EPUB、网页、密码 PDF、自动文字识别、读图识别、书内搜索、批注或 PDF 导出；不跨设备同步位置。模型辅助阅读使用当前 Harness 会话，阅读面板需保持在线。
+插件只读 PDF。**打开文档不会自动把整份 PDF 发给模型。** 当前 DSH 会话按以下方式使用阅读数据。
 
-## 开发与测试
+| 操作 | 模型能收到什么 |
+| --- | --- |
+| 阅读面板可见时发送消息 | PDF 的工作区相对路径和发言时的文件页序。总页数、页码标签和内嵌目录不随位置发送。 |
+| AI 调用阅读工具取文 | 每次一页的可提取文字，最多 20,000 个字符，截断时会注明。取文本身不会翻页。 |
+| 选中、复制、引用或翻译 | 选中和复制不发给模型。引用和翻译先写入 DSH 草稿，手动发送后模型才收到完整选文、相对路径和页序。 |
+| 请 AI 查找或管理书签 | 工具可返回书签标题、备注和位置。路径不明时，AI 可能通过 DSH 文件工具读取整个工作区书签文件。 |
 
-[文档导航](https://github.com/ChosenEcho/read-together/blob/main/docs/README.md) · [AI 开发约定](https://github.com/ChosenEcho/read-together/blob/main/AGENTS.md)
+插件长期保存的用户数据只有工作区根目录的 `.dsh-reading-bookmarks.json`。共享工作区前请检查书签内容和文件权限。同一会话收起后重开当前文档可回到原页，新会话不继承进度。
 
-提交、合并和正式发布前的 L0–L2 完整工程回归使用 `npm run regression`。参见[依赖与基线对比](docs/testing.md)和[需求覆盖清单](docs/coverage.md)。
+收起面板会停止提供新的阅读位置，草稿里的引用仍在。发送前请逐条移除不想分享的引文。关闭面板、删除书签或卸载插件都无法撤回模型已收到的内容。草稿和会话记录由 DSH 管理。
 
-如需单独重建并运行 Node 测试，准备 Node.js 24+，在仓库根目录运行：
+## 卸载与回退
+
+在原配置中停用并卸载 `dsh-reading-together`，完整重启 DSH。Web 可运行 `dsh plugin --profile web remove dsh-reading-together`。卸载会保留工作区 PDF 和书签文件。
+
+需要回退时，移除当前包，装回原版本并恢复配置和启用状态。重启后检查 PDF 和书签。恢复书签备份前，先另存现有文件，避免覆盖升级后新增的记录。
+
+- 0.2.0 的 `.dsh-reading-*-notes.json` 和 `.dsh-reading-*-progress.json` 保留在原处，0.5.0 不读写或删除它们。旧批注和高亮不会迁移，请保留旧版或另存记录。
+- 一起阅读不依赖旧的 `dsh-pdf-index`。若曾单独安装且已不再需要，可停用并移除它，保留数据目录。Web 命令为 `dsh plugin --profile web remove dsh-pdf-index`。
+
+<a id="兼容性与限制"></a>
+
+## 常见问题
+
+**页面看得清，为什么选不中，或 AI 读出来顺序不对？**
+
+页面图像清晰也可能没有可用文字层。纯扫描件、照片页、转成轮廓的文字无法直接取文。双栏串行或正文缺失时，请换用文字层完整、顺序正确的版本。插件不做 OCR、读图或版面重建，也不支持密码 PDF、EPUB、网页、书内全文搜索、批注或 PDF 编辑与导出。
+
+**中文、日文或韩文 PDF 需要另装 CMap 吗？**
+
+不需要。部分 PDF 需要 CMap 字符映射表，PDF.js 会从插件随包提供的 `cmaps/` 加载。若升级后提示映射表加载失败，请检查安装包是否完整。CMap 无法给扫描页生成文字层。
+
+**为什么跳页后还在原处？**
+
+指定不存在的页序会保留原位置。相对翻页越界会停在首页或末页；询问不存在的页面则会提示越界。若已有书签打不开，检查 PDF 是否移走、改名或删页。替换同名文件后，书签仍按原页序定位，内容可能已变。
+
+**怎么反馈问题？**
+
+[提交问题](https://github.com/ChosenEcho/try-together/issues/new/choose)时请注明 Web 或 Desktop、DSH、Node.js 和插件版本，附复现步骤、预期与实际结果。取文问题可提供自制示例和脱敏日志，请勿上传私人文档、书签文件、凭据或完整会话。
+
+<a id="开发与测试"></a>
+
+## 开发与维护
+
+[文档导航](https://github.com/ChosenEcho/read-together/blob/main/docs/README.md) · [AI 开发约定](https://github.com/ChosenEcho/read-together/blob/main/AGENTS.md) · [架构设计](docs/architecture.md) · [测试规范](docs/testing.md) · [需求覆盖清单](docs/coverage.md) · [版本要求](package.json)
+
+在仓库根目录使用 Node.js 24+ 重建并运行单元测试。
 
 ```sh
 npm ci --ignore-scripts
@@ -97,12 +134,8 @@ npm run build
 npm test
 ```
 
-`npm run build` 用 esbuild 从 `client.js` 重建 `bundle.js`，并从 `pdfjs-dist` 复制 `pdf.worker.mjs`、`PDFJS-LICENSE` 和 `cmaps/`。升级 PDF.js 或修改客户端后核对并提交受影响的产物。L0–L2 命令和可选专项见[测试规范](docs/testing.md)。目标架构见[架构设计](docs/architecture.md)。
+构建使用 esbuild 从 `client.js` 生成 `bundle.js`，并从 `pdfjs-dist` 复制 `pdf.worker.mjs`、`PDFJS-LICENSE` 和 `cmaps/`。修改客户端或升级 PDF.js 后核对并提交受影响的产物。提交、合并和正式发布前运行 `npm run regression` 完成 L0–L2 回归。
 
-## 一起试试插件矩阵
+<a id="一起试试插件矩阵"></a>
 
-[查看系列索引与其他独立插件](https://github.com/ChosenEcho/dsh-plugin-index)。反馈问题时请附 Harness 与 Node.js 版本、复现步骤和脱敏日志。请勿上传私人文档、凭据或完整会话记录。
-
----
-
-MIT License · 许可证文本见 [LICENSE](LICENSE)。PDF.js 的许可证见 [PDFJS-LICENSE](PDFJS-LICENSE)，Adobe 字符映射表的许可见 [cmaps/LICENSE](cmaps/LICENSE)。
+[系列插件索引](https://github.com/ChosenEcho/dsh-plugin-index) · [MIT 许可](LICENSE) · [PDF.js 许可](PDFJS-LICENSE) · [Adobe CMap 许可](cmaps/LICENSE)
