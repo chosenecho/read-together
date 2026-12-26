@@ -230,6 +230,12 @@
       "rejects whitespace, collapsed, cross-panel and multiple ranges",
       "stale session, document, render and selection callbacks cannot quote or copy"
     ],
+    "tests/alpha-workspace.test.mjs": [
+      "alpha.2 document preview offers reading only for local PDFs",
+      "alpha.2 lists and reads the bound PDF and preserves existing on-disk bookmarks across sessions",
+      "alpha.2 native quote spacing keeps translation sources distinct from the claimed message page",
+      "alpha.2 rejects remote, ambiguous, stale and malformed scopes before any local file access"
+    ],
     "tests/phase2-host.test.mjs": [
       "a successful navigation updates the captured message only",
       "claimed messages expose their inserted positions in order",
@@ -262,30 +268,32 @@
     ]
   },
   "testSources": {
-    "bookmarks.test.mjs": "f73ab4e94f9b707861581af5d16170f7491f3e0459ce0fcd6eeb8fb6c147c9da",
+    "bookmarks.test.mjs": "c787cc3ff99602f767900629f0d3a1538eb7ad15d9c650a13ae88b05111ed5e7",
     "context.test.mjs": "b3d436f505253cc2969b4314ced74186769fd0974fb98c86fb6dcc10fe31f5c8",
-    "core.test.mjs": "e8d167073a997eefb7492a1802467c3b195c24409dbd04b70fd60edea6d03a3f",
+    "core.test.mjs": "9438f968b5b46f74f7509376c2668c63fecbda5999929e0559651f1e9dde5564",
     "delivery.test.mjs": "3211b2579694bbb0aaa55975f8028b5f9e6746e0f1269367060983681e936d69",
-    "desktop-http.test.mjs": "7ec38cb033dd5967701dd8f2a72c00eaab26cb466f12e9a1ffc6d1ca7abf34e7",
-    "host-tool.test.mjs": "05730c5ceb00c622e1af2bf2c86f11be04f9340f8aaf06fe66312e9655bcf68e",
+    "desktop-http.test.mjs": "801a06c612dd0d521f7d672ae9626806ee9967d640ae10f623e2f0d2644caca4",
+    "host-tool.test.mjs": "d428f957a9a1323ba88585d89d2f87ca4a1b50db5ebc83cee768b6788c53a166",
     "message-positions.test.mjs": "b8aed6d973d532589354b2ffcbe8d7c864c876e05e2ff21076a8f52c2e4684b2",
     "navigation.test.mjs": "3ef92c3d402b90b1355a659fdece1b7d3a54afcc57ab0ce17cdd96521cf7be27",
     "page-layer.test.mjs": "901eb4698b6b00d7dba722884823d3b941e974189032262a3210f0f60b207ca9",
     "page-render.test.mjs": "ea737c31a89fb7e7411de9197670a5a272a20a8626e5bd864552677fbab9d6e2",
     "product-regression.test.mjs": "e16df1b8df7345b16f1624109b5522b97c6b1d002f367327d8cd6252da44b6dc",
     "quote.test.mjs": "d2064214ee9da178cdf493b601118a17675a61fcfe9c0953e2d459a9f7534b19",
-    "regression.test.mjs": "06dbed0a87581b70d5a016ac0e66f3fa71879af2ce565d7929ca48777b2f71c1",
+    "regression.test.mjs": "dfb31034b29118716b1678dbe80ab0db946e72085117a341744494d1729f6a55",
     "selection-ui.test.mjs": "f4923c89aa313fd1aa91be6720d870c17d923e46783ab38b4f02635422b81c9a",
+    "tests/alpha-workspace.test.mjs": "e5e61215f11d93cbafce94a9b892f864043c8f01f9cfcc7f5b2e39b899880e4e",
     "tests/host-fixture.mjs": "19d136484eb0fcee5dfbb8d19841c1ff8f3a55523ffa674be06b97d53544df40",
-    "tests/phase2-host.test.mjs": "70b1af1ab0e2d9010f14be780efe0f8d5bb84261ce9cead23b8b57f08b3256a4",
-    "tests/phase3-host.test.mjs": "31c1cc960902586260f3c90ecbe6f4c84af014785ac100cddbed0628842b0d5a",
+    "tests/phase2-host.test.mjs": "9f7fa962d559916e73f1cbcb3c60c07aa190f545246061c357f3815d1b0d5fbe",
+    "tests/phase3-host.test.mjs": "9d4046eec4c0d251c333c36f49577f33a72b3359c25eaad3122c15245d8156fc",
     "tests/product/components.mjs": "2a8ef7dc43f5177889e21e16df05ca24f76b39e7ce7167564235e7045e4fa756",
-    "tests/product/draft.mjs": "7540d014950a2e79db05759c7fe70b1cd748f7ae1d2b6ede4da5d214f3e407b0",
-    "tests/product/reader.mjs": "c762b96d597b05e4c809373a202c80829d7446e1ec09482c5985144c68ab0d4e",
+    "tests/product/draft.mjs": "9d2f0284711768075a608a87e39270b6a186b5ea3ac29c89e89f6df8b3214260",
+    "tests/product/reader.mjs": "d7d99be30bed415d972a5272f87a85fe771d54de0e80af30bf5cd16359daf0eb",
     "tests/regression/checks.py": "806efbfccc53782ecff6f3368ac4cb2a5fcd3097f02c974158958ef80f0fd68a",
     "tests/regression/client.mjs": "2245a48900b4e89c1234c30d29ee7c98551dfff4c45e278f5ec5ccc882e0bf5e",
     "tests/regression/tool-shim.mjs": "1ba858b9805e116495e61dbbae8f4795d0ee4173afbd1530011b061aaae879ad",
     "tests/test_regressions.py": "c3d0dc17c94589d2c3f2d9887f3113c0c057b7b9dc0e38da3c245e0e25ab3854",
+    "tests/workspace.mjs": "eb7fc00bcd0d43953b8f77317268f34ba2c8f9a07a516a3355243032a90a127e",
     "view-controls.test.mjs": "407d7053f927b10808985e1ef07e72a10da2ad569b50aa9db6f5e38684947474"
   }
 }

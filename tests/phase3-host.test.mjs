@@ -1,8 +1,9 @@
+import {localScope} from './workspace.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHost,postAction} from './host-fixture.mjs'
 
-const host=()=>createHost({workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})}})
+const host=()=>createHost({workspaceFiles:{scopeOf:async sid => localScope(sid)}})
 const session=id=>({id})
 const current={path:'a.pdf',page:7,total:20,version:'v1',visible:true,viewRevision:7}
 const agent={agent:{session:session('s')}}

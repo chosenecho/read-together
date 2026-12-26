@@ -25,7 +25,8 @@ npm run regression
 | 工具自检 | 独立运行基线比较的反例和 `tests/test_regressions.py`。后者只验证场景执行器，不代表运行了真实宿主。 |
 
 快速复现新增业务用例可运行 `node --test product-regression.test.mjs`。另可用 `python -B testkit/tt.py contract` 在锁定的 DSH 依赖下复核服务端契约。该命令首次运行会准备依赖，无需启动 DSH。
-CI 的 push 到 main 和 PR 使用相同的完整命令，失败返回非零退出码。控制台列出差异，GitHub 作业摘要显示数量。完整本地结果在 `.regression/report.json`，包含实际执行的步骤、环境、用例、差异、包摘要或失败原因。此文件不进 Git，每次运行覆盖。
+回归还核对 DSH 0.4.0-alpha.2 引擎、工具依赖、锁文件与测试配置，并在源码副本上用锁定的真实 dsh-tools 执行模拟宿主注册检查。
+CI 的 push 到 main、alpha 和 PR 使用相同的完整命令，失败返回非零退出码。控制台列出差异，GitHub 作业摘要显示数量。完整本地结果在 `.regression/report.json`，包含实际执行的步骤、环境、用例、差异、包摘要或失败原因。此文件不进 Git，每次运行覆盖。
 
 ### 比较与变更
 
@@ -51,7 +52,7 @@ CI 的 push 到 main 和 PR 使用相同的完整命令，失败返回非零退�
 
 本仓宿主入口为 `npm run test:host -- --level L3`。默认运行本仓场景，可用 `--case` 选择单个场景，全部依赖、场景和预期都在本仓内。
 
-在独立终端将 `DSH_HOME` 指向空的临时目录。用 `dsh plugin --profile web add "<本次打包的 .tgz 绝对路径>"` 安装，在临时工作区运行 `dsh web`。核对实际加载的版本及 `package.json` 声明的最低 DSH 版本对消息队列事件和缩放控件的支持。
+在独立终端将 `DSH_HOME` 指向空的临时目录。用 `dsh plugin --profile web add "<本次打包的 .tgz 绝对路径>"` 安装，在临时工作区运行 `dsh web`。核对实际加载的版本及 `package.json` 声明的精确 DSH 版本对消息队列事件和缩放控件的支持。
 
 ## 需求场景与预期
 

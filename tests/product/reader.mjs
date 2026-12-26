@@ -1,3 +1,4 @@
+import {localScope} from '../workspace.mjs'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {posix} from 'node:path'
@@ -27,7 +28,7 @@ async function client(t) {
   return factory
 }
 
-export const formatQuoteText = raw => '> ' + raw.replaceAll('\n','\n> ') + '\n'
+export const formatQuoteText = raw => '> ' + raw.replace(/\r\n?/g,'\n').replaceAll('\n','\n> ')
 export async function reader(t) {
   const config = {
     language:'zh', files:new Map([[A,100],[B,8]]), writes:[], requests:[],
@@ -35,7 +36,7 @@ export async function reader(t) {
   }
   let saved
   const host = createHost({
-    workspaceFiles:{scopeOf:async () => ({workspaceRoot:'/work'})},
+    workspaceFiles:{scopeOf:async sid => localScope(sid)},
     fs:{
       resolve:(path, {cwd} = {}) => posix.resolve(cwd ?? '/work',path),
       contains:(root,file) => file.startsWith(root + '/'),

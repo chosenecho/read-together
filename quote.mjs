@@ -21,7 +21,7 @@ export function bindQuoteInput(model, inputActions) {
     const detail = model.t?.("page",{page})??`第 ${page} 页`
     const label = `${title.split('/').pop()} · ${detail}`
     try {
-      // DSH rc.3 and rc.4 focus the session editor inside a successful insertQuote.
+      // DSH focuses the session editor inside a successful insertQuote.
       const quote = () => {
         const raw = `${title} · ${detail}\n${text}`
         if(inputActions?.insertQuote?.(raw, {label, title, detail, body: text})!==true)return false

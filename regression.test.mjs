@@ -1,3 +1,4 @@
+import {localScope} from './tests/workspace.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHost,postAction} from './tests/host-fixture.mjs'
@@ -6,7 +7,7 @@ import {pollReader} from './delivery.mjs'
 
 function bridge({beforeView=async()=>{},bookmark}={}){
  const session={id:'s'},agent={session}
- const host=createHost({workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})}})
+ const host=createHost({workspaceFiles:{scopeOf:async sid => localScope(sid)}})
  const call=async(action,data)=>{
   if(action==='view')await beforeView(data)
   if(action==='bookmark')return bookmark(data)
@@ -314,7 +315,7 @@ test('fresh message without a displayed page cannot borrow a later manual openin
 test('preview action requires PDF extension and communicates failed opens',async()=>{
  const {readFile}=await import('node:fs/promises')
  const source=await readFile(new URL('./client.js',import.meta.url),'utf8')
- const matcher=source.match(/absolutePath\}\)=>\/(.*?)\/i.test\(absolutePath\)/)
+ const matcher=source.match(/absolutePath,hostId\}\)=>hostId===undefined&&\/(.*?)\/i\.test\(absolutePath\)/)
  assert.ok(matcher)
  const isPDF=new RegExp(matcher[1],'i')
  assert.ok(isPDF.test('a.PDF'))

@@ -1,9 +1,10 @@
+import {localScope} from './tests/workspace.mjs'
 // Tool bridge, message positions and pending-job lifecycle against the real host entry.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHost, postAction} from './tests/host-fixture.mjs'
 
-const createToolHost = () => createHost({workspaceFiles: {scopeOf: async () => ({workspaceRoot: '/work'})}})
+const createToolHost = () => createHost({workspaceFiles: {scopeOf: async sid => localScope(sid)}})
 const positions = (host, session) => {
   const text=host.contextText(session)
   return text?JSON.parse(text.split('\n')[1]):[]

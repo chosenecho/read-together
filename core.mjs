@@ -1,4 +1,16 @@
 const slash=p=>String(p).replaceAll(String.fromCharCode(92),'/')
+// Relative PDF paths and the bookmark store must have exactly one local owner.
+export function localRoot(scope,sid){
+ const roots=scope?.roots
+ const binding=Array.isArray(roots)&&roots.length===1?roots[0]:null
+ const dir=binding?.rootDir
+ if(!sid||scope?.sessionId!==sid||binding?.host?.kind!=='local'||
+    typeof dir!=='string'||dir.includes('\0')||
+    !/^(?:\/|[a-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/i.test(dir))
+  throw Error('PDF 需要唯一的本机工作区绝对路径。')
+ return dir
+}
+
 export function relativeName(root,target){
  const base=slash(root.displayPath??root).replace(/[/]$/,'')+'/'
  const full=slash(target.displayPath??target)
@@ -52,13 +64,16 @@ export async function listPDFs(fs,workspaceRoot,currentPath,signal){
 }
 
 export async function readPDF(ctx,sessionId,path) {
- const scope=await ctx.workspaceFiles.scopeOf(sessionId)
- if(!scope||typeof path!=='string'||!path.toLowerCase().endsWith('.pdf')||path.replaceAll(String.fromCharCode(92),'/').split('/').includes('..')||[...path].some(c=>c.charCodeAt(0)<32)) throw Error('请选择当前工作区内的 PDF。')
- const root=await ctx.fs.resolve(scope.workspaceRoot),file=await ctx.fs.resolve(path,{cwd:scope.workspaceRoot})
- if(!await ctx.fs.contains(root,file)) throw Error('PDF 必须位于当前工作区。')
- const stat=await ctx.fs.stat(file)
+ return readScopedPDF(ctx.fs,localRoot(await ctx.workspaceFiles.scopeOf(sessionId),sessionId),path)
+}
+
+export async function readScopedPDF(fs,rootDir,path){
+ if(typeof path!=='string'||!path.toLowerCase().endsWith('.pdf')||path.replaceAll(String.fromCharCode(92),'/').split('/').includes('..')||[...path].some(c=>c.charCodeAt(0)<32)) throw Error('请选择当前工作区内的 PDF。')
+ const root=await fs.resolve(rootDir),file=await fs.resolve(path,{cwd:rootDir})
+ if(!await fs.contains(root,file)) throw Error('PDF 必须位于当前工作区。')
+ const stat=await fs.stat(file)
  if(!stat) throw Error('找不到 PDF，请刷新文件列表。'); if(stat.type!=='file'||stat.size>maxPDFBytes) throw Error('体验版支持不超过 64 MiB 的 PDF。')
- const bytes=await ctx.fs.readBytes(file,undefined,maxPDFBytes)
- if(!Buffer.from(bytes).subarray(0,1024).includes(Buffer.from('%PDF-'))||(await ctx.fs.stat(file))?.version!==stat.version) throw Error('PDF 无效或读取时已变化。')
- return {data:Buffer.from(bytes),version:stat.version}
+ const bytes=await fs.readBytes(file,undefined,maxPDFBytes)
+ if(!Buffer.from(bytes).subarray(0,1024).includes(Buffer.from('%PDF-'))||(await fs.stat(file))?.version!==stat.version) throw Error('PDF 无效或读取时已变化。')
+ return {path:relativeName(root,file),data:Buffer.from(bytes),version:stat.version}
 }

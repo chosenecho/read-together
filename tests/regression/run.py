@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 
 from checks import artifacts, verify_package
 from compare import blockers, compare, manifest
@@ -57,6 +58,13 @@ def run(temp, report, args):
     for record in (lock, lock["packages"][""]):
         if any(record.get(key) != pkg[key] for key in ("name", "version")):
             raise ValueError("package-lock.json identity differs from package.json")
+    dsh = tomllib.loads((work / "testkit/env.toml").read_text(encoding="utf8"))["runtime"]["dsh"]
+    if dsh != "0.4.0-alpha.2" or any(
+        record["engines"]["dsh"] != dsh or
+        any(record[key]["@deepseek-ai/dsh-tools"] != dsh for key in ("peerDependencies", "devDependencies"))
+        for record in (pkg, lock["packages"][""])
+    ) or lock["packages"]["node_modules/@deepseek-ai/dsh-tools"]["version"] != dsh:
+        raise ValueError("DSH engine, tools, lock and test runtime must match alpha.2")
     report.update(version=pkg["version"], node=subprocess.check_output(["node", "-v"], text=True).strip(),
                   python=sys.version.split()[0], platform=sys.platform)
     env = dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
@@ -77,6 +85,7 @@ def run(temp, report, args):
     if not original:
         raise ValueError("Build outputs missing")
     step("Install locked dependencies", NPM, "ci", "--ignore-scripts")
+    step("L2 locked DSH tools", "node", work / "testkit/contract.mjs", work)
     shutil.rmtree(work / "cmaps")  # Clean only the disposable build copy.
     step("Rebuild", NPM, "run", "build")
     rebuilt = artifacts(work)

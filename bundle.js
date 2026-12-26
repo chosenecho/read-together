@@ -28201,7 +28201,7 @@ ${text}`;
           }
         } }, t(state === "preview" ? "reading" : state));
       }
-      slot("sidebar.right.tab.document.actions", { id: key }, ({ sessionId, absolutePath }) => /\.pdf$/i.test(absolutePath) ? h(Preview, { key: absolutePath, sessionId, absolutePath }) : null);
+      slot("sidebar.right.tab.document.actions", { id: key }, ({ sessionId, absolutePath, hostId }) => hostId === void 0 && /\.pdf$/i.test(absolutePath) ? h(Preview, { key: absolutePath, sessionId, absolutePath }) : null);
     } };
   } });
 })();

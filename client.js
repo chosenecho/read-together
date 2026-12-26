@@ -80,7 +80,7 @@ function Entry({sessionId,inputActions}){
  void poll();return()=>{stopped=true;clearTimeout(timer);m.cancelOpen()};
 },[sessionId]);return null}
 
-// rc.4's native QuotePreview is display-only. Keep removal and editing native.
+// The native QuotePreview is display-only. Keep removal and editing native.
 // Scope source commands to exact quote projections still present in this draft.
 function SourceActions({sessionId,useInput}){
  useLanguage();
@@ -142,5 +142,5 @@ function Preview({sessionId,absolutePath}){
   catch{setState('retry')}
  }},t(state==='preview'?'reading':state))
 }
-slot('sidebar.right.tab.document.actions',{id:key},({sessionId,absolutePath})=>/\.pdf$/i.test(absolutePath)?h(Preview,{key:absolutePath,sessionId,absolutePath}):null)
+slot('sidebar.right.tab.document.actions',{id:key},({sessionId,absolutePath,hostId})=>hostId===undefined&&/\.pdf$/i.test(absolutePath)?h(Preview,{key:absolutePath,sessionId,absolutePath}):null)
 }}}})

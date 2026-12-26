@@ -23,30 +23,20 @@
 
 ## 安装与升级
 
-[0.5.0](CHANGELOG.md) 适用于 DeepSeek Harness（DSH）Web 和 Desktop，要求 DSH `0.3.0-rc.1` 至 `0.3.0-rc.5`、Node.js 24 或更高版本。安装其他版本时请核对对应发布包的兼容范围。
+此分支的插件包为 `dsh-reading-together` 0.5.0，仅适配 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-alpha.2**，需要 Node.js 24 或更高版本。请使用本分支构建的包，不能按相同版本号从旧标签或索引判断兼容性。
 
-1. 在「设置 → 实验性插件」中启用「自定义插件索引」。
-2. 打开 「插件 → 发现 → 添加索引源」，添加系列索引 `https://chosenecho.github.io/dsh-plugin-index/index.json`。
-3. 在「发现」中选择「一起阅读」（`dsh-reading-together`），确认安装并启用。完整重启 DSH，打开工作区，检查右侧「阅读」入口。
+仅支持绑定到单一本机绝对目录的会话。远程工作区和多根工作区无法在此插件中打开 PDF 或管理书签。原工作区的 `.dsh-reading-bookmarks.json` 可继续使用。
 
-升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。
-
-- **已安装 `dsh-reading-together`（含 0.4.x）** 在「发现」里刷新，若显示「更新」即可更新同名包，沿用已有书签。
-- **仍在用 `dsh-reading`** 先停用并卸载旧包，再在同一配置中安装新包。不要同时启用新旧两包。Web 的旧包移除命令为 `dsh plugin --profile web remove dsh-reading`。
-
-恢复启用状态并完整重启 DSH。核对版本，打开原 PDF，点一个已有书签，确认能回到预期页面。
-
-<details>
-<summary>Web 命令行安装指定版本</summary>
-
-确认目标配置为 `web`。使用本地包时，在安装包所在目录运行第一条命令。也可用第二条命令安装已发布的 Git 标签。二选一即可。
+升级前备份配置和工作区数据。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。Web 可在本分支目录执行以下命令。
 
 ```sh
+npm ci
+npm run build
+npm pack
 dsh plugin --profile web add "./dsh-reading-together-0.5.0.tgz"
-dsh plugin --profile web add "github:ChosenEcho/read-together#v0.5.0"
 ```
 
-</details>
+重启 DSH，确认「阅读」入口可用，打开原 PDF 并核对已有书签。
 
 ## 使用方法
 

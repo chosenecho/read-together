@@ -1,3 +1,4 @@
+import {localScope} from './tests/workspace.mjs'
 // HTTP contract of the real host entry, with only the DSH tool schema constructor substituted.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -25,7 +26,7 @@ test('auth-required routes register the exact reader API and the shipped PDF.js 
 })
 
 test('desktop forwarded POST works and cross-site or non-custom-header writes are rejected', async t => {
-  const host = createHost({workspaceFiles: {scopeOf: async () => ({workspaceRoot: '/work'})}})
+  const host = createHost({workspaceFiles: {scopeOf: async sid => localScope(sid)}})
   const server = createServer((req, res) => host.handler(req, res))
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)) })
   server.listen(0, '127.0.0.1')
@@ -78,7 +79,7 @@ test('desktop forwarded POST works and cross-site or non-custom-header writes ar
 })
 
 test('request bodies survive multibyte UTF-8 split across chunks', async () => {
-  const host = createHost({workspaceFiles: {scopeOf: async () => ({workspaceRoot: '/work'})}})
+  const host = createHost({workspaceFiles: {scopeOf: async sid => localScope(sid)}})
   const path = '书/渡口与桥.pdf'
   const payload = {sessionId: 'synthetic', action: 'view', path, page: 2, total: 5, version: 'v1', visible: true, viewRevision: 1}
   const bytes = Buffer.from(JSON.stringify(payload), 'utf8')
@@ -96,7 +97,7 @@ test('request bodies survive multibyte UTF-8 split across chunks', async () => {
 
 test('request bodies are limited to 14,000,000 UTF-8 bytes across chunks', async () => {
   const limit = 14_000_000
-  const host = createHost({workspaceFiles: {scopeOf: async () => ({workspaceRoot: '/work'})}})
+  const host = createHost({workspaceFiles: {scopeOf: async sid => localScope(sid)}})
   const body = pad => {
     const text = JSON.stringify({sessionId: 'synthetic', action: 'view', path: 'a.pdf', page: 1, total: 1, version: 'v1', visible: true, viewRevision: 1, pad})
     return {text, bytes: Buffer.byteLength(text)}
@@ -132,7 +133,7 @@ test('malformed requests, unknown actions and stale job ids return JSON errors',
   res = await postAction(noScope.handler, 'synthetic', 'poll')
   assert.deepEqual(res.json, {error: '工作区不可用'})
 
-  const host = createHost({workspaceFiles: {scopeOf: async () => ({workspaceRoot: '/work'})}})
+  const host = createHost({workspaceFiles: {scopeOf: async sid => localScope(sid)}})
   for (const action of ['progress', 'annotations', 'import_marks', 'mark', 'export', 'export_status', 'unknown']) {
     assert.deepEqual((await postAction(host.handler, 'synthetic', action)).json, {error: '未知操作'}, action)
   }
@@ -153,7 +154,7 @@ test('view snapshots feed context and load follows the minimal closed loop', asy
     readBytes: async () => pdf,
   }
   const host = createHost({
-    workspaceFiles: {scopeOf: async sid => sid === 'synthetic' ? {workspaceRoot: 'C:\\work'} : null},
+    workspaceFiles: {scopeOf: async sid => sid === 'synthetic' ? localScope(sid,'C:\\work') : null},
     fs: pdfFs, sessions: {get() {}},
   })
   const send = data => httpPost(host.handler, {sessionId: 'synthetic', ...data})
@@ -212,7 +213,7 @@ test('list and bookmark actions use the session workspace', async () => {
     },
   }
   const host = createHost({
-    workspaceFiles: {scopeOf: async sid => sid === 'synthetic' ? {workspaceRoot: 'C:\\work'} : null},
+    workspaceFiles: {scopeOf: async sid => sid === 'synthetic' ? localScope(sid,'C:\\work') : null},
     fs, sessions: {get() {}},
   })
   const listed = (await postAction(host.handler, 'synthetic', 'list', {currentPath: 'book.pdf'})).json
@@ -229,7 +230,7 @@ test('list and bookmark actions use the session workspace', async () => {
 })
 
 test('lost poll, claim and ack responses do not lose or replay a reading operation', async t => {
-  const host = createHost({workspaceFiles: {scopeOf: async () => true}})
+  const host = createHost({workspaceFiles: {scopeOf: async sid => localScope(sid)}})
   const sessionId = 'synthetic', controller = new AbortController()
   t.after(() => controller.abort())
   await postAction(host.handler,sessionId,'view',{path:'book.pdf',page:2,total:5,version:'v1',visible:true,viewRevision:1})
