@@ -274,7 +274,7 @@ test('new bookmark keeps the page at form creation and a refresh failure does no
  nodes.find(x=>x.props?.['aria-label']==='新增书签').props.onClick()
  await m.locate(3)
  render()
- assert.ok(nodes.some(n=>n.type==='h3'&&n.children.includes('保存位置')))
+ assert.ok(nodes.some(n=>n.type==='h3'&&n.children.includes('新增书签')))
  nodes.find(x=>x.type==='form'&&x.children.some(y=>y?.type==='label')).props.onSubmit({preventDefault(){}})
  await new Promise(resolve=>setImmediate(resolve))
  assert.deepEqual(writes,[1])

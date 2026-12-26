@@ -2,7 +2,7 @@ export const unavailableQuote = () => false
 
 // The hero and session header can overlap during a view transition.
 const bindings = new WeakMap()
-const prompt = '翻译以下文字：'
+
 
 function sameCaret(a,b) {
   return a && b && a.draftRev === b.draftRev && a.start === b.start && a.end === b.end
@@ -17,18 +17,25 @@ export function bindQuoteInput(model, inputActions) {
     if (!Number.isSafeInteger(page) || page < 1 || typeof path !== 'string') return false
     const title = path.replaceAll('\\', '/')
     if (!/\.pdf$/i.test(title) || /^(?:\/|[a-z]:)|[\r\n]/i.test(title) || title.split('/').includes('..')) return false
-    const detail = `第 ${page} 页`
+    const prompt=model.t?.("prompt")??"翻译以下文字："
+    const detail = model.t?.("page",{page})??`第 ${page} 页`
     const label = `${title.split('/').pop()} · ${detail}`
     try {
       // DSH rc.3 and rc.4 focus the session editor inside a successful insertQuote.
-      const quote = () => inputActions?.insertQuote?.(`${title} · ${detail}\n${text}`, {label, title, detail, body: text}) === true
+      const quote = () => {
+        const raw = `${title} · ${detail}\n${text}`
+        if(inputActions?.insertQuote?.(raw, {label, title, detail, body: text})!==true)return false
+        // A presentation failure must never invite a second insertion.
+        try { model.onQuoted?.({raw,path:title,page,detail}) } catch { model.set?.({feedback:'reveal'}) }
+        return true
+      }
       if (!translate) return quote()
       if (typeof inputActions?.insertText !== 'function' || typeof inputActions.insertQuote !== 'function') return false
       const before = inputActions.captureInsertion()
       // Collapse the span so a selection in an existing draft is never replaced.
       const at = before.end
       const prefix = at ? '\n' + prompt : prompt
-      const reuse = sameCaret(translationEnd,before)
+      const reuse = translationEnd?.prompt===prompt && sameCaret(translationEnd,before)
       if (!reuse && !inputActions.insertText(prefix, {...before,start:at})) return false
       let accepted = false
       try {
@@ -38,7 +45,7 @@ export function bindQuoteInput(model, inputActions) {
         if (accepted) {
           // A failure to capture the next caret must not invite duplicate insertion.
           translationEnd = undefined
-          try { translationEnd = inputActions.captureInsertion() } catch {}
+          try { translationEnd = {...inputActions.captureInsertion(),prompt} } catch {}
         } else if (!reuse) {
           const end = at + prefix.length
           const written = {start:end,end,draftRev:before.draftRev+1}

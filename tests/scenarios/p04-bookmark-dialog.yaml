@@ -19,7 +19,7 @@ steps:
       - {click: {role: button, name: 删除}}
     expect:
       ui:
-        - {role: dialog, name: 删除书签, contains: '渡口与桥 · 第 2 页'}
+        - {role: dialog, name: 删除书签？, contains: '渡口与桥 · 第 2 页'}
         - {role: button, name: 取消}
         - {role: button, name: 删除}
       files:
@@ -28,7 +28,7 @@ steps:
       - {click: {role: button, name: 取消}}
     expect:
       ui:
-        - {role: dialog, name: 删除书签, state: hidden}
+        - {role: dialog, name: 删除书签？, state: hidden}
       files:
         .dsh-reading-bookmarks.json: {contains: [渡口与桥]}
   - do:

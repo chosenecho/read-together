@@ -1,1 +1,7 @@
 *.pdf binary
+*.bcmap binary
+# Preserve the upstream license byte for byte, including final spaces.
+cmaps/LICENSE -text -whitespace
+bundle.js text eol=lf
+pdf.worker.mjs text eol=lf
+PDFJS-LICENSE text eol=lf

@@ -2,7 +2,7 @@
   "icon": "./icons/icon.png",
   "name": "dsh-reading-together",
   "description": "Read PDFs with AI. Select a passage to quote it, ask a question, or translate it. Bookmark pages to revisit later.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "type": "module",
   "private": false,
   "exports": {
@@ -17,6 +17,7 @@
       "platform": "web",
       "immediately": true,
       "inject": [
+        "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-sidebar-right",
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
@@ -32,6 +33,8 @@
     "esbuild": "0.27.2"
   },
   "scripts": {
+    "regression": "python -X utf8 -B tests/regression/run.py",
+    "baseline:update": "python -X utf8 -B tests/regression/run.py --update",
     "build": "node build.mjs",
     "test": "node --test *.test.mjs tests/*.test.mjs",
     "check": "node testkit/check_plugin.mjs .",
@@ -62,8 +65,14 @@
     "ui.mjs",
     "bundle.js",
     "pdf.worker.mjs",
+    "cmaps",
     "PDFJS-LICENSE",
+    "CHANGELOG.md",
     "page-layer.mjs",
-    "docs"
+    "docs/PRD.md",
+    "docs/architecture.md",
+    "docs/ui-design.md",
+    "docs/testing.md",
+    "docs/coverage.md"
   ]
 }

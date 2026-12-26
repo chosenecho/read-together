@@ -1,6 +1,6 @@
 # 一起阅读 · 产品设计与行为规范
 
-> 旧版记录，仅供追溯。现行设计见[产品需求](PRD.md)、[架构](architecture.md)、[界面](ui-design.md)和[测试与验收](testing.md)。
+> 早期文字型 PDF 阅读方案，仅供追溯。现行设计见[产品需求](PRD.md)、[架构](architecture.md)、[界面](ui-design.md)和[测试与验收](testing.md)。
 
 ## 定位
 

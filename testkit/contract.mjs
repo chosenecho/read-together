@@ -92,4 +92,4 @@ const result = {plugin: pkg.name, pass: failures.length === 0, failures,
   sections: sections.map(s => s.name),
   tools: tools.map(t => t?.name), routes: routes.map(r => r.path), contexts: contexts.map(c => c?.name)}
 console.log(JSON.stringify(result))
-process.exit(result.pass ? 0 : 1)
+process.exitCode = result.pass ? 0 : 1

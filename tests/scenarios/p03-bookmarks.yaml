@@ -1,5 +1,7 @@
 id: reading-P03-bookmarks
 level: L3
+# Keep the paper beside the form above the 680 px panel breakpoint.
+viewport: {width: 1680, height: 900}
 title: 对话添加、列出、删除书签，书签存于工作区且不改 PDF
 plugins: [reading]
 covers: [P03]

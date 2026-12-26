@@ -116,7 +116,7 @@ test('a cancelled render never creates a layer and a mounted render failure is r
   const cleanupFailure = failing.react.effects[0].fn()
   await flush()
   assert.equal(failures.length, 1)
-  assert.deepEqual(patches, [{status: '文字层不可用。'}])
+  assert.deepEqual(patches, [{textIssue: true, status: '文字层不可用。'}])
   cleanupFailure()
   await flush()
   assert.equal(failureCleanups, 1)

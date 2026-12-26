@@ -55,9 +55,16 @@ export function bindSelection(paper,m,frame,show){
     let ok=false
     const selection={text,path,page}
     if(translate)selection.translate=true
+    const rect=layer.getBoundingClientRect?.()
+    if(rect?.width&&rect.height){
+     const boxes=Array.from(doc.getSelection().getRangeAt(0).getClientRects(),r=>({
+      x:(r.left-rect.left)/rect.width,y:(r.top-rect.top)/rect.height,w:r.width/rect.width,h:r.height/rect.height
+     })).filter(r=>r.w>0&&r.h>0)
+     m.quoteSpot={boxes,version}
+    }
     try{ok=m.insertQuote?.(selection)===true}catch{}
     if(ok){if(active===next&&!signal.aborted)close()}
-    else fail('未能加入对话，请重试或复制选文')
+    else fail(m.t?'insertFailed':'未能加入对话，请重试或复制选文')
   }
   const actions={
    range:()=>valid()?doc.getSelection().getRangeAt(0):null,
@@ -68,8 +75,8 @@ export function bindSelection(paper,m,frame,show){
     try{
      if(win.navigator.clipboard?.writeText)await win.navigator.clipboard.writeText(text)
      else if(!doc.execCommand?.('copy'))throw Error()
-     if(valid())close()
-    }catch{fail('复制失败，请使用快捷键复制')}
+     if(valid()){close();m.copied?.()}
+    }catch{fail(m.t?'copyFailed':'复制失败，请使用快捷键复制')}
    },
   }
   show(actions)

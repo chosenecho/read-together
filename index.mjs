@@ -102,7 +102,7 @@ export function apply(ctx) {
     const file=new URL(req.url,'http://localhost').searchParams.get('file')
     if(req.method!=='GET'||!/^\/[A-Za-z0-9_-]{1,80}\.bcmap$/.test(file))return res.writeHead(404).end()
     try {
-      const bytes=await readFile(new URL(import.meta.resolve('pdfjs-dist/cmaps'+file)))
+      const bytes=await readFile(new URL('./cmaps'+file,import.meta.url))
       res.setHeader('Content-Type','application/octet-stream')
       res.setHeader('Cache-Control','private, max-age=3600')
       res.end(bytes)

@@ -11,3 +11,4 @@ __pycache__/
 /ui-*.png
 /preview.png
 /bookmark-fixed.png
+/.regression/

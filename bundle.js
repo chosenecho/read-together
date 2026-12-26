@@ -1,4 +1,200 @@
 (() => {
+  // locale/zh.json
+  var zh_default = {
+    meta: {
+      title: "\u4E00\u8D77\u9605\u8BFB",
+      description: "\u4E0E AI \u4E00\u8D77\u8BFB PDF\u3002\u9009\u4E2D\u539F\u6587\u5C31\u80FD\u5F15\u7528\u3001\u63D0\u95EE\u6216\u7FFB\u8BD1\uFF0C\u8BFB\u5230\u91CD\u8981\u7684\u5730\u65B9\u53EF\u4EE5\u52A0\u4E66\u7B7E\u3002"
+    },
+    reader: {
+      reading: "\u9605\u8BFB",
+      intro: "PDF \u7FFB\u8BD1\u4E0E\u5BFC\u8BFB",
+      preview: "\u9605\u8BFB PDF",
+      openError: "\u65E0\u6CD5\u6253\u5F00\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u662F\u5426\u5B8C\u6574\u3002",
+      retry: "\u91CD\u8BD5",
+      returnReading: "\u8FD4\u56DE\u9605\u8BFB",
+      locate: "\u5B9A\u4F4D\u539F\u6587",
+      lost: "\u65E0\u6CD5\u5B9A\u4F4D\u539F\u6587\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u548C\u9875\u7801\u3002",
+      reveal: "\u5DF2\u52A0\u5165\u5BF9\u8BDD\uFF0C\u6536\u8D77\u9605\u8BFB\u5668\u67E5\u770B",
+      prompt: "\u7FFB\u8BD1\u4EE5\u4E0B\u6587\u5B57\uFF1A",
+      page: "\u7B2C {page} \u9875",
+      pdfPage: "PDF \u7B2C {page} \u9875",
+      quote: "\u5F15\u7528",
+      translate: "\u7FFB\u8BD1",
+      copy: "\u590D\u5236",
+      copied: "\u5DF2\u590D\u5236",
+      copyFailed: "\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u4F7F\u7528 {key} \u590D\u5236",
+      insertFailed: "\u672A\u80FD\u52A0\u5165\u5BF9\u8BDD\uFF0C\u8BF7\u91CD\u8BD5\u6216\u590D\u5236\u9009\u6587",
+      selection: "\u9009\u6587\u64CD\u4F5C",
+      files: "\u5DE5\u4F5C\u533A PDF",
+      listFailed: "\u65E0\u6CD5\u8BFB\u53D6\u5DE5\u4F5C\u533A\u6587\u4EF6\u3002",
+      searching: "\u6B63\u5728\u67E5\u627E PDF\u2026",
+      none: "\u5DE5\u4F5C\u533A\u4E2D\u6682\u65E0 PDF",
+      partialNone: "\u53EF\u8BBF\u95EE\u7684\u76EE\u5F55\u4E2D\u6682\u65E0 PDF",
+      hint: "\u5C06 PDF \u653E\u5165\u5F53\u524D\u5DE5\u4F5C\u533A\u540E\uFF0C\u70B9\u51FB\u5237\u65B0\u3002",
+      noMatch: "\u6CA1\u6709\u5339\u914D\u7684 PDF",
+      clear: "\u6E05\u7A7A\u641C\u7D22",
+      refresh: "\u5237\u65B0 PDF \u5217\u8868",
+      search: "\u641C\u7D22\u6587\u4EF6\u540D\u6216\u76EE\u5F55",
+      skipped: "\u65E0\u6CD5\u8BFB\u53D6\u90E8\u5206\u76EE\u5F55\uFF08{count}\uFF09",
+      root: "\u5DE5\u4F5C\u533A\u6839\u76EE\u5F55",
+      limit: "\u8D85\u8FC7 64 MiB",
+      current: "\u9605\u8BFB\u4E2D",
+      opening: "\u6253\u5F00\u4E2D\u2026",
+      cancelOpen: "\u53D6\u6D88\u6253\u5F00",
+      range: "\u8BF7\u8F93\u5165 1\u2013{total} \u4E4B\u95F4\u7684\u9875\u7801",
+      fitWidth: "\u9002\u5408\u5BBD\u5EA6",
+      fitPage: "\u6574\u9875\u663E\u793A",
+      zoom: "\u7F29\u653E",
+      out: "\u7F29\u5C0F",
+      into: "\u653E\u5927",
+      percent: "\u7F29\u653E\u6BD4\u4F8B",
+      untitled: "\u672A\u547D\u540D\u7AE0\u8282",
+      children: "\u5B50\u7AE0\u8282",
+      loadingOutline: "\u8BFB\u53D6\u76EE\u5F55\u4E2D\u2026",
+      noOutline: "\u65E0\u5185\u5D4C\u76EE\u5F55",
+      add: "\u65B0\u589E\u4E66\u7B7E",
+      more: "\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C",
+      noMarks: "\u6682\u65E0\u4E66\u7B7E",
+      title: "\u4E66\u7B7E\u6807\u9898",
+      note: "\u5907\u6CE8\uFF08\u53EF\u9009\uFF09",
+      noteLabel: "\u4E66\u7B7E\u5907\u6CE8",
+      save: "\u4FDD\u5B58\u4E66\u7B7E",
+      edit: "\u7F16\u8F91",
+      delete: "\u5220\u9664",
+      confirm: "\u5220\u9664\u4E66\u7B7E\uFF1F",
+      close: "\u5173\u95ED",
+      cancel: "\u53D6\u6D88",
+      deleting: "\u5220\u9664\u4E2D\u2026",
+      reader: "PDF \u9605\u8BFB\u5668",
+      toolbar: "\u9605\u8BFB\u64CD\u4F5C",
+      pager: "\u9875\u7801\u5BFC\u822A",
+      prev: "\u4E0A\u4E00\u9875",
+      number: "\u9875\u7801",
+      next: "\u4E0B\u4E00\u9875",
+      tools: "\u9605\u8BFB\u8F85\u52A9",
+      switch: "\u5207\u6362 PDF",
+      outline: "\u76EE\u5F55",
+      marks: "\u4E66\u7B7E",
+      marked: "\u672C\u9875\u5DF2\u6709\u4E66\u7B7E",
+      side: "\u9605\u8BFB\u8F85\u52A9\u9762\u677F",
+      editMark: "\u7F16\u8F91\u4E66\u7B7E",
+      closeSide: "\u5173\u95ED\u9762\u677F",
+      paper: "\u9605\u8BFB\u9875\u9762",
+      loading: "\u52A0\u8F7D\u9875\u9762\u4E2D\u2026",
+      printed: "\u5370\u5237\u9875\u7801 {label}",
+      retryRender: "\u91CD\u8BD5\u6E32\u67D3",
+      retrySync: "\u91CD\u8BD5\u540C\u6B65",
+      dismiss: "\u6E05\u9664\u63D0\u793A",
+      renderError: "\u9875\u9762\u672A\u80FD\u663E\u793A\uFF0C\u8BF7\u91CD\u8BD5\u3002",
+      syncError: "\u9605\u8BFB\u4F4D\u7F6E\u672A\u540C\u6B65\uFF0C\u8BF7\u91CD\u8BD5\u3002",
+      noText: "\u672C\u9875\u65E0\u6CD5\u63D0\u53D6\u6B63\u6587",
+      failed: "\u64CD\u4F5C\u672A\u5B8C\u6210\uFF0C\u8BF7\u91CD\u8BD5\u3002",
+      markError: "\u65E0\u6CD5\u4FDD\u5B58\u66F4\u6539\uFF0C\u8BF7\u68C0\u67E5\u4E66\u7B7E\u6587\u4EF6\u540E\u91CD\u8BD5\u3002",
+      refreshError: "\u4E66\u7B7E\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u4E66\u7B7E\u9762\u677F\u5237\u65B0\u5217\u8868\u3002",
+      markListError: "\u65E0\u6CD5\u8BFB\u53D6\u4E66\u7B7E\uFF0C\u8BF7\u68C0\u67E5\u4E66\u7B7E\u6587\u4EF6\u5E76\u91CD\u8BD5\u3002",
+      markTarget: "{title} \xB7 {page}",
+      tab: "\u9605\u8BFB \xB7 {path}"
+    }
+  };
+
+  // locale/en.json
+  var en_default = {
+    meta: {
+      title: "Read Together",
+      description: "Read PDFs with AI. Select a passage to quote it, ask a question, or translate it. Bookmark pages to revisit later."
+    },
+    reader: {
+      reading: "Reading",
+      intro: "Translate and explore PDFs",
+      preview: "Read PDF",
+      openError: "Could not open. Check the file.",
+      retry: "Retry",
+      returnReading: "Back to reading",
+      locate: "Show in PDF",
+      lost: "Could not locate the passage. Check the file and page.",
+      reveal: "Added to chat. Collapse the reader to view it.",
+      prompt: "Translate the following text:",
+      page: "Page {page}",
+      pdfPage: "PDF page {page}",
+      quote: "Quote",
+      translate: "Translate",
+      copy: "Copy",
+      copied: "Copied",
+      copyFailed: "Could not copy. Use {key} to copy.",
+      insertFailed: "Could not add to chat. Retry or copy the selection.",
+      selection: "Selection actions",
+      files: "Workspace PDFs",
+      listFailed: "Could not list workspace files.",
+      searching: "Looking for PDFs\u2026",
+      none: "No PDFs in this workspace",
+      partialNone: "No PDFs in accessible folders",
+      hint: "Add a PDF to this workspace and refresh.",
+      noMatch: "No matching PDFs",
+      clear: "Clear search",
+      refresh: "Refresh PDFs",
+      search: "Search file or folder",
+      skipped: "Folders that could not be read ({count})",
+      root: "Workspace root",
+      limit: "Over 64 MiB",
+      current: "Reading now",
+      opening: "Opening\u2026",
+      cancelOpen: "Cancel opening",
+      range: "Enter a page from 1 to {total}",
+      fitWidth: "Fit width",
+      fitPage: "Fit page",
+      zoom: "Zoom",
+      out: "Zoom out",
+      into: "Zoom in",
+      percent: "Zoom level",
+      untitled: "Untitled chapter",
+      children: "Subchapters",
+      loadingOutline: "Loading contents\u2026",
+      noOutline: "No embedded contents",
+      add: "Add bookmark",
+      more: "More bookmark actions",
+      noMarks: "No bookmarks",
+      title: "Title",
+      note: "Note (optional)",
+      noteLabel: "Bookmark note",
+      save: "Save bookmark",
+      edit: "Edit",
+      delete: "Delete",
+      confirm: "Delete bookmark?",
+      close: "Close",
+      cancel: "Cancel",
+      deleting: "Deleting\u2026",
+      reader: "PDF reader",
+      toolbar: "Reading controls",
+      pager: "Page navigation",
+      prev: "Previous page",
+      number: "Page number",
+      next: "Next page",
+      tools: "Reading tools",
+      switch: "Switch PDF",
+      outline: "Contents",
+      marks: "Bookmarks",
+      marked: "This page is bookmarked",
+      side: "Reading panel",
+      editMark: "Edit bookmark",
+      closeSide: "Close panel",
+      paper: "Reading page",
+      loading: "Loading page\u2026",
+      printed: "Printed page {label}",
+      retryRender: "Retry rendering",
+      retrySync: "Retry sync",
+      dismiss: "Dismiss",
+      renderError: "Could not display this page. Try again.",
+      syncError: "Reading position was not synced. Try again.",
+      noText: "No readable text on this page",
+      failed: "Could not complete the action. Try again.",
+      markError: "Could not save changes. Check the bookmark file and retry.",
+      refreshError: "Bookmarks updated. Reopen the panel to refresh.",
+      markListError: "Could not load bookmarks. Check the bookmark file and retry.",
+      markTarget: "{title} \xB7 {page}",
+      tab: "Reading \xB7 {path}"
+    }
+  };
+
   // node_modules/pdfjs-dist/build/pdf.mjs
   var import_meta = {};
   var __webpack_require__ = {};
@@ -26466,13 +26662,23 @@
         let ok = false;
         const selection = { text, path, page };
         if (translate) selection.translate = true;
+        const rect = layer.getBoundingClientRect?.();
+        if (rect?.width && rect.height) {
+          const boxes = Array.from(doc.getSelection().getRangeAt(0).getClientRects(), (r) => ({
+            x: (r.left - rect.left) / rect.width,
+            y: (r.top - rect.top) / rect.height,
+            w: r.width / rect.width,
+            h: r.height / rect.height
+          })).filter((r) => r.w > 0 && r.h > 0);
+          m.quoteSpot = { boxes, version: version2 };
+        }
         try {
           ok = m.insertQuote?.(selection) === true;
         } catch {
         }
         if (ok) {
           if (active === next && !signal.aborted) close();
-        } else fail("\u672A\u80FD\u52A0\u5165\u5BF9\u8BDD\uFF0C\u8BF7\u91CD\u8BD5\u6216\u590D\u5236\u9009\u6587");
+        } else fail(m.t ? "insertFailed" : "\u672A\u80FD\u52A0\u5165\u5BF9\u8BDD\uFF0C\u8BF7\u91CD\u8BD5\u6216\u590D\u5236\u9009\u6587");
       }
       const actions = {
         range: () => valid() ? doc.getSelection().getRangeAt(0) : null,
@@ -26483,9 +26689,12 @@
           try {
             if (win.navigator.clipboard?.writeText) await win.navigator.clipboard.writeText(text);
             else if (!doc.execCommand?.("copy")) throw Error();
-            if (valid()) close();
+            if (valid()) {
+              close();
+              m.copied?.();
+            }
           } catch {
-            fail("\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u4F7F\u7528\u5FEB\u6377\u952E\u590D\u5236");
+            fail(m.t ? "copyFailed" : "\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u4F7F\u7528\u5FEB\u6377\u952E\u590D\u5236");
           }
         }
       };
@@ -26793,7 +27002,7 @@ canvas.hiddenCanvasElement{display:none!important}
           const content = await frame.pdfPage.getTextContent();
           if (cancelled) return;
           if (!content.items?.some((item) => item.str?.trim())) {
-            m.set({ status: "\u8FD9\u4E00\u9875\u6CA1\u6709\u53EF\u63D0\u53D6\u7684\u6587\u5B57\u3002" });
+            m.set({ textIssue: true, status: "\u8FD9\u4E00\u9875\u6CA1\u6709\u53EF\u63D0\u53D6\u7684\u6587\u5B57\u3002" });
             return;
           }
           const source = await positionedText(frame.pdfPage, withoutOverprint(content));
@@ -26818,11 +27027,12 @@ canvas.hiddenCanvasElement{display:none!important}
           if (!layer.textDivs?.length) return;
           await host.ownerDocument.fonts?.ready;
           if (cancelled) return;
+          if (m.snapshot?.().textIssue) m.set({ textIssue: false });
           alignText(layer, source, v, scale);
           dispose = trackSelection(host, layer.textDivs, v.rotation || 0);
         }
         render().catch(() => {
-          if (!cancelled) m.set({ status: "\u6587\u5B57\u5C42\u4E0D\u53EF\u7528\u3002" });
+          if (!cancelled) m.set({ textIssue: true, status: "\u6587\u5B57\u5C42\u4E0D\u53EF\u7528\u3002" });
         });
         return () => {
           cancelled = true;
@@ -26848,14 +27058,37 @@ canvas.hiddenCanvasElement{display:none!important}
   function createReaderUI(React, ZoomControls, model, show, TextLayer2, primitives = {}) {
     const { Layer } = makePanels(React, TextLayer2);
     const { createElement: h, useEffect, useRef, useState, useSyncExternalStore } = React;
-    const { Modal, Button } = primitives;
+    const { Modal, Button, Input = "input", Tooltip, useLanguage, t = (key, args) => zh_default.reader[key].replace(/\{(\w+)\}/g, (_, name) => args[name]) } = primitives;
     const css = `
 .rd{--bg:var(--dsw-alias-bg-base,Canvas);--line:var(--dsw-alias-border-l1,#8885);--hover:var(--dsw-alias-interactive-bg-hover,#8882);--accent:var(--dsw-alias-link,LinkText);--shadow:var(--dsw-elevation-panel,0 4px 20px #0002);height:100%;display:flex;flex-direction:column;min-width:0;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary,CanvasText);background:var(--bg);container-type:inline-size;position:relative;isolation:isolate}
 .rd *{box-sizing:border-box;min-width:0}.rd :is(button,input,select,textarea){font:inherit;color:inherit}.rd button,.rd-group,.rd-bar,.rd-foot,.rd-row{display:flex;align-items:center;gap:4px}
 .rd button{justify-content:center;gap:6px;min-height:32px;min-width:32px;padding:4px 8px;border:0;border-radius:6px;background:transparent;cursor:pointer;white-space:nowrap}
 .rd button:hover:not(:disabled),.rd button:is([aria-pressed=true],[aria-expanded=true],[aria-current=page]){background:var(--hover)}.rd button:active:not(:disabled){box-shadow:inset 0 0 0 1px currentColor}.rd button:disabled{opacity:.4;cursor:default}.rd :focus-visible{outline:2px solid currentColor;outline-offset:-2px}.rd svg{width:16px;height:16px;flex:none}
 .rd :is(input,select,textarea){background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}.rd select{padding-inline:4px}.rd input.rd-page{width:46px;text-align:center;padding-inline:2px}.rd small,.rd-muted{font-size:12px;color:var(--dsw-alias-label-secondary,inherit)}
-.rd-bar{padding:8px;gap:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}.rd-group{gap:2px;flex-wrap:wrap}.rd-tools{margin-left:auto}.rd-bar small{font-variant-numeric:tabular-nums;white-space:nowrap}.rd-zoom-float{display:contents}.rd .rd-doc-zoom{left:calc(50% - 28px);bottom:48px}.rd .rd-fit-page{position:absolute;z-index:4;left:calc(50% + 39px);bottom:48px;min-width:56px;min-height:32px;padding:4px 10px;border:0.5px solid var(--line);border-radius:999px;background:var(--dsw-alias-bg-layer-1,var(--bg));box-shadow:var(--shadow);opacity:0;visibility:hidden;pointer-events:none;transform:translateY(16px) scale(.98);transition:opacity 160ms ease-in,transform 160ms cubic-bezier(.4,0,1,1),visibility 0s linear 160ms}.rd .rd-fit-page[data-visible=true]{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity 140ms ease-out,transform 180ms cubic-bezier(.22,1,.36,1),visibility 0s}
+.rd-bar{padding:8px;gap:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}.rd-group{gap:2px;flex-wrap:wrap}.rd-tools{margin-left:auto}.rd-bar small{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rd-zoom-float{position:absolute;inset-inline:0;bottom:14px;display:flex;align-items:center;justify-content:center;gap:6px;pointer-events:none;z-index:1}
+.rd .rd-doc-zoom{position:static;transform:none;min-width:max-content}
+.rd .rd-fit-page{background:var(--dsw-alias-bg-layer-1,var(--bg));border:1px solid var(--line);box-shadow:var(--shadow);height:42px;pointer-events:auto}
+.rd .rd-fit-page:not([data-visible]){visibility:hidden;pointer-events:none}
+.rd .rd-fit-page:focus-visible{opacity:1}
+.rd-main:has(.rd-selection[style*="visibility: visible"]) .rd-zoom-float{visibility:hidden}
+.rd-side:not([role=dialog])~.rd-zoom-float{left:246px}
+.rd .rd-side{width:246px;scroll-padding-top:54px}
+.rd .rd-side[role=dialog]{position:absolute;inset:0 auto 0 0;z-index:3;width:min(300px,92%);box-shadow:var(--shadow)}
+.rd-main:has(.rd-side[role=dialog]) .rd-mask{display:block;position:absolute;inset:0;background:var(--dsw-alias-bg-mask-1,#0005);z-index:2}
+.rd [data-marked=true] svg{fill:currentColor}
+.rd button.rd-file[data-active=true]{box-shadow:inset 3px 0 var(--accent);background:var(--hover)}
+.rd .rd-find button{position:absolute;right:4px;top:4px}
+.rd .rd-picker input[type=search]{padding-right:38px}
+.rd-find input::-webkit-search-cancel-button{display:none}
+.rd .rd-side .rd-row .rd-item{flex:1}
+.rd .rd-side .rd-row>.rd-fold{padding:2px;min-width:24px}
+.rd-problem{padding:6px 8px;overflow-wrap:anywhere}
+.rd-spot{position:absolute;pointer-events:none;background:#ffc40066;box-shadow:0 0 0 1px #f3a70099;animation:rd-fade 2s forwards}
+@keyframes rd-fade{70%{opacity:1}100%{opacity:0}}
+.rd .rd-bar,.rd .rd-group{flex-wrap:nowrap}
+.rd .rd-bar form .rd-label,.rd-side header .rd-label{display:none}
+@container(max-width:335px){.rd .rd-bar button{min-width:26px;padding:4px}.rd input.rd-page{width:34px}}
 .rd-selection{position:absolute;z-index:2;visibility:hidden;user-select:none;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--dsw-alias-button-floating-fill,var(--bg));box-shadow:var(--shadow);width:max-content}
 .rd-selection .rd-row{gap:3px;justify-content:center}
 .rd-selection button+button{position:relative}
@@ -26865,16 +27098,16 @@ canvas.hiddenCanvasElement{display:none!important}
 .rd-selection[data-compact=icons] .rd-label{display:none}
 .rd-menu{position:absolute;right:8px;top:46px;z-index:5;max-height:calc(100% - 48px);max-width:calc(100% - 16px);overflow:auto;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);background:var(--dsw-alias-bg-popup,var(--bg))}.rd-menu>button{justify-content:flex-start}
 .rd-main{flex:1;min-height:0;position:relative;display:flex;overflow:hidden}.rd-paper{flex:1;overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;padding:16px;background:color-mix(in srgb,currentColor 4%,transparent)}.rd-sheet{position:relative;width:max-content;margin:auto}.rd canvas{display:block;max-width:none;box-shadow:var(--shadow)}
-.rd-side{width:264px;max-width:100%;overflow:auto;border-right:1px solid var(--line);padding:0 12px 16px;background:var(--bg);flex:none;overflow-wrap:anywhere}.rd-side header{position:sticky;top:0;background:var(--bg);justify-content:space-between;padding:8px 0;z-index:1}.rd-side h3{font-size:14px;margin:0}.rd-side form,.rd label{display:flex;flex-direction:column;gap:8px}.rd label{gap:4px}.rd-result{padding:8px 0;border-bottom:1px solid var(--line)}.rd-result p{margin:4px 8px;white-space:pre-wrap}.rd button.rd-item{justify-content:flex-start;width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}.rd button[aria-current=page]{box-shadow:inset 3px 0 var(--accent);font-weight:600}.rd-side .rd-row>.rd-item{flex:1 1 0;width:0}.rd-side .rd-row>button[aria-label="\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C"]{flex:0 0 32px;width:32px;padding:4px}.rd-side button[aria-label="\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C"] .rd-label{display:none}.rd-side ul{padding:0;list-style:none;margin:0}.rd-side ul ul{margin-left:12px;border-left:1px solid var(--line)}.rd-side summary{cursor:pointer;padding:6px}
-.rd-foot{min-height:36px;padding:4px 8px;border-top:1px solid var(--line);font-size:12px;flex-wrap:wrap;overflow-wrap:anywhere}.rd-status{flex:1 1 100px}.rd-error{color:var(--dsw-alias-state-error-primary,inherit);font-weight:600}.rd-empty{margin:auto;max-width:300px;text-align:center;padding:40px 16px}.rd-empty h2{font-size:18px;font-weight:500}.rd-empty button{margin:auto}.rd button.rd-primary{border:1px solid var(--line)}.rd-mask{display:none}
-@container (max-width:990px){.rd-bar .rd-label{display:none}}
-@container (max-width:620px){.rd-side{position:absolute;inset:0 auto 0 0;z-index:3;width:min(300px,90%);box-shadow:var(--shadow)}.rd-mask{display:block;position:absolute;inset:0;background:var(--dsw-alias-bg-mask-1,#0005);z-index:2}.rd-bar{gap:2px;padding:8px 4px}.rd-paper{padding:12px}.rd-group{gap:0}}
+.rd-side{width:264px;max-width:100%;overflow:auto;border-right:1px solid var(--line);padding:0 12px 16px;background:var(--bg);flex:none;overflow-wrap:anywhere}.rd-side header{position:sticky;top:0;background:var(--bg);justify-content:space-between;padding:8px 0;z-index:1}.rd-side h3{font-size:14px;margin:0}.rd-side form,.rd label{display:flex;flex-direction:column;gap:8px}.rd label{gap:4px}.rd-result{padding:8px 0;border-bottom:1px solid var(--line)}.rd-result p{margin:4px 8px;white-space:pre-wrap}.rd button.rd-item{justify-content:flex-start;width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}.rd button[aria-current=page]{box-shadow:inset 3px 0 var(--accent);font-weight:600}.rd-side .rd-row>.rd-item{flex:1 1 0;width:0}.rd-side .rd-row>button[data-bookmark-id]{flex:0 0 32px;width:32px;padding:4px}.rd-side button[data-bookmark-id] .rd-label{display:none}.rd-side ul{padding:0;list-style:none;margin:0}.rd-side ul ul{margin-left:12px;border-left:1px solid var(--line)}.rd-side summary{cursor:pointer;padding:6px}
+.rd-foot{position:absolute;bottom:62px;left:50%;transform:translateX(-50%);max-width:95%;width:max-content;z-index:2;background:var(--bg);border-radius:8px;box-shadow:var(--shadow);min-height:36px;padding:4px 8px;border-top:1px solid var(--line);font-size:12px;flex-wrap:wrap;overflow-wrap:anywhere}.rd-status{flex:1 1 100px}.rd-error{color:var(--dsw-alias-state-error-primary,inherit);font-weight:600}.rd-empty{margin:auto;max-width:300px;text-align:center;padding:40px 16px}.rd-empty h2{font-size:18px;font-weight:500}.rd-empty button{margin:auto}.rd button.rd-primary{border:1px solid var(--line)}.rd-mask{display:none}
+@container (max-width:560px){.rd-bar .rd-label{display:none}}
+@container (max-width:679px){.rd-side{position:absolute;inset:0 auto 0 0;z-index:3;width:min(300px,90%);box-shadow:var(--shadow)}.rd-mask{display:block;position:absolute;inset:0;background:var(--dsw-alias-bg-mask-1,#0005);z-index:2}.rd-bar{gap:2px;padding:8px 4px}.rd-paper{padding:12px}.rd-group{gap:0}}
 
-.rd button:not(.dd-swatch){font:inherit;border-radius:9px;cursor:pointer;color:inherit;border:0;background:transparent}
-.rd button:not(.dd-swatch):enabled:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.rd button:not(.rd-fit-page){border-radius:8px}
+.rd button:not(.rd-fit-page):enabled:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .rd button:disabled{cursor:default;opacity:.5}
 .rd :is(button,input):focus-visible{outline:2px solid var(--dsw-alias-label-secondary);outline-offset:-2px}
-.rd :is(.rd-side input,.rd-side textarea,.rd-side select,.rd-menu input,.rd-menu textarea,.rd-menu select){box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;padding:8px 12px;width:100%;height:40px}
+.rd :is(.rd-side input[type=search],.rd-side textarea,.rd-side select,.rd-menu input,.rd-menu textarea,.rd-menu select){box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;padding:8px 12px;width:100%;height:40px}
 .rd :is(.rd-primary):not(.dd-swatch){background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);padding:0 16px;min-height:36px;font-weight:500}
 .rd :is(.rd-primary):not(.dd-swatch):hover:enabled{background:var(--dsw-alias-button-primary-hover)}
 .rd-empty{text-align:center;margin:auto;width:min(100%,340px);font-size:14px;line-height:1.55}
@@ -26898,10 +27131,10 @@ canvas.hiddenCanvasElement{display:none!important}
 .rd-picker .rd-message{text-align:center;padding:20px 0}.rd-message button{margin:6px auto}
 .rd-side .rd-file{padding-inline:4px;gap:6px}
 .rd:has(.rd-empty) .rd-bar{display:none}
-.rd textarea{min-height:84px;resize:vertical}.rd :is(input,textarea,select):disabled{opacity:.5;cursor:default}.rd :is(input,textarea,select)[aria-invalid=true]{border-color:var(--dsw-alias-state-error-primary)}.rd :is(input,textarea,select):focus-visible{outline:2px solid var(--dsw-alias-label-secondary);outline-offset:2px}@media(pointer:coarse){.rd button{min-height:40px}}
+.rd .rd-side label input{border:0;background:transparent;outline:none;padding:0;width:100%}.rd textarea{min-height:84px;resize:vertical}.rd :is(input,textarea,select):disabled{opacity:.5;cursor:default}.rd :is(input,textarea,select)[aria-invalid=true]{border-color:var(--dsw-alias-state-error-primary)}.rd :is(input,textarea,select):focus-visible{outline:2px solid var(--dsw-alias-label-secondary);outline-offset:2px}@media(pointer:coarse){.rd button{min-height:40px}}
 @media (hover:none),(pointer:coarse){.rd .rd-fit-page{opacity:1;pointer-events:auto;transform:none}}
 `;
-    const icons = { translate: "M2 5h13 M8.5 2v3 M12 5C11 11 7 15 2 17 M5 9c1.5 3 3.5 5 6 6 M12 21l5-12 5 12 M14 17h6", quote: "M4 6h6v6c0 4-2 6-6 7l3-6H4z M14 6h6v6c0 4-2 6-6 7l3-6h-3z", copy: "M9 9h12v12H9z M15 6V3H3v12h3", file: "M5 2h9l6 6v14H5z M14 2v6h6 M9 13h7 M9 17h5", refresh: "M20 10a8 8 0 1 0-1 7 M20 4v6h-6", book: "M12 6C9 4 6 4 2 5v14q6-2 10 0 4-2 10 0V5q-6-1-10 1v13", prev: "m15 18-6-6 6-6", next: "m9 18 6-6-6-6", search: "M21 21l-5-5 M19 10a9 9 0 1 1-18 0 9 9 0 0 1 18 0", bookmark: "M6 3h12v18l-6-4-6 4z", open: "M3 7h7l2-3h9v15H3z", close: "m6 6 12 12 M6 18 18 6", outline: "M8 5h13 M8 12h13 M8 19h13 M3 5h1 M3 12h1 M3 19h1", more: "M5 12h1 M11 12h1 M17 12h1" };
+    const icons = { fit: "M5 3h14v18H5z M9 9l3-3 3 3 M9 15l3 3 3-3", translate: "M2 5h13 M8.5 2v3 M12 5C11 11 7 15 2 17 M5 9c1.5 3 3.5 5 6 6 M12 21l5-12 5 12 M14 17h6", quote: "M4 6h6v6c0 4-2 6-6 7l3-6H4z M14 6h6v6c0 4-2 6-6 7l3-6h-3z", copy: "M9 9h12v12H9z M15 6V3H3v12h3", file: "M5 2h9l6 6v14H5z M14 2v6h6 M9 13h7 M9 17h5", refresh: "M20 10a8 8 0 1 0-1 7 M20 4v6h-6", book: "M12 6C9 4 6 4 2 5v14q6-2 10 0 4-2 10 0V5q-6-1-10 1v13", prev: "m15 18-6-6 6-6", next: "m9 18 6-6-6-6", search: "M21 21l-5-5 M19 10a9 9 0 1 1-18 0 9 9 0 0 1 18 0", bookmark: "M6 3h12v18l-6-4-6 4z", open: "M3 7h7l2-3h9v15H3z", close: "m6 6 12 12 M6 18 18 6", outline: "M8 5h13 M8 12h13 M8 19h13 M3 5h1 M3 12h1 M3 19h1", more: "M5 12h1 M11 12h1 M17 12h1" };
     const icon = (name) => h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, h("path", { d: icons[name] }));
     function SelectionActions({ box, m, frame, zoomVisible, button }) {
       const popup = useRef(), [actions, showActions] = useState(null);
@@ -26916,16 +27149,18 @@ canvas.hiddenCanvasElement{display:none!important}
           ref: popup,
           className: "rd-selection",
           role: "group",
-          "aria-label": "\u9009\u6587\u64CD\u4F5C",
+          "aria-label": t("selection"),
           onMouseDown: (e) => e.preventDefault()
         },
-        h("div", { className: "rd-row" }, button("\u5F15\u7528", actions.quote, "quote"), button("\u7FFB\u8BD1", actions.translate, "translate"), button("\u590D\u5236", actions.copy, "copy")),
-        actions.message && h("div", { role: "alert" }, actions.message)
+        h("div", { className: "rd-row" }, button(t("quote"), actions.quote, "quote"), button(t("translate"), actions.translate, "translate"), button(t("copy"), actions.copy, "copy")),
+        actions.message && h("div", { role: "alert" }, t(actions.message, { key: /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318C" : "Ctrl+C" }))
       );
     }
-    function PDFPicker({ m, path, disabled, choose }) {
+    function PDFPicker({ m, path, choose }) {
       const [query, setQuery] = useState(""), [revision, refresh] = useState(0);
       const [result, setResult] = useState({ files: [], loading: true });
+      const [active, highlight] = useState(""), [failed, fail] = useState(""), [pending, wait] = useState("");
+      const rows = useRef(), search = useRef(), task = useRef();
       useEffect(() => {
         const controller = new AbortController(), { signal } = controller;
         setResult((prev) => ({ ...prev, loading: true, error: false }));
@@ -26936,52 +27171,131 @@ canvas.hiddenCanvasElement{display:none!important}
         });
         return () => controller.abort();
       }, [m, path, revision]);
-      const filter = query.trim().toLowerCase().replaceAll(String.fromCharCode(92), "/");
+      useEffect(() => () => {
+        task.current = null;
+      }, []);
+      const filter = query.trim().toLowerCase().replaceAll("\\", "/");
       const files = result.files.filter((file) => file.path.toLowerCase().includes(filter));
+      const tooLarge = (file) => file.tooLarge || file.size > 64 * 1024 * 1024;
+      const enabled = files.filter((f) => !tooLarge(f));
       const retry2 = () => refresh((n) => n + 1);
+      const clear = () => {
+        setQuery("");
+        highlight("");
+        search.current?.focus();
+      };
+      const focus = (name) => requestAnimationFrame(() => {
+        const row = Array.from(rows.current?.querySelectorAll(".rd-file") || []).find((el) => el.title === name);
+        row?.focus();
+        row?.scrollIntoView({ block: "nearest" });
+      });
+      const cancel = () => {
+        if (!task.current) return;
+        task.current = null;
+        m.cancelOpen();
+        wait("");
+        focus(pending);
+      };
+      async function open(file) {
+        if (!file || task.current || tooLarge(file)) return;
+        const token = task.current = {};
+        wait(file.path);
+        fail("");
+        highlight(file.path);
+        try {
+          await choose(file);
+        } catch {
+          if (token !== task.current) return;
+          fail(file.path);
+          focus(file.path);
+        } finally {
+          if (task.current === token) {
+            task.current = null;
+            wait("");
+          }
+        }
+      }
+      function keys(e) {
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        if (e.key === "Escape" && (pending || query && e.target === search.current)) {
+          e.preventDefault();
+          e.stopPropagation();
+          pending ? cancel() : clear();
+          return;
+        }
+        if (pending || !enabled.length) return;
+        const index = enabled.findIndex((f) => f.path === active);
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const dir = e.key === "ArrowDown" ? 1 : -1;
+          const file = enabled[index < 0 ? dir === 1 ? 0 : enabled.length - 1 : Math.max(0, Math.min(enabled.length - 1, index + dir))];
+          highlight(file.path);
+          focus(file.path);
+        } else if (e.key === "Enter" && e.target === search.current) {
+          e.preventDefault();
+          void open(enabled[Math.max(index, 0)]);
+        }
+      }
       let message;
-      if (result.error) message = ["\u65E0\u6CD5\u8BFB\u53D6\u5DE5\u4F5C\u533A\u6587\u4EF6\u3002", h("button", { type: "button", onClick: retry2 }, "\u91CD\u8BD5")];
-      else if (result.loading && !files.length) message = ["\u6B63\u5728\u67E5\u627E PDF\u2026"];
-      else if (!result.files.length) message = [result.skipped ? "\u53EF\u8BBF\u95EE\u7684\u76EE\u5F55\u4E2D\u6682\u65E0 PDF" : "\u5DE5\u4F5C\u533A\u4E2D\u6682\u65E0 PDF", h("p", { className: "rd-muted" }, "\u5C06 PDF \u653E\u5165\u5F53\u524D\u5DE5\u4F5C\u533A\u540E\uFF0C\u70B9\u51FB\u5237\u65B0\u3002")];
-      else if (!files.length) message = ["\u6CA1\u6709\u5339\u914D\u7684 PDF", h("button", { type: "button", onClick: () => setQuery("") }, "\u6E05\u9664\u641C\u7D22")];
+      if (result.error) message = [t("listFailed"), h("button", { type: "button", onClick: retry2 }, t("retry"))];
+      else if (result.loading && !files.length) message = [t("searching")];
+      else if (!result.files.length) message = [t(result.skipped ? "partialNone" : "none"), h("p", { className: "rd-muted" }, t("hint"))];
+      else if (!files.length) message = [t("noMatch"), h("button", { type: "button", onClick: clear }, t("clear"))];
       return h(
         "div",
-        { className: "rd-picker" },
+        { className: "rd-picker", ref: rows, onKeyDown: keys },
         h(
           "div",
           { className: "rd-row" },
-          !path && h("strong", null, "\u5DE5\u4F5C\u533A PDF"),
-          h("small", { "aria-live": "polite" }, result.loading ? "\u67E5\u627E\u4E2D\u2026" : result.error ? "" : files.length + " \u4EFD"),
-          h("button", { type: "button", onClick: retry2, disabled: !!result.loading, "aria-label": "\u5237\u65B0 PDF \u5217\u8868", title: "\u5237\u65B0 PDF \u5217\u8868" }, icon("refresh"))
+          !path && h("strong", null, t("files")),
+          h("small", { "aria-live": "polite" }, result.loading ? t("searching") : result.error ? "" : files.length),
+          h("button", { type: "button", onClick: retry2, disabled: !!result.loading || !!pending, "aria-label": t("refresh"), title: t("refresh") }, icon("refresh"))
         ),
-        h("div", { className: "rd-find" }, icon("search"), h("input", { type: "search", "aria-label": "\u641C\u7D22\u6587\u4EF6\u540D\u6216\u76EE\u5F55", placeholder: "\u641C\u7D22\u6587\u4EF6\u540D\u6216\u76EE\u5F55", value: query, onChange: (e) => setQuery(e.target.value) })),
-        !!result.skipped && h("small", null, "\u6709 " + result.skipped + " \u4E2A\u76EE\u5F55\u65E0\u6CD5\u8BFB\u53D6"),
+        h(
+          "div",
+          { className: "rd-find" },
+          icon("search"),
+          h("input", { ref: search, type: "search", disabled: !!pending, "aria-label": t("search"), placeholder: t("search"), value: query, onChange: (e) => {
+            setQuery(e.target.value);
+            highlight("");
+          } }),
+          query && files.length > 0 && h("button", { type: "button", "aria-label": t("clear"), disabled: !!pending, onClick: clear }, icon("close"))
+        ),
+        !!result.skipped && h("small", null, t("skipped", { count: result.skipped })),
         message && h("div", { className: "rd-message" }, ...message),
         files.map((file) => {
-          const split = file.path.lastIndexOf("/"), name = file.path.slice(split + 1), dir = split < 0 ? "\u5DE5\u4F5C\u533A\u6839\u76EE\u5F55" : file.path.slice(0, split);
-          const size = !Number.isFinite(file.size) ? "" : file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + " MiB" : Math.ceil(file.size / 1024) + " KiB";
-          const note = file.tooLarge ? "\u8D85\u8FC7 64 MiB" : file.current ? "\u9605\u8BFB\u4E2D" : "";
+          const split = file.path.lastIndexOf("/"), name = file.path.slice(split + 1), dir = split < 0 ? t("root") : file.path.slice(0, split);
+          const size = tooLarge(file) ? t("limit") : !Number.isFinite(file.size) ? "" : file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + " MiB" : Math.ceil(file.size / 1024) + " KiB";
           return h(
-            "button",
-            { type: "button", key: file.path, title: file.path, className: "rd-file", disabled: disabled || file.tooLarge, "aria-current": file.current || void 0, onClick: () => choose(file) },
-            icon("file"),
-            h("span", null, name, h("small", null, [dir, note || path && size].filter(Boolean).join(" \xB7 "))),
-            !path && size && h("small", null, size)
+            "div",
+            { key: file.path },
+            h(
+              "button",
+              { type: "button", title: file.path, className: "rd-file", disabled: !!pending || tooLarge(file), "aria-current": file.current || void 0, "data-active": active === file.path, onFocus: () => highlight(file.path), onClick: () => open(file) },
+              icon("file"),
+              h("span", null, name, h("small", null, [dir, file.current ? t("current") : "", size].filter(Boolean).join(" \xB7 ")))
+            ),
+            pending === file.path && h("div", { role: "status" }, t("opening"), h("button", { autoFocus: true, onClick: cancel }, t("cancelOpen"))),
+            failed === file.path && h("div", { className: "rd-problem rd-error", role: "alert" }, t("openError"), h("button", { onClick: () => open(file) }, t("retry")))
           );
         })
       );
     }
     return function Reader({ sessionId }) {
+      useLanguage?.();
       const m = model(sessionId), s = useSyncExternalStore(m.subscribe, m.snapshot), root = useRef(), box = useRef(), canvas = useRef(), sheet = useRef(), trigger = useRef(), jump = useRef(), aside = useRef(), menuBox = useRef(), menuTrigger = useRef(), painted = useRef(), zoomAnchor = useRef(null), pendingWheel = useRef(null), zoomHide = useRef(0);
       const [frame, setFrame] = useState(null), [size, setSize] = useState([0, 0]), [narrow, setNarrow] = useState(false), [title, setTitle] = useState(""), [note, setNote] = useState(""), [editing, setEditing] = useState(null), [error, setError] = useState(""), [busy, setBusy] = useState(false), [menu, setMenu] = useState(null), [deleteTarget, setDeleteTarget] = useState(null), [renderError, setRenderError] = useState(""), [revision, setRevision] = useState(0), [rendering, setRendering] = useState(false), [zoomVisible, setZoomVisible] = useState(false), [zoomControlActive, setZoomControlActive] = useState(false), [zoomPageActive, setZoomPageActive] = useState(false);
       const deleteInFlight = useRef(false);
-      const work = async (fn) => {
+      const [invalid, setInvalid] = useState(false), [fold, setFold] = useState(/* @__PURE__ */ new Set()), [toast, setToast] = useState(false);
+      const addRef = useRef(), titleRef = useRef(), focusAfter = useRef(), saving = useRef(false);
+      const overlay = narrow || s.panel === "open";
+      const work = async (fn, key = "failed") => {
         setError("");
         setBusy(true);
         try {
           return await fn();
-        } catch (e) {
-          setError(e?.message || String(e));
+        } catch {
+          setError(key);
         } finally {
           setBusy(false);
         }
@@ -26989,6 +27303,12 @@ canvas.hiddenCanvasElement{display:none!important}
       const dismissMenu = (focus = true) => {
         setMenu(null);
         if (focus) menuTrigger.current?.focus();
+      };
+      const hide = () => {
+        if (s.panel === "open" && s.loading) m.cancelOpen();
+        m.set({ panel: null });
+        setError("");
+        trigger.current?.focus();
       };
       const close = () => {
         if (s.panel === "save") {
@@ -26999,17 +27319,19 @@ canvas.hiddenCanvasElement{display:none!important}
           globalThis.requestAnimationFrame?.(() => {
             const parent = aside.current;
             const target = id ? Array.from(parent?.querySelectorAll("[data-bookmark-id]") ?? []).find((el) => el.dataset.bookmarkId === id) : null;
-            (target ?? parent?.querySelector('button[aria-label="\u65B0\u589E\u4E66\u7B7E"]'))?.focus();
+            (target ?? addRef.current)?.focus();
           });
           return;
         }
-        m.set({ panel: null });
-        if (trigger.current?.isConnected) trigger.current.focus();
+        hide();
       };
       const panel = (name, e) => {
         trigger.current = e?.currentTarget || trigger.current;
         setMenu(null);
-        m.set({ panel: s.panel === name ? null : name });
+        setError("");
+        const next = name === "bookmarks" && editing ? "save" : name;
+        if (s.panel === "open" && s.loading) m.cancelOpen();
+        m.set({ panel: s.panel === next ? null : next });
       };
       const toggleMenu = (id, e) => {
         menuTrigger.current = e.currentTarget;
@@ -27021,14 +27343,17 @@ canvas.hiddenCanvasElement{display:none!important}
           el.focus();
           return;
         }
-        aside.current?.querySelector('button[aria-label="\u65B0\u589E\u4E66\u7B7E"]')?.focus();
+        addRef.current?.focus();
       };
       const closeDeleteConfirm = () => {
         setDeleteTarget(null);
         if (globalThis.requestAnimationFrame) requestAnimationFrame(restoreDeleteFocus);
         else restoreDeleteFocus();
       };
-      const button = (label, fn, ic, disabled = false, extra = {}) => h("button", { type: "button", onClick: fn, disabled, title: label, "aria-label": label, ...extra }, ic && icon(ic), h("span", { className: ic ? "rd-label" : void 0 }, label));
+      const button = (label2, fn, ic, disabled = false, extra = {}) => {
+        const node = h("button", { type: "button", onClick: fn, disabled, title: label2, "aria-label": label2, ...extra }, ic && icon(ic), h("span", { className: ic ? "rd-label" : void 0 }, label2));
+        return Tooltip && ["prev", "next", "bookmark", "outline", "open"].includes(ic) ? h(Tooltip, { label: extra.title || label2 }, node) : node;
+      };
       const locate = (page, meta = {}) => m.locate(page, meta);
       const bookmarks = async (target = m.snapshot()) => {
         const r = await m.call("bookmark", { args: { action: "bookmark_list", path: target.path }, view: target });
@@ -27054,7 +27379,7 @@ canvas.hiddenCanvasElement{display:none!important}
           const first = visible === void 0;
           visible = shown;
           if (first && !shown) return;
-          void Promise.resolve(m.panelVisibility(shown)).catch((e) => setError(e.message));
+          void Promise.resolve(m.panelVisibility(shown)).catch((e) => setError("syncError"));
         }
         const resize = new ResizeObserver(check), attrs = new MutationObserver(check);
         resize.observe(element);
@@ -27066,6 +27391,7 @@ canvas.hiddenCanvasElement{display:none!important}
         };
       }, [m]);
       useEffect(() => {
+        setInvalid(false);
         if (jump.current) jump.current.value = s.page;
       }, [s.page, s.path]);
       useEffect(() => {
@@ -27076,7 +27402,7 @@ canvas.hiddenCanvasElement{display:none!important}
               m.setLayout?.({ width: x.contentRect.width, height: x.contentRect.height });
             }
             if (x.target === root.current) {
-              const narrow2 = x.contentRect.width <= 620;
+              const narrow2 = x.contentRect.width < 680;
               setNarrow(narrow2);
               m.setLayout?.({ narrow: narrow2 });
             }
@@ -27088,8 +27414,11 @@ canvas.hiddenCanvasElement{display:none!important}
       }, [m]);
       useEffect(() => {
         if (!s.panel) return;
-        const el = aside.current?.querySelector("input,textarea,button");
-        if (el && (root.current?.contains(document.activeElement) || document.activeElement === document.body)) el.focus();
+        const el = titleRef.current || aside.current?.querySelector("input") || aside.current?.querySelector("button");
+        if (el && (root.current?.contains(document.activeElement) || document.activeElement === document.body)) {
+          el.focus();
+          if (s.panel === "save" && !editing?.id) el.select();
+        }
       }, [s.panel]);
       useEffect(() => {
         if (menu) menuBox.current?.querySelector("button,input")?.focus();
@@ -27103,6 +27432,45 @@ canvas.hiddenCanvasElement{display:none!important}
         return () => document.removeEventListener("pointerdown", outside);
       }, [menu]);
       useEffect(() => {
+        let timer;
+        m.focusPaper = () => box.current?.focus({ preventScroll: true });
+        m.copied = () => {
+          setToast(true);
+          clearTimeout(timer);
+          timer = setTimeout(() => setToast(false), 1400);
+        };
+        return () => {
+          clearTimeout(timer);
+          delete m.copied;
+          delete m.focusPaper;
+        };
+      }, [m]);
+      useEffect(() => {
+        if (!s.spot || !s.visible) return;
+        if (s.spot.path !== s.path || s.spot.page !== s.page) {
+          m.set({ spot: null });
+          return;
+        }
+        const el = box.current;
+        el.focus({ preventScroll: true });
+        const first = el.querySelector(".rd-spot");
+        first?.scrollIntoView({ block: "center", inline: "nearest" });
+        const timer = setTimeout(() => m.set({ spot: null }), 2050);
+        return () => clearTimeout(timer);
+      }, [s.visible, s.spot, frame, s.path, s.page]);
+      useEffect(() => {
+        if (!focusAfter.current || s.panel !== "bookmarks") return;
+        const id = focusAfter.current;
+        focusAfter.current = null;
+        const row = Array.from(aside.current?.querySelectorAll("[data-mark]") || []).find((el) => el.dataset.mark === id);
+        (row || addRef.current)?.focus();
+      }, [s.panel, s.bookmarks, deleteTarget]);
+      useEffect(() => {
+        if (s.path && s.visible) void bookmarks().catch(() => {
+        });
+      }, [s.path, s.visible]);
+      useEffect(() => {
+        setFold(/* @__PURE__ */ new Set());
         setEditing(null);
         setError("");
         setMenu(null);
@@ -27130,7 +27498,6 @@ canvas.hiddenCanvasElement{display:none!important}
           c.style.width = width + "px";
           c.style.height = height + "px";
           c.getContext("2d").drawImage(next.canvas, 0, 0);
-          c.setAttribute("aria-label", "PDF \u7B2C " + next.page + " \u9875");
           painted.current = { doc, page: next.page, width, height, scale: next.viewport.scale };
           setFrame({ doc, viewRevision: s.viewRevision, page: next.page, view: next.viewport, pdfPage: next.pdfPage });
           const wanted = zoomAnchor.current;
@@ -27175,15 +27542,19 @@ canvas.hiddenCanvasElement{display:none!important}
         });
         return () => controller.abort();
       }, [s.viewRevision, s.visible, s.path, s.version, s.page, s.zoom, s.fit, m.doc(), size[0], size[1], narrow, revision]);
+      const resetPage = () => {
+        jump.current.value = m.snapshot().page;
+        setInvalid(false);
+      };
       const submitJump = (e) => {
         e.preventDefault();
-        const n = Number(jump.current.value.trim());
-        if (!Number.isInteger(n) || n < 1 || n > s.total) {
-          setError("\u8BF7\u8F93\u5165 1\u2013" + s.total + " \u4E4B\u95F4\u7684\u6587\u4EF6\u9875\u5E8F");
-          jump.current.setAttribute("aria-invalid", "true");
+        const raw = jump.current.value.trim(), n = Number(raw);
+        if (!/^\d+$/.test(raw) || n < 1 || n > s.total) {
+          setInvalid(true);
+          jump.current.select();
           return;
         }
-        jump.current.removeAttribute("aria-invalid");
+        setInvalid(false);
         void work(() => locate(n, { source: "page-input" }));
       };
       const logicalZoom = s.fit === "actual" ? s.zoom : frame?.view?.scale || 1;
@@ -27207,75 +27578,129 @@ canvas.hiddenCanvasElement{display:none!important}
       const changeZoom = (value) => changeView({ zoom: value }, centerPoint());
       const fitView = (fit) => changeView({ fit }, centerPoint());
       const zoomControls = s.total ? [
-        h(ZoomControls, { key: "zoom", className: "rd-doc-zoom", zoom: logicalZoom, fit: { label: "\u9002\u5408\u5BBD\u5EA6", selected: s.fit === "width", onSelect: () => void fitView("width") }, labels: { controls: "\u7F29\u653E", out: "\u7F29\u5C0F", into: "\u653E\u5927", menu: "\u7F29\u653E\u6BD4\u4F8B", value: (value) => Math.round(value) + "%" }, visible: zoomVisible || zoomControlActive || zoomPageActive, onZoom: (value) => void changeZoom(value), onActiveChange: setZoomControlActive }),
-        h("button", { key: "page", type: "button", className: "rd-fit-page", title: "\u6574\u9875\u663E\u793A", "aria-label": "\u6574\u9875\u663E\u793A", "aria-pressed": s.fit === "page", "data-visible": zoomVisible || zoomControlActive || zoomPageActive || void 0, disabled: !s.total, onClick: () => void fitView("page"), onPointerEnter: () => setZoomPageActive(true), onPointerLeave: (e) => {
+        h(ZoomControls, { key: "zoom", className: "rd-doc-zoom", zoom: logicalZoom, fit: { label: t("fitWidth"), selected: s.fit === "width", onSelect: () => void fitView("width") }, labels: { controls: t("zoom"), out: t("out"), into: t("into"), menu: t("percent"), value: (value) => Math.round(value) + "%" }, visible: zoomVisible || zoomControlActive || zoomPageActive, onZoom: (value) => void changeZoom(value), onActiveChange: setZoomControlActive }),
+        h("button", { key: "page", type: "button", className: "rd-fit-page", title: t("fitPage"), "aria-label": t("fitPage"), "aria-pressed": s.fit === "page", "data-visible": zoomVisible || zoomControlActive || zoomPageActive || void 0, disabled: !s.total, onClick: () => void fitView("page"), onPointerEnter: () => setZoomPageActive(true), onPointerLeave: (e) => {
           if (document.activeElement !== e.currentTarget) setZoomPageActive(false);
-        }, onFocus: () => setZoomPageActive(true), onBlur: () => setZoomPageActive(false) }, "\u6574\u9875")
+        }, onFocus: () => setZoomPageActive(true), onBlur: () => setZoomPageActive(false) }, icon("fit"))
       ] : null;
-      const selection = frame && frame.doc === m.doc() && frame.page === s.page && frame.viewRevision === s.viewRevision && s.visible && !s.loading && !s.pagePending && !rendering && !renderError && !(narrow && s.panel) && h(SelectionActions, { key: sessionId, box, m, frame, button, zoomVisible: zoomVisible || zoomControlActive || zoomPageActive });
+      const selection = frame && frame.doc === m.doc() && frame.page === s.page && frame.viewRevision === s.viewRevision && s.visible && !s.loading && !s.pagePending && !rendering && !renderError && !(overlay && s.panel) && h(SelectionActions, { key: sessionId, box, m, frame, button, zoomVisible: zoomVisible || zoomControlActive || zoomPageActive });
       const activeChapter = s.panel === "outline" ? m.activeChapter() : null;
-      const outline = (items, depth = 0) => h("ul", null, (items || []).map((x, i) => h("li", { key: i }, h("div", { className: "rd-row" }, button(x.title || "\u672A\u547D\u540D\u7AE0\u8282", () => work(async () => {
-        await locate(x.page, { source: "outline" });
-        if (narrow) close();
-      }), null, !Number.isInteger(x.page), { className: "rd-item", "aria-current": x === activeChapter ? "page" : void 0 }), Number.isInteger(x.page) && h("small", null, x.page)), x.items?.length && depth < 30 ? h("details", { open: true }, h("summary", null, "\u5B50\u7AE0\u8282"), outline(x.items, depth + 1)) : null)));
+      const outline = (items, depth = 0) => h("ul", null, (items || []).map((x, i) => {
+        const nested = x.items?.length && depth < 30;
+        return h("li", { key: i }, h(
+          "div",
+          { className: "rd-row" },
+          nested ? button(t("children"), () => {
+            const next = new Set(fold);
+            if (!next.delete(x)) next.add(x);
+            setFold(next);
+          }, fold.has(x) ? "next" : "prev", false, { className: "rd-fold", "aria-expanded": !fold.has(x) }) : null,
+          button(x.title || t("untitled"), () => work(async () => {
+            await locate(x.page, { source: "outline" });
+            if (narrow) hide();
+          }), null, !Number.isInteger(x.page), { className: "rd-item", "aria-current": x === activeChapter ? "page" : void 0 }),
+          Number.isInteger(x.page) && h("small", null, x.page)
+        ), nested && !fold.has(x) ? outline(x.items, depth + 1) : null);
+      }));
       let side = null;
-      const picker = h(PDFPicker, { key: sessionId, m, path: s.path, disabled: busy || !!s.loading, choose: (file) => {
-        if (file.current) {
-          close();
-          return;
-        }
-        void work(() => m.open(file.path, () => {
-          if (m.snapshot().panel === "open") close();
-          return show(sessionId);
-        }));
+      const picker = h(PDFPicker, { key: sessionId, m, path: s.path, choose: async (file) => {
+        if (file.current) hide();
+        else await m.open(file.path, () => show(sessionId));
+        m.focusPaper?.();
       } });
       if (s.panel === "open") side = picker;
-      if (s.panel === "outline") side = s.outline?.length ? outline(s.outline) : h("p", { className: "rd-muted" }, busy ? "\u8BFB\u53D6\u76EE\u5F55\u4E2D\u2026" : "\u65E0\u5185\u5D4C\u76EE\u5F55");
-      if (s.panel === "bookmarks") side = h("div", null, button("\u65B0\u589E\u4E66\u7B7E", () => {
-        setEditing({ page: s.page, path: s.path });
-        setTitle("\u7B2C " + s.page + " \u9875");
-        setNote("");
-        m.set({ panel: "save" });
-      }, "bookmark"), s.bookmarks?.length ? s.bookmarks.map((b) => h("article", { key: b.id, className: "rd-result" }, h("div", { className: "rd-row" }, button(b.title + " \xB7 \u7B2C " + b.page + " \u9875", () => work(async () => {
-        await m.run({ action: "bookmark_open", id: b.id }, m.snapshot(), () => show(sessionId));
-        if (narrow) close();
-      }), null, false, { className: "rd-item", "aria-current": b.page === s.page ? "page" : void 0 }), button("\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C", (e) => toggleMenu(b.id, e), "more", false, { "aria-expanded": menu === b.id, "data-bookmark-id": b.id })), b.note && h("p", { className: "rd-muted" }, b.note))) : h("p", { className: "rd-muted" }, "\u6682\u65E0\u4E66\u7B7E"));
-      if (s.panel === "save") side = h("form", { onSubmit: (e) => {
-        e.preventDefault();
-        void work(async () => {
-          const target = editing?.path || s.path;
-          const saved = await bookmark({ action: editing?.id ? "bookmark_update" : "bookmark_add", id: editing?.id, page: editing?.page, expected: editing?.id ? editing : void 0, path: target, title, note });
-          if (m.snapshot().path === target) m.set({ panel: "bookmarks", status: saved.refreshFailed ? "\u4E66\u7B7E\u5DF2\u4FDD\u5B58\uFF0C\u5217\u8868\u5237\u65B0\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u4E66\u7B7E\u9762\u677F\u3002" : "\u4E66\u7B7E\u5DF2\u4FDD\u5B58" });
-          setEditing(null);
-        });
-      } }, h("label", null, "\u4E66\u7B7E\u6807\u9898", h("input", { "aria-label": "\u4E66\u7B7E\u6807\u9898", value: title, onChange: (e) => setTitle(e.target.value), required: true, maxLength: 200 })), h("label", null, "\u5907\u6CE8\uFF08\u53EF\u9009\uFF09", h("textarea", { "aria-label": "\u4E66\u7B7E\u5907\u6CE8", value: note, onChange: (e) => setNote(e.target.value), rows: 4, maxLength: 2e3 })), h("small", null, "\u6587\u4EF6\u9875\u5E8F \xB7 \u7B2C " + (editing?.page || s.page) + " \u9875"), h("button", { type: "submit", className: "rd-primary", disabled: busy }, "\u4FDD\u5B58\u4E66\u7B7E"));
-      const chosen = s.bookmarks?.find((b) => b.id === menu);
-      let popup = null;
-      if (chosen) popup = h("div", null, button("\u7F16\u8F91", () => {
-        setEditing({ ...chosen, path: s.path });
-        setTitle(chosen.title);
-        setNote(chosen.note || "");
+      if (s.panel === "outline") side = s.outline?.length ? outline(s.outline) : h("p", { className: "rd-muted" }, t(busy ? "loadingOutline" : "noOutline"));
+      const marks = [...s.bookmarks || []].sort((a, b) => a.page - b.page);
+      const marked = marks.some((b) => b.page === s.page);
+      const label = (b) => b.defaultTitle ? b.title : t("markTarget", { title: b.title, page: t("page", { page: b.page }) });
+      const begin = (b) => {
+        setEditing(b ? { ...b, path: s.path } : { page: s.page, path: s.path, defaultTitle: true });
+        setTitle(b ? b.title : t("page", { page: s.page }));
+        setNote(b?.note || "");
+        setError("");
         dismissMenu(false);
         m.set({ panel: "save" });
-      }), button("\u5220\u9664", () => {
-        const target = { ...chosen, path: s.path };
-        dismissMenu();
-        setDeleteTarget(target);
-      }, null, busy));
+      };
+      if (s.panel === "bookmarks") side = h(
+        "div",
+        null,
+        button(t("add"), () => begin(), "bookmark", false, { ref: addRef }),
+        marks.length ? marks.map((b) => h(
+          "article",
+          { key: b.id, className: "rd-result" },
+          h(
+            "div",
+            { className: "rd-row" },
+            button(label(b), () => work(async () => {
+              await m.run({ action: "bookmark_open", id: b.id }, m.snapshot(), () => show(sessionId));
+              if (narrow) hide();
+            }, "lost"), null, false, { className: "rd-item", "data-mark": b.id, "aria-current": b.page === s.page ? "page" : void 0 }),
+            button(t("more"), (e) => toggleMenu(b.id, e), "more", false, { "aria-expanded": menu === b.id, "data-bookmark-id": b.id })
+          ),
+          b.note && h("p", { className: "rd-muted" }, b.note)
+        )) : h("p", { className: "rd-muted" }, t("noMarks"))
+      );
+      function saveMark(e) {
+        e.preventDefault();
+        if (saving.current || !title.trim()) return;
+        saving.current = true;
+        void work(async () => {
+          const target = editing.path;
+          const saved = await bookmark({ action: editing.id ? "bookmark_update" : "bookmark_add", id: editing.id, page: editing.page, expected: editing.id ? editing : void 0, path: target, title, note, defaultTitle: editing.defaultTitle });
+          if (m.snapshot().path !== target) return;
+          focusAfter.current = saved.bookmark?.id || editing.id || "add";
+          m.set({ panel: m.snapshot().panel === "save" ? "bookmarks" : m.snapshot().panel, status: saved.refreshFailed ? "\u4E66\u7B7E\u5DF2\u4FDD\u5B58\uFF0C\u5217\u8868\u5237\u65B0\u5931\u8D25\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u4E66\u7B7E\u9762\u677F\u3002" : "", feedback: saved.refreshFailed ? "refreshError" : "" });
+          setEditing(null);
+        }, "markError").finally(() => {
+          saving.current = false;
+        });
+      }
+      if (s.panel === "save") side = h(
+        "form",
+        { onSubmit: saveMark },
+        h("small", { title: s.path }, t("markTarget", { title: s.path.split("/").pop(), page: t("page", { page: editing?.page || s.page }) })),
+        h("label", null, t("title"), h(Input, { ref: titleRef, "aria-label": t("title"), value: title, onChange: (e) => {
+          setTitle(e.target.value);
+          setEditing({ ...editing, defaultTitle: false });
+        }, required: true, maxLength: 200, disabled: busy })),
+        h("label", null, t("note"), h("textarea", { "aria-label": t("noteLabel"), value: note, onChange: (e) => setNote(e.target.value), rows: 4, maxLength: 2e3, disabled: busy })),
+        h("div", { className: "rd-row" }, button(t("cancel"), close, null, busy), h("button", { type: "submit", className: "rd-primary", disabled: busy || !title.trim() }, t("save")))
+      );
+      const chosen = marks.find((b) => b.id === menu);
+      const popup = chosen && h(
+        "div",
+        null,
+        button(t("edit"), () => begin(chosen)),
+        button(t("delete"), () => {
+          dismissMenu();
+          setDeleteTarget({ ...chosen, path: s.path });
+        }, null, busy)
+      );
       const confirmDelete = () => {
         const target = deleteTarget;
         if (!target || busy || deleteInFlight.current) return;
         deleteInFlight.current = true;
         void work(async () => {
-          await bookmark({ action: "bookmark_remove", id: target.id }, target);
+          const index = marks.findIndex((b) => b.id === target.id);
+          const saved = await bookmark({ action: "bookmark_remove", id: target.id }, target);
+          if (m.snapshot().path !== target.path) return;
+          focusAfter.current = (marks[index + 1] || marks[index - 1])?.id || "add";
+          if (saved.refreshFailed) m.set({ feedback: "refreshError" });
           menuTrigger.current = null;
-          closeDeleteConfirm();
-        }).finally(() => {
+          setDeleteTarget(null);
+        }, "markError").finally(() => {
           deleteInFlight.current = false;
         });
       };
       const keyDown = (e) => {
+        if (deleteTarget || e.nativeEvent?.isComposing || e.isComposing || e.keyCode === 229) return;
         if (e.key === "Escape") {
+          if (jump.current && e.target === jump.current) {
+            e.preventDefault();
+            e.stopPropagation();
+            resetPage();
+            return;
+          }
           if (menu) {
             e.preventDefault();
             e.stopPropagation();
@@ -27289,7 +27714,7 @@ canvas.hiddenCanvasElement{display:none!important}
             return;
           }
         }
-        if (e.key === "Tab" && (s.panel && narrow || menu)) {
+        if (e.key === "Tab" && (s.panel && overlay || menu)) {
           const scope = menu ? menuBox.current : aside.current, els = [...scope?.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),summary") || []].filter((el) => el.getClientRects().length), first = els[0], last = els.at(-1);
           if (els.length && (e.shiftKey && document.activeElement === first || !e.shiftKey && document.activeElement === last)) {
             e.preventDefault();
@@ -27297,7 +27722,7 @@ canvas.hiddenCanvasElement{display:none!important}
           }
           return;
         }
-        if (e.defaultPrevented || e.altKey || e.isComposing || !e.target.closest?.(".rd-paper") || e.target.closest("input,textarea,select,button,summary,[contenteditable]:not([contenteditable=false])") || s.panel && narrow || menu || !s.total) return;
+        if (e.defaultPrevented || e.altKey || e.isComposing || !e.target.closest?.(".rd-paper") || e.target.closest("input,textarea,select,button,summary,[contenteditable]:not([contenteditable=false])") || s.panel && overlay || menu || !s.total) return;
         const modifier = e.ctrlKey || e.metaKey, zoomIn = e.key === "+" || modifier && e.key === "=", zoomOut = e.key === "-", reset = modifier && e.key === "0";
         if (zoomIn || zoomOut || reset) {
           e.preventDefault();
@@ -27305,7 +27730,7 @@ canvas.hiddenCanvasElement{display:none!important}
           return;
         }
         if (modifier || e.shiftKey) return;
-        const actions = { ArrowLeft: () => locate(s.page - 1, { source: "keyboard" }), PageUp: () => locate(s.page - 1, { source: "keyboard" }), ArrowRight: () => locate(s.page + 1, { source: "keyboard" }), PageDown: () => locate(s.page + 1, { source: "keyboard" }), Home: () => locate(1, { source: "keyboard" }), End: () => locate(s.total, { source: "keyboard" }) };
+        const actions = { ArrowLeft: () => locate(Math.max(1, s.page - 1), { source: "keyboard" }), PageUp: () => locate(Math.max(1, s.page - 1), { source: "keyboard" }), ArrowRight: () => locate(Math.min(s.total, s.page + 1), { source: "keyboard" }), PageDown: () => locate(Math.min(s.total, s.page + 1), { source: "keyboard" }), Home: () => locate(1, { source: "keyboard" }), End: () => locate(s.total, { source: "keyboard" }) };
         if (actions[e.key]) {
           e.preventDefault();
           void work(actions[e.key]);
@@ -27349,32 +27774,109 @@ canvas.hiddenCanvasElement{display:none!important}
         };
       }, [m]);
       const syncFailed = typeof s.syncStatus === "string" ? /error|fail|失败|未同步/i.test(s.syncStatus) : s.syncStatus?.error || s.syncStatus?.status === "error";
-      const deleteModal = deleteTarget && Modal && Button ? h(Modal, { open: true, title: "\u5220\u9664\u4E66\u7B7E", closeLabel: "\u5173\u95ED", onClose: closeDeleteConfirm, description: "\u6B64\u64CD\u4F5C\u5C06\u5220\u9664\u8BE5\u4E66\u7B7E\u3002", footer: h("div", { className: "rd-row" }, h(Button, { variant: "outline", onClick: closeDeleteConfirm }, "\u53D6\u6D88"), h(Button, { variant: "primary", disabled: busy || deleteInFlight.current, onClick: confirmDelete }, busy || deleteInFlight.current ? "\u5220\u9664\u4E2D\u2026" : "\u5220\u9664")) }, h("p", null, deleteTarget.title + " \xB7 \u7B2C " + deleteTarget.page + " \u9875")) : null;
-      return h("section", { ref: root, className: "rd", "aria-label": "PDF \u9605\u8BFB\u5668", onKeyDown: keyDown }, h("style", null, css + layerCSS), h("div", { className: "rd-bar", role: "toolbar", "aria-label": "\u9605\u8BFB\u64CD\u4F5C" }, h("form", { className: "rd-group", onSubmit: submitJump, "aria-label": "\u9875\u7801\u5BFC\u822A" }, button("\u4E0A\u4E00\u9875", () => work(() => locate(s.page - 1, { source: "toolbar" })), "prev", !s.total || s.page === 1), h("input", { key: s.path, ref: jump, className: "rd-page", "aria-label": "\u9875\u7801", defaultValue: s.page, inputMode: "numeric", onBlur: () => {
-        if (jump.current) {
-          jump.current.value = m.snapshot().page;
-          jump.current.removeAttribute("aria-invalid");
-        }
-      }, disabled: !s.total }), h("small", null, "/ " + s.total), button("\u4E0B\u4E00\u9875", () => work(() => locate(s.page + 1, { source: "toolbar" })), "next", !s.total || s.page === s.total)), h("div", { className: "rd-group rd-tools", role: "group", "aria-label": "\u9605\u8BFB\u8F85\u52A9" }, button("\u5207\u6362 PDF", (e) => panel("open", e), "open", !s.total, { "aria-pressed": s.panel === "open" }), button("\u76EE\u5F55", (e) => {
-        panel("outline", e);
-        if (s.panel !== "outline") void work(() => m.outline?.());
-      }, "outline", !s.total, { "aria-pressed": s.panel === "outline" }), button("\u4E66\u7B7E", (e) => {
-        panel("bookmarks", e);
-        if (s.panel !== "bookmarks") void work(bookmarks);
-      }, "bookmark", !s.total, { "aria-pressed": s.panel === "bookmarks" }))), popup && h("div", { className: "rd-menu", ref: menuBox, role: "dialog", "aria-label": "\u4E66\u7B7E\u66F4\u591A\u64CD\u4F5C" }, popup), h("div", { className: "rd-main" }, side && h("div", { className: "rd-mask", "aria-hidden": true, onClick: close }), side && h("aside", { ref: aside, className: "rd-side", "aria-label": "\u9605\u8BFB\u8F85\u52A9\u9762\u677F", role: narrow ? "dialog" : void 0, "aria-modal": narrow || void 0 }, h("header", { className: "rd-row" }, h("h3", null, { open: "\u5DE5\u4F5C\u533A PDF", outline: "\u76EE\u5F55", bookmarks: "\u4E66\u7B7E", save: editing?.id ? "\u7F16\u8F91\u4E66\u7B7E" : "\u4FDD\u5B58\u4F4D\u7F6E" }[s.panel]), button("\u5173\u95ED\u9762\u677F", close, "close")), side), h("div", { ref: box, className: "rd-paper", tabIndex: 0, "aria-label": "\u9605\u8BFB\u9875\u9762", "aria-busy": !!s.loading || s.pagePending || rendering, onPointerDown: (e) => {
-        if (!e.target.closest("input,textarea,select,button,summary,[contenteditable]:not([contenteditable=false])")) e.currentTarget.focus({ preventScroll: true });
-      }, onPointerMove: (e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        const near = r.bottom - e.clientY <= 96;
-        if (near) {
-          clearTimeout(zoomHide.current);
-          setZoomVisible(true);
-        } else setZoomVisible(false);
-      }, onPointerLeave: () => {
-        clearTimeout(zoomHide.current);
-        zoomHide.current = 0;
-        if (!zoomControlActive && !zoomPageActive) setZoomVisible(false);
-      } }, s.total ? h("div", { ref: sheet, className: "rd-sheet" }, h("canvas", { ref: canvas, role: "img", "aria-label": "PDF \u7B2C " + s.page + " \u9875" }), frame && frame.doc === m.doc() && frame.page === s.page && h(Layer, { key: s.path + s.page, m, s, frame })) : h("div", { className: "rd-empty" }, icon("book"), h("h2", null, "\u5F00\u59CB\u9605\u8BFB"), h("p", { className: "rd-muted" }, "\u9009\u62E9\u4E00\u4EFD PDF\uFF0C\u6216\u544A\u8BC9 AI \u4F60\u60F3\u8BFB\u54EA\u4E00\u4EFD\u3002"), picker)), selection, h("div", { className: "rd-zoom-float" }, zoomControls)), h("footer", { className: "rd-foot", role: "status", "aria-live": "polite" }, h("span", { className: "rd-status " + (error || renderError ? "rd-error" : "rd-muted") }, [error || renderError || (s.loading ? "\u6253\u5F00\u4E2D\u2026" : rendering || s.pagePending ? "\u52A0\u8F7D\u9875\u9762\u4E2D\u2026" : s.status || s.locationNotice), s.total ? "\u7B2C " + s.page + " \u9875" + (s.pageLabels?.[s.page - 1] ? " \xB7 \u5370\u5237\u9875\u7801 " + s.pageLabels[s.page - 1] : "") + " \xB7 \u6587\u4EF6\u9875\u5E8F" : ""].filter(Boolean).join(" \xB7 ")), s.canRetryRender && button("\u91CD\u8BD5\u6E32\u67D3", () => work(() => m.retryRender())), renderError && button("\u91CD\u8BD5\u6E32\u67D3", () => setRevision((n) => n + 1)), syncFailed && button("\u91CD\u8BD5\u540C\u6B65", () => work(() => m.retrySync?.())), s.loading && button("\u53D6\u6D88\u6253\u5F00", () => m.cancelOpen?.()), error && button("\u6E05\u9664\u63D0\u793A", () => setError(""))), deleteModal);
+      const deleteModal = deleteTarget && Modal && Button ? h(
+        Modal,
+        {
+          open: true,
+          title: t("confirm"),
+          closeLabel: t("close"),
+          onClose: closeDeleteConfirm,
+          footer: h(
+            "div",
+            { style: { display: "flex", gap: 8 } },
+            h(Button, { variant: "outline", "data-modal-autofocus": "", onClick: closeDeleteConfirm }, t("cancel")),
+            h(Button, { variant: "primary", disabled: busy || deleteInFlight.current, onClick: confirmDelete }, t(busy ? "deleting" : "delete"))
+          )
+        },
+        h("p", { style: { overflowWrap: "anywhere" } }, label(deleteTarget)),
+        error && h("p", { role: "alert" }, t(error))
+      ) : null;
+      const pageLabel = s.pageLabels?.[s.page - 1];
+      const printed = pageLabel && String(pageLabel) !== String(s.page) ? t("printed", { label: pageLabel }) : "";
+      const picking = s.panel === "open" || !s.total;
+      const notice = syncFailed ? t("syncError") : renderError || s.canRetryRender && !picking ? t("renderError") : s.feedback ? t(s.feedback) : s.loading && !picking ? t("opening") : rendering || s.pagePending ? t("loading") : s.textIssue ? t("noText") : toast ? t("copied") : "";
+      const spots = s.spot && s.spot.version && s.spot.version === s.version && s.spot.path === s.path && s.spot.page === s.page ? s.spot.boxes : null;
+      const status = [error && !s.panel ? t(error) : notice, printed].filter(Boolean).join(" \xB7 ");
+      const marksOpen = s.panel === "bookmarks" || s.panel === "save";
+      return h(
+        "section",
+        { ref: root, className: "rd", "aria-label": t("reader"), onKeyDown: keyDown },
+        h("style", null, css + layerCSS),
+        h(
+          "div",
+          { className: "rd-bar", role: "toolbar", "aria-label": t("toolbar") },
+          h(
+            "form",
+            { className: "rd-group", onSubmit: submitJump, "aria-label": t("pager") },
+            button(t("prev"), () => work(() => locate(s.page - 1, { source: "toolbar" })), "prev", !s.total || s.page === 1),
+            h("input", { key: s.path, ref: jump, className: "rd-page", "aria-label": t("number"), "aria-invalid": invalid, defaultValue: s.page, inputMode: "numeric", onBlur: resetPage, onChange: () => setInvalid(false), disabled: !s.total }),
+            h("small", null, "/ " + s.total),
+            button(t("next"), () => work(() => locate(s.page + 1, { source: "toolbar" })), "next", !s.total || s.page === s.total)
+          ),
+          h(
+            "div",
+            { className: "rd-group rd-tools", role: "group", "aria-label": t("tools") },
+            button(t("switch"), (e) => panel("open", e), "open", !s.total, { "aria-expanded": s.panel === "open" }),
+            button(t("outline"), (e) => {
+              panel("outline", e);
+              if (s.panel !== "outline") void work(() => m.outline?.());
+            }, "outline", !s.total, { "aria-expanded": s.panel === "outline" }),
+            button(t("marks"), (e) => {
+              panel("bookmarks", e);
+              if (!marksOpen && !editing) void work(() => bookmarks(), "markListError");
+            }, "bookmark", !s.total, { "aria-expanded": marksOpen, "data-marked": marked, "aria-description": marked ? t("marked") : void 0, title: marked ? t("marked") : t("marks") })
+          )
+        ),
+        invalid && h("div", { className: "rd-error rd-problem", role: "alert" }, t("range", { total: s.total })),
+        popup && h("div", { className: "rd-menu", ref: menuBox, role: "dialog", "aria-label": t("more") }, popup),
+        h(
+          "div",
+          { className: "rd-main" },
+          side && h("div", { className: "rd-mask", "aria-hidden": true, onClick: hide }),
+          side && h(
+            "aside",
+            { ref: aside, className: "rd-side", "aria-label": t("side"), role: overlay ? "dialog" : void 0, "aria-modal": overlay || void 0 },
+            h("header", { className: "rd-row" }, h("h3", null, t({ open: "files", outline: "outline", bookmarks: "marks", save: editing?.id ? "editMark" : "add" }[s.panel])), button(t("closeSide"), hide, "close")),
+            error && !deleteTarget && h("p", { className: "rd-error", role: "alert" }, t(error)),
+            side
+          ),
+          h("div", { ref: box, className: "rd-paper", tabIndex: 0, "aria-label": t("paper"), "aria-busy": !!s.loading || s.pagePending || rendering, onPointerDown: (e) => {
+            if (!e.target.closest("input,textarea,select,button,summary,[contenteditable]:not([contenteditable=false])")) e.currentTarget.focus({ preventScroll: true });
+          }, onPointerMove: (e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            const near = r.bottom - e.clientY <= 128;
+            if (near) {
+              clearTimeout(zoomHide.current);
+              setZoomVisible(true);
+            } else setZoomVisible(false);
+          }, onPointerLeave: () => {
+            clearTimeout(zoomHide.current);
+            zoomHide.current = setTimeout(() => setZoomVisible(false), 400);
+          } }, s.total ? h(
+            "div",
+            { ref: sheet, className: "rd-sheet" },
+            h("canvas", { ref: canvas, role: "img", "aria-label": t("pdfPage", { page: s.page }) }),
+            frame && frame.doc === m.doc() && frame.page === s.page && h(Layer, { key: s.path + s.page, m, s, frame }),
+            spots?.map((r, i) => h("span", { key: s.spot.stamp + "-" + i, className: "rd-spot", "aria-hidden": true, style: { left: r.x * 100 + "%", top: r.y * 100 + "%", width: r.w * 100 + "%", height: r.h * 100 + "%" } }))
+          ) : h("div", { className: "rd-empty" }, picker)),
+          selection,
+          h("div", { className: "rd-zoom-float" }, zoomControls)
+        ),
+        status && h(
+          "footer",
+          { className: "rd-foot", role: "status", "aria-live": "polite" },
+          h("span", { className: "rd-status " + (error || renderError ? "rd-error" : "rd-muted") }, status),
+          s.canRetryRender && !picking && button(t("retryRender"), () => work(() => m.retryRender())),
+          renderError && button(t("retryRender"), () => setRevision((n) => n + 1)),
+          syncFailed && button(t("retrySync"), () => work(() => m.retrySync?.())),
+          s.loading && !picking && button(t("cancelOpen"), () => m.cancelOpen?.()),
+          (error || s.feedback) && button(t("dismiss"), () => {
+            setError("");
+            m.set({ feedback: "" });
+          })
+        ),
+        deleteModal
+      );
     };
   }
 
@@ -27407,7 +27909,6 @@ canvas.hiddenCanvasElement{display:none!important}
   // quote.mjs
   var unavailableQuote = () => false;
   var bindings = /* @__PURE__ */ new WeakMap();
-  var prompt = "\u7FFB\u8BD1\u4EE5\u4E0B\u6587\u5B57\uFF1A";
   function sameCaret(a, b) {
     return a && b && a.draftRev === b.draftRev && a.start === b.start && a.end === b.end;
   }
@@ -27420,17 +27921,27 @@ canvas.hiddenCanvasElement{display:none!important}
       if (!Number.isSafeInteger(page) || page < 1 || typeof path !== "string") return false;
       const title = path.replaceAll("\\", "/");
       if (!/\.pdf$/i.test(title) || /^(?:\/|[a-z]:)|[\r\n]/i.test(title) || title.split("/").includes("..")) return false;
-      const detail = `\u7B2C ${page} \u9875`;
+      const prompt = model.t?.("prompt") ?? "\u7FFB\u8BD1\u4EE5\u4E0B\u6587\u5B57\uFF1A";
+      const detail = model.t?.("page", { page }) ?? `\u7B2C ${page} \u9875`;
       const label = `${title.split("/").pop()} \xB7 ${detail}`;
       try {
-        const quote = () => inputActions?.insertQuote?.(`${title} \xB7 ${detail}
-${text}`, { label, title, detail, body: text }) === true;
+        const quote = () => {
+          const raw = `${title} \xB7 ${detail}
+${text}`;
+          if (inputActions?.insertQuote?.(raw, { label, title, detail, body: text }) !== true) return false;
+          try {
+            model.onQuoted?.({ raw, path: title, page, detail });
+          } catch {
+            model.set?.({ feedback: "reveal" });
+          }
+          return true;
+        };
         if (!translate) return quote();
         if (typeof inputActions?.insertText !== "function" || typeof inputActions.insertQuote !== "function") return false;
         const before = inputActions.captureInsertion();
         const at = before.end;
         const prefix = at ? "\n" + prompt : prompt;
-        const reuse = sameCaret(translationEnd, before);
+        const reuse = translationEnd?.prompt === prompt && sameCaret(translationEnd, before);
         if (!reuse && !inputActions.insertText(prefix, { ...before, start: at })) return false;
         let accepted = false;
         try {
@@ -27440,7 +27951,7 @@ ${text}`, { label, title, detail, body: text }) === true;
           if (accepted) {
             translationEnd = void 0;
             try {
-              translationEnd = inputActions.captureInsertion();
+              translationEnd = { ...inputActions.captureInsertion(), prompt };
             } catch {
             }
           } else if (!reuse) {
@@ -27468,7 +27979,8 @@ ${text}`, { label, title, detail, body: text }) === true;
   // client.js
   GlobalWorkerOptions.workerSrc = "/ka-reading-worker";
   window.__ModuleLoader__.load({ id: "dsh-reading-together", factory(require2) {
-    const { createElement: h, useEffect, useLayoutEffect, useSyncExternalStore } = require2("react"), { ZoomControls, Modal, Button } = require2("@deepseek-ai/dsh-client-ui-primitives/client"), models = /* @__PURE__ */ new Map();
+    const { createElement: h, useState, useEffect, useLayoutEffect, useSyncExternalStore } = require2("react"), { ZoomControls, Modal, Button, Menu, Input, Tooltip, formatQuoteText } = require2("@deepseek-ai/dsh-client-ui-primitives/client"), models = /* @__PURE__ */ new Map();
+    let t, host;
     function model(sid) {
       if (models.has(sid)) return models.get(sid);
       const request = (action, data = {}, signal) => fetch("/ka-reading", { signal, method: "POST", headers: { "Content-Type": "application/json", "X-KA-Reading": "1" }, body: JSON.stringify({ sessionId: sid, action, ...data }) });
@@ -27512,15 +28024,37 @@ ${text}`, { label, title, detail, body: text }) === true;
       const m = createReaderModel({ call, load, present: paint.wait, render: (request2) => renderPDFPage(request2) });
       m.painted = paint.report;
       m.insertQuote = unavailableQuote;
+      m.t = t;
+      m.sources = [];
+      m.onQuoted = ({ raw, path, page, detail }) => {
+        const source = { token: formatQuoteText(raw), path, page, detail, ...m.quoteSpot };
+        m.sources.push(source);
+        m.quoteSpot = null;
+        if (host.isFullscreen()) {
+          host.toggleExpanded();
+          if (host.isExpanded()) {
+            m.focusPaper?.();
+            m.set({ feedback: "reveal" });
+            return;
+          }
+          m.set({ returnTo: source });
+        }
+      };
       m.subscribe(() => paint.invalidate(m.snapshot().viewRevision));
       models.set(sid, m);
       return m;
     }
-    return { inject: ["slots", "sidebarRightTabs", "sidebarRight"], apply(ctx) {
+    return { inject: ["locale", "slots", "sidebarRightTabs", "sidebarRight"], apply(ctx) {
+      host = ctx.sidebarRight;
+      const ns = "readingTogether";
+      ctx.effect(() => ctx.locale.register(ns, { zh: zh_default.reader, en: en_default.reader }));
+      t = ctx.locale.bind(ns);
+      const useLanguage = () => useSyncExternalStore((fn) => ctx.locale.subscribe(fn), () => ctx.locale.getSnapshot());
       const key = "dsh-reading", kind = "reading", show = (sid) => ctx.sidebarRight.openTabIn(sid, kind), slot = (name, attrs, body) => ctx.effect(() => ctx.slots.inject(name, () => ctx.slots.register({ name, ...attrs }, body)));
       const icon = ({ size = 22, className }) => h("svg", { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round", className, "aria-hidden": true }, h("path", { d: "M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1m0-14c2-2 5-2 9-1v14c-4-1-7-1-9 1m0-14v14" }));
-      ctx.effect(() => ctx.sidebarRightTabs.register({ id: key, kind, title: () => "\u9605\u8BFB", keepMounted: true, guide: [{ id: "reading", order: 41, title: () => "\u9605\u8BFB", description: () => "PDF \u7FFB\u8BD1\u4E0E\u5BFC\u8BFB", icon }] }));
+      ctx.effect(() => ctx.sidebarRightTabs.register({ id: key, kind, title: () => t("reading"), keepMounted: true, guide: [{ id: "reading", order: 41, title: () => t("reading"), description: () => t("intro"), icon }] }));
       ctx.effect(() => ctx.sidebarRight.registerCloseHandler(kind, (sid) => {
+        models.get(sid)?.set({ returnTo: null });
         void models.get(sid)?.close().catch(() => {
         });
       }));
@@ -27553,13 +28087,13 @@ ${text}`, { label, title, detail, body: text }) === true;
                 }
                 if (stopped) throw Error("\u4F1A\u8BDD\u5DF2\u5207\u6362");
                 if (j.args.action === "close") {
-                  const tabs = ctx.sidebarRight.tabsIn(sessionId).filter((t) => t.kind === kind);
+                  const tabs = ctx.sidebarRight.tabsIn(sessionId).filter((t2) => t2.kind === kind);
                   for (const tab of tabs) {
                     if (stopped) throw Error("\u4F1A\u8BDD\u5DF2\u5207\u6362");
                     await ctx.sidebarRight.closeIn(sessionId, tab.id);
                   }
                   if (stopped) throw Error("\u4F1A\u8BDD\u5DF2\u5207\u6362");
-                  if (ctx.sidebarRight.tabsIn(sessionId).some((t) => t.kind === kind)) throw Error("\u9605\u8BFB\u89C6\u56FE\u5C1A\u672A\u5173\u95ED\uFF0C\u8BF7\u91CD\u8BD5");
+                  if (ctx.sidebarRight.tabsIn(sessionId).some((t2) => t2.kind === kind)) throw Error("\u9605\u8BFB\u89C6\u56FE\u5C1A\u672A\u5173\u95ED\uFF0C\u8BF7\u91CD\u8BD5");
                 }
                 return result;
               });
@@ -27577,27 +28111,97 @@ ${text}`, { label, title, detail, body: text }) === true;
         }, [sessionId]);
         return null;
       }
-      const Body = createReaderUI(require2("react"), ZoomControls, model, show, TextLayer, { Modal, Button });
+      function SourceActions({ sessionId, useInput }) {
+        useLanguage();
+        const m = model(sessionId), s = useSyncExternalStore(m.subscribe, m.snapshot);
+        const draft = useInput((state) => state.draft);
+        const [open, setOpen] = useState(false);
+        const [failed, setFailed] = useState(false);
+        const active = require2("react").useRef(false);
+        useLayoutEffect(() => {
+          active.current = true;
+          return () => {
+            active.current = false;
+          };
+        }, [sessionId]);
+        const used = /* @__PURE__ */ new Map();
+        const sources = m.sources.flatMap((source) => {
+          const offset = draft.indexOf(source.token, used.get(source.token) || 0);
+          if (offset < 0) return [];
+          used.set(source.token, offset + source.token.length);
+          return [{ ...source, offset }];
+        }).sort((a, b) => a.offset - b.offset);
+        useEffect(() => {
+          m.sources = sources;
+        }, [draft, m]);
+        const go = async (source, back) => {
+          setOpen(false);
+          setFailed(false);
+          const reveal = () => {
+            if (active.current) return show(sessionId);
+          };
+          try {
+            if (!back && (source.path !== s.path || !s.visible)) {
+              await m.open(source.path, reveal, source.page, { strictPage: true, isCurrent: () => active.current });
+            } else {
+              if (!back && source.page !== s.page) await m.locate(source.page, { isCurrent: () => active.current });
+              if (!active.current) return;
+              await reveal();
+            }
+            if (!active.current) return;
+            m.set({ returnTo: null, spot: { ...source, stamp: Date.now() } });
+          } catch {
+            if (active.current) setFailed(true);
+          }
+        };
+        if (!s.returnTo && !sources.length) return null;
+        return h(
+          "div",
+          { style: { display: "flex", gap: 2, alignItems: "center" } },
+          s.returnTo && h(Button, { size: "sm", onClick: () => go(s.returnTo, true) }, t("returnReading")),
+          sources.length > 0 && h(Menu, {
+            open,
+            portal: true,
+            compact: true,
+            side: "top",
+            align: "start",
+            anchor: h(Button, { size: "sm", title: t("locate"), "aria-label": t("locate"), "aria-expanded": open, onClick: () => setOpen(!open) }, h(icon, { size: 16 })),
+            items: sources.map((source, i) => ({ id: String(i), label: h("span", { style: { display: "block", maxWidth: "min(300px,70vw)", whiteSpace: "normal", overflowWrap: "anywhere" } }, source.path + " \xB7 " + source.detail + " \xB7 " + source.token.split("\n")[1].slice(2, 38)) })),
+            onSelect: (id) => go(sources[Number(id)], false),
+            onClose: () => setOpen(false)
+          }),
+          failed && h("small", { role: "alert" }, t("lost"))
+        );
+      }
+      slot("conversation.input.left", { id: key }, SourceActions);
+      const Body = createReaderUI(require2("react"), ZoomControls, model, show, TextLayer, { Modal, Button, Menu, Input, Tooltip, t, useLanguage });
       slot("conversation.session.header.actions", { id: key }, Entry);
       slot("conversation.hero.options", { id: key }, Entry);
       slot("sidebar.right.pane.tab", { key }, Body);
       slot("sidebar.right.pane.tab.title", { key }, ({ sessionId }) => {
+        useLanguage();
         const m = model(sessionId), s = useSyncExternalStore(m.subscribe, m.snapshot);
-        return h("span", { title: s.path }, s.path.split(/[\/]/).pop() || "\u9605\u8BFB");
+        return h(
+          "span",
+          { title: s.path, "aria-label": s.path ? t("tab", { path: s.path }) : t("reading"), style: { display: "flex", gap: 5, alignItems: "center", minWidth: 0 } },
+          h(icon, { size: 15 }),
+          h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, s.path.split("/").pop() || t("reading"))
+        );
       });
-      slot("sidebar.right.tab.document.actions", { id: key }, ({ sessionId, absolutePath }) => /\.pdf$/i.test(absolutePath) ? h("button", { type: "button", title: "\u5728\u9605\u8BFB\u5DE5\u4F5C\u533A\u6253\u5F00 PDF", "aria-label": "\u9605\u8BFB PDF", style: { font: "inherit", color: "inherit", background: "transparent", border: 0, borderRadius: 8, padding: "6px 10px", cursor: "pointer" }, onClick: async (e) => {
-        const button = e.currentTarget;
-        button.disabled = true;
-        try {
-          await model(sessionId).open(absolutePath, () => show(sessionId));
-        } catch (error) {
-          model(sessionId).set({ status: error.message });
-          button.title = error.message;
-          button.textContent = "\u6253\u5F00\u5931\u8D25\uFF0C\u91CD\u8BD5";
-        } finally {
-          button.disabled = false;
-        }
-      } }, "\u9605\u8BFB") : null);
+      function Preview({ sessionId, absolutePath }) {
+        useLanguage();
+        const [state, setState] = useState("preview");
+        return h(Button, { size: "sm", disabled: state === "opening", title: t(state), "aria-label": t(state), onClick: async () => {
+          setState("opening");
+          try {
+            await model(sessionId).open(absolutePath, () => show(sessionId));
+            setState("preview");
+          } catch {
+            setState("retry");
+          }
+        } }, t(state === "preview" ? "reading" : state));
+      }
+      slot("sidebar.right.tab.document.actions", { id: key }, ({ sessionId, absolutePath }) => /\.pdf$/i.test(absolutePath) ? h(Preview, { key: absolutePath, sessionId, absolutePath }) : null);
     } };
   } });
 })();

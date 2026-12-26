@@ -222,7 +222,7 @@ export function makePanels(React,TextLayer){
     const content=await frame.pdfPage.getTextContent()
     if(cancelled)return
     if(!content.items?.some(item=>item.str?.trim())){
-     m.set({status:'这一页没有可提取的文字。'})
+     m.set({textIssue:true,status:'这一页没有可提取的文字。'})
      return
     }
     const source=await positionedText(frame.pdfPage,withoutOverprint(content))
@@ -251,10 +251,11 @@ export function makePanels(React,TextLayer){
     if(!layer.textDivs?.length)return
     await host.ownerDocument.fonts?.ready
     if(cancelled)return
+    if(m.snapshot?.().textIssue)m.set({textIssue:false})
     alignText(layer,source,v,scale)
     dispose=trackSelection(host,layer.textDivs,v.rotation||0)
    }
-   render().catch(()=>{if(!cancelled)m.set({status:'文字层不可用。'})})
+   render().catch(()=>{if(!cancelled)m.set({textIssue:true,status:'文字层不可用。'})})
    return ()=>{
     cancelled=true
     dispose?.()
