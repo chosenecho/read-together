@@ -23,11 +23,13 @@
 
 ## 安装与升级
 
+[复制安装源地址](https://chosenecho.github.io/try-together-index/) · [让 AI 用命令行安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
+
 [0.5.0](CHANGELOG.md) 适用于 DeepSeek Harness（DSH）Web 和 Desktop，要求 DSH `0.3.0-rc.1` 至 `0.3.0-rc.5`、Node.js 24 或更高版本。安装其他版本时请核对对应发布包的兼容范围。
 
-1. 在「设置 → 实验性插件」中启用「自定义插件索引」。
-2. 打开 「插件 → 发现 → 添加索引源」，添加系列索引 `https://chosenecho.github.io/dsh-plugin-index/index.json`。
-3. 在「发现」中选择「一起阅读」（`dsh-reading-together`），确认安装并启用。完整重启 DSH，打开工作区，检查右侧「阅读」入口。
+1. 在「插件 → 实验性插件」中启用「自定义插件索引」。
+2. 打开 「插件 → 发现 → 添加索引源」，添加系列索引 `https://chosenecho.github.io/try-together-index/index.json`。
+3. 在「发现」中选择「一起阅读」（`dsh-reading-together`），确认安装并启用。如有提示再重启 DSH，打开工作区，检查右侧「阅读」入口。
 
 升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。
 
@@ -142,4 +144,4 @@ npm test
 
 <a id="一起试试插件矩阵"></a>
 
-[系列插件索引](https://github.com/ChosenEcho/dsh-plugin-index) · [MIT 许可](LICENSE) · [PDF.js 许可](PDFJS-LICENSE) · [Adobe CMap 许可](cmaps/LICENSE)
+[系列插件索引](https://github.com/ChosenEcho/try-together-index) · [MIT 许可](LICENSE) · [PDF.js 许可](PDFJS-LICENSE) · [Adobe CMap 许可](cmaps/LICENSE)
