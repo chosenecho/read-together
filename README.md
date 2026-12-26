@@ -17,6 +17,10 @@
 2. 拖选一句话，点「引用」。对话草稿里会出现带文件名和页序的引文，此时还没发送。
 3. 输入「用一个生活中的例子解释这句话」，检查引文后发送。读完回答，可以对照右侧原文核实解释。
 
+[周末读书会实机示例](https://github.com/ChosenEcho/try-together/blob/main/document/showcase/README.md#一起阅读) · [下载 21 秒演示](https://raw.githubusercontent.com/ChosenEcho/try-together/main/document/showcase/read.mp4)　示例使用脚本模型。
+
+[![一起阅读 · 选中描写桥影的句子](https://raw.githubusercontent.com/ChosenEcho/try-together/main/document/showcase/read-select.png)](https://github.com/ChosenEcho/try-together/blob/main/document/showcase/README.md#一起阅读)
+
 ## 安装与升级
 
 [0.5.0](CHANGELOG.md) 适用于 DeepSeek Harness（DSH）Web 和 Desktop，要求 DSH `0.3.0-rc.1` 至 `0.3.0-rc.5`、Node.js 24 或更高版本。安装其他版本时请核对对应发布包的兼容范围。
