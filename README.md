@@ -67,7 +67,7 @@ dsh plugin --profile web add github:ChosenEcho/read-together
 
 ## 兼容性与限制
 
-仅支持 PDF，不支持 EPUB、网页、密码 PDF、自动文字识别、读图识别、书内搜索、批注或 PDF 导出；不跨设备同步位置。模型辅助阅读使用当前 Harness 会话，阅读面板需保持在线。运行环境见 [package.json](package.json) 的 `engines`（Node.js ≥24，Harness ≥0.3.0-rc.3）。开发设计见[产品需求](docs/PRD.md)、[架构](docs/architecture.md)和[界面规范](docs/ui-design.md)。测试范围见[测试规范](docs/testing.md)，各版本实测结果见[验收记录](docs/acceptance.md)。
+仅支持 PDF，不支持 EPUB、网页、密码 PDF、自动文字识别、读图识别、书内搜索、批注或 PDF 导出；不跨设备同步位置。模型辅助阅读使用当前 Harness 会话，阅读面板需保持在线。支持 DeepSeek Harness `0.3.0-rc.1` 至 `0.3.0-rc.5`，需要 Node.js 24 或更高版本。详见 [package.json](package.json) 的 `engines`。开发设计见[产品需求](docs/PRD.md)、[架构](docs/architecture.md)和[界面规范](docs/ui-design.md)。测试范围见[测试规范](docs/testing.md)，各版本实测结果见[验收记录](docs/acceptance.md)。
 
 ## 开发与测试
 
