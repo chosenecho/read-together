@@ -25,7 +25,7 @@
 
 [复制安装源地址](https://chosenecho.github.io/try-together-index/) · [让 AI 用命令行安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-[0.5.0](CHANGELOG.md) 适用于 DeepSeek Harness（DSH）Web 和 Desktop，要求 DSH `0.3.0-rc.1` 至 `0.3.0-rc.5`、Node.js 24 或更高版本。安装其他版本时请核对对应发布包的兼容范围。
+[0.5.1](CHANGELOG.md) 适用于 DeepSeek Harness（DSH）Web 和 Desktop，要求 DSH `0.3.0-rc.1` 至 `0.3.0-rc.5`、Node.js 24 或更高版本。安装其他版本时请核对对应发布包的兼容范围。
 
 1. 在「插件 → 实验性插件」中启用「自定义插件索引」。
 2. 打开 「插件 → 发现 → 添加索引源」，添加系列索引 `https://chosenecho.github.io/try-together-index/index.json`。
@@ -44,8 +44,8 @@
 确认目标配置为 `web`。使用本地包时，在安装包所在目录运行第一条命令。也可用第二条命令安装已发布的 Git 标签。二选一即可。
 
 ```sh
-dsh plugin --profile web add "./dsh-reading-together-0.5.0.tgz"
-dsh plugin --profile web add "github:ChosenEcho/read-together#v0.5.0"
+dsh plugin --profile web add "./dsh-reading-together-0.5.1.tgz"
+dsh plugin --profile web add "github:ChosenEcho/read-together#v0.5.1"
 ```
 
 </details>
@@ -103,7 +103,7 @@ dsh plugin --profile web add "github:ChosenEcho/read-together#v0.5.0"
 
 需要回退时，移除当前包，装回原版本并恢复配置和启用状态。重启后检查 PDF 和书签。恢复书签备份前，先另存现有文件，避免覆盖升级后新增的记录。
 
-- 0.2.0 的 `.dsh-reading-*-notes.json` 和 `.dsh-reading-*-progress.json` 保留在原处，0.5.0 不读写或删除它们。旧批注和高亮不会迁移，请保留旧版或另存记录。
+- 0.2.0 的 `.dsh-reading-*-notes.json` 和 `.dsh-reading-*-progress.json` 保留在原处，0.5.1 不读写或删除它们。旧批注和高亮不会迁移，请保留旧版或另存记录。
 - 一起阅读不依赖旧的 `dsh-pdf-index`。若曾单独安装且已不再需要，可停用并移除它，保留数据目录。Web 命令为 `dsh plugin --profile web remove dsh-pdf-index`。
 
 <a id="兼容性与限制"></a>
