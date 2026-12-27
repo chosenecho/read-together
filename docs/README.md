@@ -1,6 +1,6 @@
 # 一起阅读 · 文档导航
 
-**DSH 0.4 草案**　多目录中的 PDF 与分支阅读 · [需求与待办](PRD.md#dsh-04-需求草案) · [架构评估](architecture.md#dsh-04-架构草案)。不计入一期验收。
+**DSH 0.4.0-alpha.2**　PDF 来源、双引用与书签 · [需求与待办](PRD.md#dsh-04-适配与待办) · [适配设计](architecture.md#dsh-04-适配设计) · [专项验收](testing.md#dsh-04-专项验收)
 
 [安装与使用](../README.md) · [AI 开发约定](../AGENTS.md)
 
