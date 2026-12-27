@@ -169,6 +169,7 @@ export function apply(ctx) {
         return res.writeHead(200,{
           'Content-Type':'application/pdf',
           'Content-Length':bytes.length,
+          ...(source.source?{'X-KA-Reading-Source':encodeURIComponent(source.source)}:{}),
           'X-KA-Reading-Path':encodeURIComponent(source.path),
           'X-KA-Reading-Version':encodeURIComponent(source.version??''),
         }).end(bytes)

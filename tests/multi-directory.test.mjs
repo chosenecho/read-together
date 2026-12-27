@@ -6,7 +6,8 @@ import {localScope} from './workspace.mjs'
 import {toolPDF} from '../core.mjs'
 import {readingContext} from '../context.mjs'
 import {reader,A as first,B as second} from './product/reader.mjs'
-import {settle} from './product/components.mjs'
+import {draft} from './product/draft.mjs'
+import {content,key,settle} from './product/components.mjs'
 import {bindQuoteInput} from '../quote.mjs'
 
 const A=resolve('a','资料'),B=resolve('b','资料'),privateDir=resolve('memory'),outer=resolve('a')
@@ -159,4 +160,78 @@ test('an enclosing resource never duplicates a nested session PDF or its bookmar
  assert.deepEqual(state.listed,[A,outer])
  assert.equal(await toolPDF(ctx,'s',join(A,'same.pdf')),a.files[0].ref)
  await assert.rejects(toolPDF(ctx,'s','资料/same.pdf',key),/不可用/)
+})
+
+test('identical folder names have readable previews and stable quote and bookmark targets',async t=>{
+ const {list,send,state}=setup()
+ const a=await list(),b=await list({root:a.roots[1].key})
+ assert.deepEqual(a.roots.map(r=>r.source),['a / 资料','b / 资料'])
+ state.configured.reverse()
+ assert.deepEqual((await list()).roots,a.roots)
+ const r=await reader(t),d=draft(r),tab=r.slot('sidebar.right.pane.tab.title')
+ for(const [i,catalog] of [a,b].entries()){
+  const path=catalog.files[0].ref,page=i+2
+  const {headers}=await send('load',{path})
+  const source=decodeURIComponent(headers['x-ka-reading-source'])
+  assert.equal(source,a.roots[i].source)
+  assert.equal(decodeURIComponent(headers['x-ka-reading-path']),path)
+  const title=source+' / same.pdf'
+  r.m.set({path,source,page,total:5,visible:true,panel:'bookmarks'})
+  assert.equal(content(tab.render()),title)
+  assert.equal(tab.render().props.title,title)
+  const mark=()=>content(r.ui.one(n=>n.props.className==='rd-source'))
+  assert.equal(mark(),title)
+  r.ui.named('新增书签').props.onClick()
+  assert.ok(mark().includes(title))
+  assert.ok(mark().includes('第 '+page+' 页'))
+  assert.ok(r.m.insertQuote({path,page,text:'正文'}))
+  assert.equal(d.quotes[i].summary.title,title)
+  assert.equal(d.quotes[i].summary.label,title+' · 第 '+page+' 页')
+  assert.equal(d.quotes[i].raw,path+' · 第 '+page+' 页\n正文')
+  assert.equal(r.m.sources[i].path,path)
+ }
+ const menu=d.actions.one(n=>n.type==='menu').props
+ assert.deepEqual(menu.items.map(item=>content(item.label)),[
+  'a / 资料 / same.pdf · 第 2 页 · 正文','b / 资料 / same.pdf · 第 3 页 · 正文'])
+ const opened=[]
+ r.m.open=async(path,show,page)=>opened.push([path,page])
+ await menu.onSelect('0')
+ assert.deepEqual(opened,[[a.files[0].ref,2]])
+})
+
+test('revoked picker selection stays empty until explicit reselection, even with one remaining root',async t=>{
+ const {list,state}=setup()
+ const r=await reader(t)
+ await r.m.open(first,undefined,2)
+ r.list=list
+ r.ui.named('切换 PDF').props.onClick({})
+ const picker=r.picker()
+ await settle()
+ const select=()=>picker.named('工作目录')
+ assert.equal(content(select()),'a / 资料b / 资料')
+ const down=key('ArrowDown',{tagName:'SELECT'})
+ picker.render().props.onKeyDown(down)
+ assert.equal(down.defaultPrevented,false)
+ assert.equal(down.stopped,true)
+ const [a,b]=select().children.flat().filter(n=>n?.type==='option')
+ select().props.onChange({target:{value:b.props.value}})
+ picker.render()
+ await settle()
+ assert.match(content(picker.one(n=>n.props.className==='rd-file')),/b \/ 资料/)
+ state.configured=[A]
+ r.language='en'
+ picker.named('Refresh PDFs').props.onClick()
+ picker.render()
+ await settle()
+ assert.equal(picker.named('Folder').props.value,'')
+ assert.match(content(picker.role('alert')),/unavailable/)
+ assert.equal(picker.all(n=>n.props.className==='rd-file').length,0)
+ assert.deepEqual(state.listed,[A,B])
+ picker.named('Folder').props.onChange({target:{value:a.props.value}})
+ picker.render()
+ await settle()
+ assert.equal(picker.all(n=>n.type==='select').length,0)
+ assert.deepEqual(state.listed,[A,B,A])
+ assert.equal(r.m.snapshot().path,first)
+ assert.equal(r.m.snapshot().page,2)
 })

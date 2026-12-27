@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto'
-import {basename,isAbsolute,relative,resolve,sep} from 'node:path'
+import {basename,parse,isAbsolute,relative,resolve,sep} from 'node:path'
 
 const slash=p=>String(p).replaceAll(String.fromCharCode(92),'/')
 // Relative PDF paths and the bookmark store must have exactly one local owner.
@@ -28,6 +28,31 @@ const within=(dir,path)=>{
  return !isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+sep)
 }
 
+// Compute display names from this request's verified roots only.
+function nameRoots(roots){
+ const parts=roots.map(({dir})=>dir.slice(parse(dir).root.length).split(sep)
+  .filter(Boolean).map(p=>p.replace(/[\\/:\x00-\x1f]/g,'_')))
+ const used=new Set()
+ for(const root of [...roots].sort((a,b)=>a.dir<b.dir?-1:1)){
+  const i=roots.indexOf(root)
+  let peers=roots.map((_,j)=>j).filter(j=>j!==i&&roots[j].label===root.label)
+  let label=root.label
+  for(let n=2;peers.length&&n<=parts[i].length;n++){
+   const parent=parts[i].at(-n)
+   const next=peers.filter(j=>parts[j].at(-n)===parent)
+   if(next.length<peers.length)label=parent+(n===2?' / ':' / … / ')+label
+   peers=next
+  }
+  // Identical tails on separate volumes, or sanitized names that coincide.
+  if(peers.length)label+=' ('+(1+roots.filter(r=>r.label===root.label&&r.dir<root.dir).length)+')'
+  let unique=label
+  for(let n=2;used.has(unique);n++)unique=label+' ('+n+')'
+  used.add(unique)
+  root.source=unique
+ }
+ return roots
+}
+
 export async function pdfRoots(ctx,sid,scope){
  const base=localRoot(scope,sid),primary=directory(base)
  const registry=ctx.get?.('workspaceRegistry')
@@ -51,7 +76,7 @@ export async function pdfRoots(ctx,sid,scope){
    roots.push(directory(dir))
   }catch{/* A missing or remapped extra directory is not available. */}
  }
- return roots
+ return nameRoots(roots)
 }
 
 export function pdfLocation(roots,path,root){
@@ -67,6 +92,7 @@ export function pdfLocation(roots,path,root){
   owner=roots.filter(r=>within(r.dir,path)).sort((a,b)=>b.dir.length-a.dir.length)[0]
   if(!owner)throw Error('PDF 必须位于当前工作区。')
  }
+ if(owner.detached)throw unavailable()
  if(tagged)path=path.slice(tagged[0].length)
  if(absolute?!within(owner.dir,path):isAbsolute(path))throw unavailable()
  const local=absolute?slash(relative(owner.dir,path)):slash(path)
@@ -99,7 +125,13 @@ export async function toolPDF(ctx,sid,path,root){
 export async function pdfCatalog(ctx,sid,scope,request,signal){
  const roots=await pdfRoots(ctx,sid,scope)
  const current=request.currentPath
- const selected=roots.find(r=>r.key===request.root)??roots.find(r=>current?.startsWith(r.key+'/'))??roots[0]
+ const options=roots.filter(r=>!r.detached).map(({key,source,label})=>({key,label,source:source??label}))
+ const key=request.root??reference.exec(current)?.[1]??roots[0].key
+ const requested=roots.find(r=>r.key===key&&!r.detached)
+ // Older clients expect a catalog even when the current document is detached.
+ if(!requested&&(request.requireSelection||roots[0].detached))
+  return {roots:options,root:'',unavailable:true,files:[],skipped:0}
+ const selected=requested??roots[0]
  const prefix=roots.length>1?selected.key+'/':''
  const nested=roots.filter(r=>r!==selected&&within(selected.dir,r.dir))
  const result=await listPDFs(ctx.fs,selected.dir,undefined,signal,nested.map(r=>r.dir))
@@ -107,9 +139,7 @@ export async function pdfCatalog(ctx,sid,scope,request,signal){
   file.ref=prefix+file.path
   file.current=current===file.ref||current===selected.key+'/'+file.path||selected===roots[0]&&current===file.path
  }
- return {...result,root:selected.key,roots:roots.map(({key,label})=>({key,label})),
-  unavailable:request.root?request.root!==selected.key:
-   reference.test(current)&&!roots.some(r=>current.startsWith(r.key+'/'))}
+ return {...result,root:selected.key,roots:options,unavailable:!requested}
 }
 
 export function relativeName(root,target){
@@ -173,7 +203,7 @@ export async function readPDF(ctx,sessionId,path) {
 export async function loadPDF(ctx,sid,scope,path){
  const {owner,local,prefix}=pdfLocation(await pdfRoots(ctx,sid,scope),path)
  const pdf=await readScopedPDF(ctx.fs,owner.dir,local)
- return {...pdf,path:prefix+pdf.path}
+ return {...pdf,path:prefix+pdf.path,...(prefix?{source:owner.source??owner.label}:{})}
 }
 
 export async function readScopedPDF(fs,rootDir,path){

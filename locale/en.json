@@ -23,6 +23,7 @@
     "copyFailed": "Could not copy. Use {key} to copy.",
     "insertFailed": "Could not add to chat. Retry or copy the selection.",
     "selection": "Selection actions",
+    "chooseFolder": "Select a folder",
     "directory": "Folder",
     "rootLost": "The original folder is unavailable. Refresh and select the PDF again.",
     "readOnly": "Bookmarks cannot be saved in read-only mode.",

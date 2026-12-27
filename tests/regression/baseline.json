@@ -241,6 +241,8 @@
       "bookmark files stay root-relative across duplicate names, updates and read-only sessions",
       "directory selection only enumerates the chosen root and never offers private grants",
       "folder picker switches only its list until the qualified file opens",
+      "identical folder names have readable previews and stable quote and bookmark targets",
+      "revoked picker selection stays empty until explicit reselection, even with one remaining root",
       "revoked, remapped, missing and cold roots cannot redirect old references to the session folder"
     ],
     "tests/phase2-host.test.mjs": [
@@ -287,11 +289,11 @@
     "page-render.test.mjs": "ea737c31a89fb7e7411de9197670a5a272a20a8626e5bd864552677fbab9d6e2",
     "product-regression.test.mjs": "e16df1b8df7345b16f1624109b5522b97c6b1d002f367327d8cd6252da44b6dc",
     "quote.test.mjs": "d2064214ee9da178cdf493b601118a17675a61fcfe9c0953e2d459a9f7534b19",
-    "regression.test.mjs": "dfb31034b29118716b1678dbe80ab0db946e72085117a341744494d1729f6a55",
+    "regression.test.mjs": "6cddc7d444d97db3a31632b097783bf4291d01403949119100a957f6a0eaa354",
     "selection-ui.test.mjs": "f4923c89aa313fd1aa91be6720d870c17d923e46783ab38b4f02635422b81c9a",
     "tests/alpha-workspace.test.mjs": "e5e61215f11d93cbafce94a9b892f864043c8f01f9cfcc7f5b2e39b899880e4e",
     "tests/host-fixture.mjs": "19d136484eb0fcee5dfbb8d19841c1ff8f3a55523ffa674be06b97d53544df40",
-    "tests/multi-directory.test.mjs": "3cdf56f7dd7476a873d4be9d6d261676372499e91d49a3625dc17dd9f75b1511",
+    "tests/multi-directory.test.mjs": "f858e5a21b3c98f68106004e23ca5255b7b29eb31463e446d0f4cf9c8acf4805",
     "tests/phase2-host.test.mjs": "9f7fa962d559916e73f1cbcb3c60c07aa190f545246061c357f3815d1b0d5fbe",
     "tests/phase3-host.test.mjs": "9d4046eec4c0d251c333c36f49577f33a72b3359c25eaad3122c15245d8156fc",
     "tests/product/components.mjs": "2a8ef7dc43f5177889e21e16df05ca24f76b39e7ce7167564235e7045e4fa756",

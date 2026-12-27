@@ -25,6 +25,7 @@
       copyFailed: "\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u4F7F\u7528 {key} \u590D\u5236",
       insertFailed: "\u672A\u80FD\u52A0\u5165\u5BF9\u8BDD\uFF0C\u8BF7\u91CD\u8BD5\u6216\u590D\u5236\u9009\u6587",
       selection: "\u9009\u6587\u64CD\u4F5C",
+      chooseFolder: "\u8BF7\u9009\u62E9\u76EE\u5F55",
       directory: "\u5DE5\u4F5C\u76EE\u5F55",
       rootLost: "\u539F\u76EE\u5F55\u5DF2\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5237\u65B0\u5E76\u91CD\u65B0\u9009\u62E9 PDF\u3002",
       readOnly: "\u5F53\u524D\u4E3A\u53EA\u8BFB\u6A21\u5F0F\uFF0C\u65E0\u6CD5\u4FDD\u5B58\u4E66\u7B7E\u3002",
@@ -126,6 +127,7 @@
       copyFailed: "Could not copy. Use {key} to copy.",
       insertFailed: "Could not add to chat. Retry or copy the selection.",
       selection: "Selection actions",
+      chooseFolder: "Select a folder",
       directory: "Folder",
       rootLost: "The original folder is unavailable. Refresh and select the PDF again.",
       readOnly: "Bookmarks cannot be saved in read-only mode.",
@@ -26260,7 +26262,7 @@
         position++;
         lastSyncError = "";
         openTask = null;
-        set({ path: loaded.path || path, page: target, total, version: loaded.version ?? "", visible: true, loading: false, pagePending: false, status: "", viewRevision: s.viewRevision + 1, outline: [], pageLabels: labels, bookmarks: [], panel: options.panel ?? null, locationNotice: options.notice ?? (page !== void 0 ? "\u5DF2\u5B9A\u4F4D\u5230\u7B2C " + target + " \u9875" : ""), focusId: (s.focusId || 0) + 1 });
+        set({ path: loaded.path || path, source: loaded.source, page: target, total, version: loaded.version ?? "", visible: true, loading: false, pagePending: false, status: "", viewRevision: s.viewRevision + 1, outline: [], pageLabels: labels, bookmarks: [], panel: options.panel ?? null, locationNotice: options.notice ?? (page !== void 0 ? "\u5DF2\u5B9A\u4F4D\u5230\u7B2C " + target + " \u9875" : ""), focusId: (s.focusId || 0) + 1 });
         const revision = s.viewRevision;
         try {
           const showing = show?.();
@@ -26613,6 +26615,87 @@
       });
     }
     return { wait, report, invalidate };
+  }
+
+  // quote.mjs
+  function pdfLabel(path, source) {
+    const folder = /^@([^/]+)~[a-f0-9]{12}:\//.exec(path)?.[1];
+    const name = path.split("/").pop();
+    return folder ? (source || folder) + " / " + name : name;
+  }
+  function pdfTitle(path, source) {
+    return path.replace(/^@([^/]+)~[a-f0-9]{12}:\//, (_, folder) => (source || folder) + " / ");
+  }
+  var unavailableQuote = () => false;
+  var bindings = /* @__PURE__ */ new WeakMap();
+  function sameCaret(a, b) {
+    return a && b && a.draftRev === b.draftRev && a.start === b.start && a.end === b.end;
+  }
+  function bindQuoteInput(model, inputActions) {
+    const inputs = bindings.get(model) ?? [];
+    bindings.set(model, inputs);
+    let translationEnd;
+    function insertQuote({ text, path, page, translate = false } = {}) {
+      if (model.insertQuote !== insertQuote || typeof text !== "string" || !text.trim()) return false;
+      if (!Number.isSafeInteger(page) || page < 1 || typeof path !== "string") return false;
+      const title = path.replaceAll("\\", "/");
+      if (!/\.pdf$/i.test(title) || /^(?:\/|[a-z]:)|[\r\n]/i.test(title) || title.split("/").includes("..")) return false;
+      const prompt = model.t?.("prompt") ?? "\u7FFB\u8BD1\u4EE5\u4E0B\u6587\u5B57\uFF1A";
+      const detail = model.t?.("page", { page }) ?? `\u7B2C ${page} \u9875`;
+      const view = model.snapshot?.();
+      const source = view?.path === title ? view.source : void 0;
+      const display = pdfTitle(title, source);
+      const label = `${pdfLabel(title, source)} \xB7 ${detail}`;
+      try {
+        const quote = () => {
+          const raw = `${title} \xB7 ${detail}
+${text}`;
+          if (inputActions?.insertQuote?.(raw, { label, title: display, detail, body: text }) !== true) return false;
+          try {
+            model.onQuoted?.({ raw, path: title, title: display, page, detail });
+          } catch {
+            model.set?.({ feedback: "reveal" });
+          }
+          return true;
+        };
+        if (!translate) return quote();
+        if (typeof inputActions?.insertText !== "function" || typeof inputActions.insertQuote !== "function") return false;
+        const before = inputActions.captureInsertion();
+        const at = before.end;
+        const prefix = at ? "\n" + prompt : prompt;
+        const reuse = translationEnd?.prompt === prompt && sameCaret(translationEnd, before);
+        if (!reuse && !inputActions.insertText(prefix, { ...before, start: at })) return false;
+        let accepted = false;
+        try {
+          accepted = quote();
+          return accepted;
+        } finally {
+          if (accepted) {
+            translationEnd = void 0;
+            try {
+              translationEnd = { ...inputActions.captureInsertion(), prompt };
+            } catch {
+            }
+          } else if (!reuse) {
+            const end = at + prefix.length;
+            const written = { start: end, end, draftRev: before.draftRev + 1 };
+            if (sameCaret(written, inputActions.captureInsertion())) {
+              inputActions.insertText("", { ...written, start: at });
+            }
+          }
+        }
+      } catch {
+        return false;
+      }
+    }
+    inputs.push(insertQuote);
+    model.insertQuote = insertQuote;
+    return () => {
+      const index = inputs.indexOf(insertQuote);
+      if (index < 0) return;
+      inputs.splice(index, 1);
+      model.insertQuote = inputs.at(-1) ?? unavailableQuote;
+    };
   }
 
   // selection-ui.mjs
@@ -27127,7 +27210,8 @@ canvas.hiddenCanvasElement{display:none!important}
 .rd-empty .rd-picker{margin-top:20px}
 .rd-picker .rd-row{gap:8px;margin-bottom:6px}
 .rd-picker .rd-row button{margin:0 0 0 auto}
-.rd .rd-picker .rd-root{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin-bottom:8px}
+.rd-source{display:block;overflow-wrap:anywhere;white-space:normal;margin-bottom:6px}
+.rd .rd-picker .rd-root{display:grid;grid-template-columns:fit-content(40%) minmax(0,1fr);overflow-wrap:anywhere;align-items:center;gap:8px;margin-bottom:8px}
 .rd .rd-picker .rd-root select{min-width:0;height:36px;font:inherit;color:inherit}
 .rd-picker .rd-find{position:relative;margin-bottom:8px}
 .rd-find>svg{position:absolute;left:12px;top:12px;color:var(--dsw-alias-label-secondary,inherit);pointer-events:none}
@@ -27173,10 +27257,13 @@ canvas.hiddenCanvasElement{display:none!important}
       useEffect(() => {
         const controller = new AbortController(), { signal } = controller;
         setResult((prev) => ({ ...prev, loading: true, error: false }));
-        m.call("list", { currentPath: path, root: selected }, signal).then((data) => {
+        m.call("list", { currentPath: path, root: selected, requireSelection: true }, signal).then((data) => {
           if (signal.aborted) return;
-          if (data?.unavailable && selected) selectRoot(void 0);
-          setResult({ roots: data?.roots, root: data?.root, unavailable: data?.unavailable, files: Array.isArray(data?.files) ? data.files : [], skipped: data?.skipped || 0 });
+          if (data?.unavailable) {
+            setResult({ roots: data.roots, root: "", unavailable: true, files: [] });
+            return;
+          }
+          setResult({ roots: data?.roots, root: data?.root, files: Array.isArray(data?.files) ? data.files : [], skipped: data?.skipped || 0 });
         }).catch(() => {
           if (!signal.aborted) setResult({ files: [], error: true });
         });
@@ -27186,6 +27273,8 @@ canvas.hiddenCanvasElement{display:none!important}
         task.current = null;
       }, []);
       const filter = query.trim().toLowerCase().replaceAll("\\", "/");
+      const folder = result.roots?.find((r) => r.key === result.root);
+      const source = result.roots?.length > 1 || selected ? folder?.source ?? folder?.label : "";
       const files = result.files.filter((file) => file.path.toLowerCase().includes(filter));
       const tooLarge = (file) => file.tooLarge || file.size > 64 * 1024 * 1024;
       const enabled = files.filter((f) => !tooLarge(f));
@@ -27215,8 +27304,12 @@ canvas.hiddenCanvasElement{display:none!important}
         highlight(file.path);
         try {
           await choose(file);
-        } catch {
+        } catch (error) {
           if (token !== task.current) return;
+          if (error?.readerCode === "rootLost") {
+            retry2();
+            return;
+          }
           fail(file.path);
           focus(file.path);
         } finally {
@@ -27227,7 +27320,10 @@ canvas.hiddenCanvasElement{display:none!important}
         }
       }
       function keys(e) {
-        if (e.target?.tagName === "SELECT") return;
+        if (e.target?.tagName === "SELECT") {
+          if (e.key !== "Tab" && e.key !== "Escape") e.stopPropagation();
+          return;
+        }
         if (e.nativeEvent.isComposing || e.keyCode === 229) return;
         if (e.key === "Escape" && (pending || query && e.target === search.current)) {
           e.preventDefault();
@@ -27251,8 +27347,8 @@ canvas.hiddenCanvasElement{display:none!important}
       let message;
       if (result.error) message = [t("listFailed"), h("button", { type: "button", onClick: retry2 }, t("retry"))];
       else if (result.loading && !files.length) message = [t("searching")];
-      else if (!result.files.length) message = [t(result.skipped ? "partialNone" : "none"), h("p", { className: "rd-muted" }, t("hint"))];
-      else if (!files.length) message = [t("noMatch"), h("button", { type: "button", onClick: clear }, t("clear"))];
+      else if (!result.unavailable && !result.files.length) message = [t(result.skipped ? "partialNone" : "none"), h("p", { className: "rd-muted" }, t("hint"))];
+      else if (!result.unavailable && !files.length) message = [t("noMatch"), h("button", { type: "button", onClick: clear }, t("clear"))];
       return h(
         "div",
         { className: "rd-picker", ref: rows, onKeyDown: keys },
@@ -27263,25 +27359,26 @@ canvas.hiddenCanvasElement{display:none!important}
           h("small", { "aria-live": "polite" }, result.loading ? t("searching") : result.error ? "" : files.length),
           h("button", { type: "button", onClick: retry2, disabled: !!result.loading || !!pending, "aria-label": t("refresh"), title: t("refresh") }, icon("refresh"))
         ),
-        result.roots?.length > 1 && h(
+        (result.roots?.length > 1 || result.unavailable && result.roots?.length > 0) && h(
           "div",
           { className: "rd-root" },
           h("span", null, t("directory")),
-          h("select", { "aria-label": t("directory"), value: result.root, disabled: !!pending || !!result.loading, onChange: (e) => {
-            const root = e.target.value;
-            selectRoot(root);
-            highlight("");
-            fail("");
-            setQuery("");
-            setResult((prev) => ({ ...prev, root, files: [], loading: true }));
-          } }, result.roots.map((r) => h(
-            "option",
-            { key: r.key, value: r.key },
-            result.roots.some((other) => other !== r && other.label === r.label) ? r.key.slice(1, -1) : r.label
-          )))
+          h(
+            "select",
+            { "aria-label": t("directory"), value: result.root, title: source || void 0, disabled: !!pending, onChange: (e) => {
+              const root = e.target.value;
+              selectRoot(root);
+              highlight("");
+              fail("");
+              setQuery("");
+              setResult((prev) => ({ ...prev, root, files: [], loading: true, unavailable: false }));
+            } },
+            result.unavailable && h("option", { value: "", disabled: true }, t("chooseFolder")),
+            result.roots.map((r) => h("option", { key: r.key, value: r.key }, r.source ?? r.label))
+          )
         ),
         result.unavailable && h("div", { role: "alert", className: "rd-problem" }, t("rootLost")),
-        h(
+        !result.unavailable && h(
           "div",
           { className: "rd-find" },
           icon("search"),
@@ -27295,7 +27392,7 @@ canvas.hiddenCanvasElement{display:none!important}
         message && h("div", { className: "rd-message" }, ...message),
         files.map((file) => {
           const split = file.path.lastIndexOf("/"), name = file.path.slice(split + 1);
-          const dir = split >= 0 ? file.path.slice(0, split) : result.roots?.length > 1 ? result.roots.find((r) => r.key === result.root)?.label : t("root");
+          const dir = [source, split >= 0 ? file.path.slice(0, split) : ""].filter(Boolean).join(" / ") || t("root");
           const size = tooLarge(file) ? t("limit") : !Number.isFinite(file.size) ? "" : file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + " MiB" : Math.ceil(file.size / 1024) + " KiB";
           return h(
             "div",
@@ -27641,6 +27738,8 @@ canvas.hiddenCanvasElement{display:none!important}
       } });
       if (s.panel === "open") side = picker;
       if (s.panel === "outline") side = s.outline?.length ? outline(s.outline) : h("p", { className: "rd-muted" }, t(busy ? "loadingOutline" : "noOutline"));
+      const documentLabel = s.source ? pdfTitle(s.path, s.source) : pdfLabel(s.path);
+      const markSource = s.source && h("small", { className: "rd-source" }, documentLabel);
       const marks = [...s.bookmarks || []].sort((a, b) => a.page - b.page);
       const marked = marks.some((b) => b.page === s.page);
       const label = (b) => b.defaultTitle ? b.title : t("markTarget", { title: b.title, page: t("page", { page: b.page }) });
@@ -27655,6 +27754,7 @@ canvas.hiddenCanvasElement{display:none!important}
       if (s.panel === "bookmarks") side = h(
         "div",
         null,
+        markSource,
         button(t("add"), () => begin(), "bookmark", false, { ref: addRef }),
         marks.length ? marks.map((b) => h(
           "article",
@@ -27689,7 +27789,7 @@ canvas.hiddenCanvasElement{display:none!important}
       if (s.panel === "save") side = h(
         "form",
         { onSubmit: saveMark },
-        h("small", { title: s.path }, t("markTarget", { title: s.path.split("/").pop(), page: t("page", { page: editing?.page || s.page }) })),
+        h("small", { className: "rd-source", title: s.source ? documentLabel : s.path }, t("markTarget", { title: documentLabel, page: t("page", { page: editing?.page || s.page }) })),
         h("label", null, t("title"), h(Input, { ref: titleRef, "aria-label": t("title"), value: title, onChange: (e) => {
           setTitle(e.target.value);
           setEditing({ ...editing, defaultTitle: false });
@@ -27819,6 +27919,7 @@ canvas.hiddenCanvasElement{display:none!important}
             h(Button, { variant: "primary", disabled: busy || deleteInFlight.current, onClick: confirmDelete }, t(busy ? "deleting" : "delete"))
           )
         },
+        markSource && h("p", { className: "rd-source", style: { overflowWrap: "anywhere" } }, documentLabel),
         h("p", { style: { overflowWrap: "anywhere" } }, label(deleteTarget)),
         error && h("p", { role: "alert" }, t(error))
       ) : null;
@@ -27937,81 +28038,6 @@ canvas.hiddenCanvasElement{display:none!important}
     await retry(call, "ack", { ...claim, result });
   }
 
-  // quote.mjs
-  function pdfLabel(path) {
-    const folder = /^@([^/]+)~[a-f0-9]{12}:\//.exec(path)?.[1];
-    const name = path.split("/").pop();
-    return folder ? folder + " / " + name : name;
-  }
-  var unavailableQuote = () => false;
-  var bindings = /* @__PURE__ */ new WeakMap();
-  function sameCaret(a, b) {
-    return a && b && a.draftRev === b.draftRev && a.start === b.start && a.end === b.end;
-  }
-  function bindQuoteInput(model, inputActions) {
-    const inputs = bindings.get(model) ?? [];
-    bindings.set(model, inputs);
-    let translationEnd;
-    function insertQuote({ text, path, page, translate = false } = {}) {
-      if (model.insertQuote !== insertQuote || typeof text !== "string" || !text.trim()) return false;
-      if (!Number.isSafeInteger(page) || page < 1 || typeof path !== "string") return false;
-      const title = path.replaceAll("\\", "/");
-      if (!/\.pdf$/i.test(title) || /^(?:\/|[a-z]:)|[\r\n]/i.test(title) || title.split("/").includes("..")) return false;
-      const prompt = model.t?.("prompt") ?? "\u7FFB\u8BD1\u4EE5\u4E0B\u6587\u5B57\uFF1A";
-      const detail = model.t?.("page", { page }) ?? `\u7B2C ${page} \u9875`;
-      const label = `${pdfLabel(title)} \xB7 ${detail}`;
-      try {
-        const quote = () => {
-          const raw = `${title} \xB7 ${detail}
-${text}`;
-          if (inputActions?.insertQuote?.(raw, { label, title, detail, body: text }) !== true) return false;
-          try {
-            model.onQuoted?.({ raw, path: title, page, detail });
-          } catch {
-            model.set?.({ feedback: "reveal" });
-          }
-          return true;
-        };
-        if (!translate) return quote();
-        if (typeof inputActions?.insertText !== "function" || typeof inputActions.insertQuote !== "function") return false;
-        const before = inputActions.captureInsertion();
-        const at = before.end;
-        const prefix = at ? "\n" + prompt : prompt;
-        const reuse = translationEnd?.prompt === prompt && sameCaret(translationEnd, before);
-        if (!reuse && !inputActions.insertText(prefix, { ...before, start: at })) return false;
-        let accepted = false;
-        try {
-          accepted = quote();
-          return accepted;
-        } finally {
-          if (accepted) {
-            translationEnd = void 0;
-            try {
-              translationEnd = { ...inputActions.captureInsertion(), prompt };
-            } catch {
-            }
-          } else if (!reuse) {
-            const end = at + prefix.length;
-            const written = { start: end, end, draftRev: before.draftRev + 1 };
-            if (sameCaret(written, inputActions.captureInsertion())) {
-              inputActions.insertText("", { ...written, start: at });
-            }
-          }
-        }
-      } catch {
-        return false;
-      }
-    }
-    inputs.push(insertQuote);
-    model.insertQuote = insertQuote;
-    return () => {
-      const index = inputs.indexOf(insertQuote);
-      if (index < 0) return;
-      inputs.splice(index, 1);
-      model.insertQuote = inputs.at(-1) ?? unavailableQuote;
-    };
-  }
-
   // client.js
   GlobalWorkerOptions.workerSrc = "/ka-reading-worker";
   window.__ModuleLoader__.load({ id: "dsh-reading-together", factory(require2) {
@@ -28033,7 +28059,7 @@ ${text}`;
         if (!r.ok) throw Error("\u9605\u8BFB\u8FDE\u63A5\u5931\u8D25");
         if (r.headers.get("content-type")?.split(";")[0] !== "application/pdf") {
           const v = await r.json();
-          throw Error(v.error || "\u65E0\u6CD5\u6253\u5F00 PDF");
+          throw Object.assign(Error(v.error || "\u65E0\u6CD5\u6253\u5F00 PDF"), { readerCode: v.readerCode });
         }
         const data = new Uint8Array(await r.arrayBuffer()), task = getDocument({
           data,
@@ -28051,7 +28077,7 @@ ${text}`;
         if (signal?.aborted) abort();
         try {
           const doc = await task.promise;
-          return { doc, version: decode(r.headers.get("x-ka-reading-version")), path: decode(r.headers.get("x-ka-reading-path")) || path };
+          return { doc, source: decode(r.headers.get("x-ka-reading-source")), version: decode(r.headers.get("x-ka-reading-version")), path: decode(r.headers.get("x-ka-reading-path")) || path };
         } finally {
           signal?.removeEventListener("abort", abort);
         }
@@ -28062,8 +28088,8 @@ ${text}`;
       m.insertQuote = unavailableQuote;
       m.t = t;
       m.sources = [];
-      m.onQuoted = ({ raw, path, page, detail }) => {
-        const source = { token: formatQuoteText(raw), path, page, detail, ...m.quoteSpot };
+      m.onQuoted = ({ raw, path, title, page, detail }) => {
+        const source = { token: formatQuoteText(raw), path, title, page, detail, ...m.quoteSpot };
         m.sources.push(source);
         m.quoteSpot = null;
         if (host.isFullscreen()) {
@@ -28202,7 +28228,7 @@ ${text}`;
             side: "top",
             align: "start",
             anchor: h(Button, { size: "sm", title: t("locate"), "aria-label": t("locate"), "aria-expanded": open, onClick: () => setOpen(!open) }, h(icon, { size: 16 })),
-            items: sources.map((source, i) => ({ id: String(i), label: h("span", { style: { display: "block", maxWidth: "min(300px,70vw)", whiteSpace: "normal", overflowWrap: "anywhere" } }, source.path + " \xB7 " + source.detail + " \xB7 " + source.token.split("\n")[1].slice(2, 38)) })),
+            items: sources.map((source, i) => ({ id: String(i), label: h("span", { style: { display: "block", maxWidth: "min(300px,70vw)", whiteSpace: "normal", overflowWrap: "anywhere" } }, source.title + " \xB7 " + source.detail + " \xB7 " + source.token.split("\n")[1].slice(2, 38)) })),
             onSelect: (id) => go(sources[Number(id)], false),
             onClose: () => setOpen(false)
           }),
@@ -28217,11 +28243,12 @@ ${text}`;
       slot("sidebar.right.pane.tab.title", { key }, ({ sessionId }) => {
         useLanguage();
         const m = model(sessionId), s = useSyncExternalStore(m.subscribe, m.snapshot);
+        const label = pdfLabel(s.path, s.source), title = pdfTitle(s.path, s.source);
         return h(
           "span",
-          { title: s.path, "aria-label": s.path ? t("tab", { path: s.path }) : t("reading"), style: { display: "flex", gap: 5, alignItems: "center", minWidth: 0 } },
+          { className: "rd-tab", title, "aria-label": s.path ? t("tab", { path: title }) : t("reading"), style: { display: "flex", gap: 5, alignItems: "center", minWidth: 0 } },
           h(icon, { size: 15 }),
-          h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, pdfLabel(s.path) || t("reading"))
+          h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, label || t("reading"))
         );
       });
       function Preview({ sessionId, absolutePath }) {

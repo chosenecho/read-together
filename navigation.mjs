@@ -147,7 +147,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
    const old=doc,oldFrame=frame,oldState=s;
    pageTask?.controller.abort(stale());pageTask=null;pageGeneration++;
    doc=source;frame=prepared;epoch++;committed=true;position++;lastSyncError='';openTask=null;
-   set({path:loaded.path||path,page:target,total,version:loaded.version??'',visible:true,loading:false,pagePending:false,status:'',viewRevision:s.viewRevision+1,outline:[],pageLabels:labels,bookmarks:[],panel:options.panel??null,locationNotice:options.notice??(page!==undefined?'已定位到第 '+target+' 页':''),focusId:(s.focusId||0)+1});
+   set({path:loaded.path||path,source:loaded.source,page:target,total,version:loaded.version??'',visible:true,loading:false,pagePending:false,status:'',viewRevision:s.viewRevision+1,outline:[],pageLabels:labels,bookmarks:[],panel:options.panel??null,locationNotice:options.notice??(page!==undefined?'已定位到第 '+target+' 页':''),focusId:(s.focusId||0)+1});
    const revision=s.viewRevision;
    try{
     const showing=show?.();
