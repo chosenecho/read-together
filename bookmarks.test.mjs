@@ -1,3 +1,4 @@
+import {localScope} from './tests/workspace.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bookmarkAction} from './bookmarks.mjs'
@@ -24,7 +25,7 @@ function fixture({pdfs = ['/work/book.pdf'], bookmarks, policy, conflictOnWrite 
   }
   const absolute = (path, cwd) => normalize(path.startsWith('/') ? path : (cwd ?? '') + '/' + path)
   const ctx = {
-    workspaceFiles: {scopeOf: async sid => sid === 'missing' ? null : {workspaceRoot: ROOT}},
+    workspaceFiles: {scopeOf: async sid => sid === 'missing' ? null : localScope(sid,ROOT)},
     sessions: {get: id => id === 'missing' ? undefined : {id}},
     fs: {
       resolve: async (path, options) => absolute(String(path), options?.cwd),

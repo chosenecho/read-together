@@ -1,3 +1,4 @@
+import {localScope} from './tests/workspace.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHost,postAction} from './tests/host-fixture.mjs'
@@ -6,7 +7,7 @@ import {pollReader} from './delivery.mjs'
 
 function bridge({beforeView=async()=>{},bookmark}={}){
  const session={id:'s'},agent={session}
- const host=createHost({workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})}})
+ const host=createHost({workspaceFiles:{scopeOf:async sid => localScope(sid)}})
  const call=async(action,data)=>{
   if(action==='view')await beforeView(data)
   if(action==='bookmark')return bookmark(data)

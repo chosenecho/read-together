@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {defineTool} from '@deepseek-ai/dsh-tools'
-import {listPDFs,readPDF,relativeName} from './core.mjs'
+import {listPDFs,localRoot,readPDF,relativeName} from './core.mjs'
 import {bookmarkAction} from './bookmarks.mjs'
 import {readingContext} from './context.mjs'
 import {createMessagePositions} from './message-positions.mjs'
@@ -118,10 +118,12 @@ export function apply(ctx) {
       const data=JSON.parse(Buffer.concat(chunks,size).toString('utf8')),sid=data.sessionId
       const scope=await ctx.workspaceFiles.scopeOf(sid)
       if(!scope) return send({error:'工作区不可用'})
+      const rootDir=localRoot(scope,sid)
+      if(!rootDir&&['list','load','bookmark'].includes(data.action)) return send({error:'工作区不可用'})
       if(data.action==='list'){
         const controller=new AbortController()
         res.once('close',()=>controller.abort())
-        return send(await listPDFs(ctx.fs,scope.workspaceRoot,data.currentPath,controller.signal))
+        return send(await listPDFs(ctx.fs,rootDir,data.currentPath,controller.signal))
       }
       if(data.action==='view'){
         const view={displayedAt:data.displayedAt,path:typeof data.path==='string'?data.path:'',page:Number.isInteger(data.page)?data.page:1,total:Number.isInteger(data.total)?data.total:undefined,version:data.version,visible:!!data.visible,viewRevision:data.viewRevision}
@@ -155,7 +157,7 @@ export function apply(ctx) {
       }
       if(data.action==='load'){
         const source=await readPDF(ctx,sid,data.path)
-        const root=await ctx.fs.resolve(scope.workspaceRoot),file=await ctx.fs.resolve(data.path,{cwd:scope.workspaceRoot})
+        const root=await ctx.fs.resolve(rootDir),file=await ctx.fs.resolve(data.path,{cwd:rootDir})
         if(!await ctx.fs.contains(root,file)) throw Error('PDF 必须位于当前工作区。')
         const bytes=Buffer.from(source.data)
         return res.writeHead(200,{

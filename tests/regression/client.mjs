@@ -5,6 +5,10 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+assert.equal(pkg.engines.dsh, '0.4.0-rc.1')
+for (const [name, version] of Object.entries(pkg.peerDependencies)) {
+  if (name.startsWith('@deepseek-ai/dsh-')) assert.equal(version, pkg.engines.dsh, name)
+}
 assert.equal(pkg.name, 'dsh-reading-together')
 assert.equal(pkg.exports['.'], './index.mjs')
 assert.equal(pkg.exports['./client'], './bundle.js')

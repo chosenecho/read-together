@@ -1,8 +1,9 @@
+import {localScope} from './workspace.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHost,postAction} from './host-fixture.mjs'
 
-const host=()=>createHost({workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})}})
+const host=()=>createHost({workspaceFiles:{scopeOf:async sid => localScope(sid)}})
 const session=id=>({id})
 const message=id=>({id,source:{kind:'user'}})
 const view=(h,id,page,extra={})=>postAction(h.handler,id,'view',{path:'a.pdf',page,total:100,version:'v1',visible:true,viewRevision:page,...extra})

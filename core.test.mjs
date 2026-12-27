@@ -1,3 +1,4 @@
+import {localScope} from './tests/workspace.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {listPDFs,readPDF,relativeName,writePolicy} from './core.mjs'
@@ -57,7 +58,7 @@ function pdfFixture(entries){
 }
 
 test('readPDF returns binary bytes and version for a workspace PDF',async()=>{
- const ctx={workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})},fs:pdfFixture({'/work/book.pdf':{bytes:Buffer.from('%PDF-1.7\nbody'),version:'v1'}})}
+ const ctx={workspaceFiles:{scopeOf:async sid => localScope(sid)},fs:pdfFixture({'/work/book.pdf':{bytes:Buffer.from('%PDF-1.7\nbody'),version:'v1'}})}
  const out=await readPDF(ctx,'s','book.pdf')
  assert.equal(out.version,'v1')
  assert.ok(Buffer.isBuffer(out.data))
@@ -65,7 +66,7 @@ test('readPDF returns binary bytes and version for a workspace PDF',async()=>{
 })
 
 test('readPDF enforces the workspace boundary and the 64 MiB limit',async()=>{
- const ctx={workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})},fs:pdfFixture({'/elsewhere/a.pdf':{bytes:Buffer.from('%PDF-1.7\n')},'/work/large.pdf':{bytes:Buffer.from('%PDF-1.7\n'),size:64*1024*1024+1}})}
+ const ctx={workspaceFiles:{scopeOf:async sid => localScope(sid)},fs:pdfFixture({'/elsewhere/a.pdf':{bytes:Buffer.from('%PDF-1.7\n')},'/work/large.pdf':{bytes:Buffer.from('%PDF-1.7\n'),size:64*1024*1024+1}})}
  for(const path of ['../secret.pdf','a.txt','/elsewhere/a.pdf','bad\u0000.pdf'])await assert.rejects(readPDF(ctx,'s',path),/PDF/)
  await assert.rejects(readPDF(ctx,'s','large.pdf'),/64 MiB/)
 })
@@ -74,16 +75,16 @@ test('readPDF rejects non-PDF bytes and files that change while reading',async()
  let reads=0
  const fs=pdfFixture({'/work/bad.pdf':{bytes:Buffer.from('not a pdf')},'/work/book.pdf':{bytes:Buffer.from('%PDF-1.7\n')}})
  const stat=fs.stat;fs.stat=async f=>{const out=await stat(f);if(String(f.displayPath).endsWith('book.pdf')){reads++;return {...out,version:reads===1?'v1':'v2'}}return out}
- const ctx={workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})},fs}
+ const ctx={workspaceFiles:{scopeOf:async sid => localScope(sid)},fs}
  await assert.rejects(readPDF(ctx,'s','bad.pdf'),/PDF 无效或读取时已变化/)
  await assert.rejects(readPDF(ctx,'s','book.pdf'),/PDF 无效或读取时已变化/)
 })
 
-test('missing file returns clear error',async()=>{const ctx={workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})},fs:pdfFixture({})};await assert.rejects(readPDF(ctx,'s','missing.pdf'),/找不到 PDF/)});
+test('missing file returns clear error',async()=>{const ctx={workspaceFiles:{scopeOf:async sid => localScope(sid)},fs:pdfFixture({})};await assert.rejects(readPDF(ctx,'s','missing.pdf'),/找不到 PDF/)});
 
 test('readPDF requires a workspace file and accepts the exact 64 MiB limit',async()=>{
  const bytes=Buffer.alloc(64*1024*1024);bytes.write('%PDF-1.7');bytes[bytes.length-1]=42; const fs=pdfFixture({'/work/folder.pdf':{type:'directory',bytes:Buffer.from('%PDF-1.7\n')},'/work/limit.pdf':{bytes,size:bytes.length}})
- const ctx={workspaceFiles:{scopeOf:async()=>({workspaceRoot:'/work'})},fs}
+ const ctx={workspaceFiles:{scopeOf:async sid => localScope(sid)},fs}
  await assert.rejects(readPDF(ctx,'s','folder.pdf'),/PDF/)
  const limited=await readPDF(ctx,'s','limit.pdf')
  assert.equal(limited.data.length,bytes.length); assert.equal(limited.data.at(-1),42)

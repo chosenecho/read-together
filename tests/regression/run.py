@@ -77,6 +77,7 @@ def run(temp, report, args):
     if not original:
         raise ValueError("Build outputs missing")
     step("Install locked dependencies", NPM, "ci", "--ignore-scripts")
+    step("L2 locked DSH tools", "node", work / "testkit/contract.mjs", work)
     shutil.rmtree(work / "cmaps")  # Clean only the disposable build copy.
     step("Rebuild", NPM, "run", "build")
     rebuilt = artifacts(work)

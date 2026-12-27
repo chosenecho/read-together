@@ -1,3 +1,14 @@
+import {isAbsolute} from 'node:path'
+
+export function localRoot(scope,sessionId){
+ if(typeof sessionId!=='string'||!sessionId.trim())return
+ if(scope?.sessionId!==sessionId||!Array.isArray(scope.roots))return
+ const [binding]=scope.roots
+ if(binding?.host?.kind!=='local')return
+ const {rootDir}=binding
+ if(typeof rootDir==='string'&&!rootDir.includes('\0')&&isAbsolute(rootDir))return rootDir
+}
+
 const slash=p=>String(p).replaceAll(String.fromCharCode(92),'/')
 export function relativeName(root,target){
  const base=slash(root.displayPath??root).replace(/[/]$/,'')+'/'
@@ -52,9 +63,9 @@ export async function listPDFs(fs,workspaceRoot,currentPath,signal){
 }
 
 export async function readPDF(ctx,sessionId,path) {
- const scope=await ctx.workspaceFiles.scopeOf(sessionId)
- if(!scope||typeof path!=='string'||!path.toLowerCase().endsWith('.pdf')||path.replaceAll(String.fromCharCode(92),'/').split('/').includes('..')||[...path].some(c=>c.charCodeAt(0)<32)) throw Error('请选择当前工作区内的 PDF。')
- const root=await ctx.fs.resolve(scope.workspaceRoot),file=await ctx.fs.resolve(path,{cwd:scope.workspaceRoot})
+ const rootDir=localRoot(await ctx.workspaceFiles.scopeOf(sessionId),sessionId)
+ if(!rootDir||typeof path!=='string'||!path.toLowerCase().endsWith('.pdf')||path.replaceAll(String.fromCharCode(92),'/').split('/').includes('..')||[...path].some(c=>c.charCodeAt(0)<32)) throw Error('请选择当前工作区内的 PDF。')
+ const root=await ctx.fs.resolve(rootDir),file=await ctx.fs.resolve(path,{cwd:rootDir})
  if(!await ctx.fs.contains(root,file)) throw Error('PDF 必须位于当前工作区。')
  const stat=await ctx.fs.stat(file)
  if(!stat) throw Error('找不到 PDF，请刷新文件列表。'); if(stat.type!=='file'||stat.size>maxPDFBytes) throw Error('体验版支持不超过 64 MiB 的 PDF。')

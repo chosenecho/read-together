@@ -30,6 +30,7 @@
     "pdfjs-dist": "5.4.624"
   },
   "devDependencies": {
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
     "esbuild": "0.27.2"
   },
   "scripts": {
@@ -42,7 +43,7 @@
   },
   "engines": {
     "node": ">=24",
-    "dsh": ">=0.3.0-rc.1 <=0.3.0-rc.5"
+    "dsh": "0.4.0-rc.1"
   },
   "repository": "github:ChosenEcho/read-together",
   "homepage": "https://github.com/ChosenEcho/read-together",
@@ -74,5 +75,8 @@
     "docs/ui-design.md",
     "docs/testing.md",
     "docs/coverage.md"
-  ]
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.1"
+  }
 }

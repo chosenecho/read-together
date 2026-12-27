@@ -1,3 +1,4 @@
+import {localScope} from '../workspace.mjs'
 import assert from 'node:assert/strict'
 import {registerHooks} from 'node:module'
 import {posix} from 'node:path'
@@ -35,7 +36,7 @@ export async function reader(t) {
   }
   let saved
   const host = createHost({
-    workspaceFiles:{scopeOf:async () => ({workspaceRoot:'/work'})},
+    workspaceFiles:{scopeOf:async sid => localScope(sid)},
     fs:{
       resolve:(path, {cwd} = {}) => posix.resolve(cwd ?? '/work',path),
       contains:(root,file) => file.startsWith(root + '/'),
