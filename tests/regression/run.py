@@ -59,12 +59,14 @@ def run(temp, report, args):
         if any(record.get(key) != pkg[key] for key in ("name", "version")):
             raise ValueError("package-lock.json identity differs from package.json")
     dsh = tomllib.loads((work / "testkit/env.toml").read_text(encoding="utf8"))["runtime"]["dsh"]
-    if dsh != "0.4.0-alpha.2" or any(
-        record["engines"]["dsh"] != dsh or
-        any(record[key]["@deepseek-ai/dsh-tools"] != dsh for key in ("peerDependencies", "devDependencies"))
+    supported = "0.4.0-alpha.2 || 0.4.0-rc.1"
+    if dsh != "0.4.0-rc.1" or any(
+        record["engines"]["dsh"] != supported or
+        record["peerDependencies"]["@deepseek-ai/dsh-tools"] != supported or
+        record["devDependencies"]["@deepseek-ai/dsh-tools"] != dsh
         for record in (pkg, lock["packages"][""])
     ) or lock["packages"]["node_modules/@deepseek-ai/dsh-tools"]["version"] != dsh:
-        raise ValueError("DSH engine, tools, lock and test runtime must match alpha.2")
+        raise ValueError("Expected alpha.2 and rc.1 support with rc.1 tools and test runtime")
     report.update(version=pkg["version"], node=subprocess.check_output(["node", "-v"], text=True).strip(),
                   python=sys.version.split()[0], platform=sys.platform)
     env = dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
