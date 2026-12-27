@@ -2,7 +2,7 @@
 
 [安装与使用](README.md) · [文档导航](docs/README.md)
 
-先读 [产品需求](docs/PRD.md)、[架构设计](docs/architecture.md)、[界面规范](docs/ui-design.md)和[测试与验收](docs/testing.md)。阶段计划、旧版设计和验收记录仅供追溯。
+先读 [产品需求](docs/PRD.md)、[架构设计](docs/architecture.md)、[界面规范](docs/ui-design.md)和[测试与验收](docs/testing.md)。
 
 - 只完成用户要求及其必要配套修改，不扩大 PDF 阅读插件的职责或功能范围。
 - PDF 只读。文件访问、查找和模型协作优先使用 DSH 已有能力，不自行增加 OCR、全文搜索或 PDF 编辑能力。
