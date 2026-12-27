@@ -236,6 +236,13 @@
       "alpha.2 native quote spacing keeps translation sources distinct from the claimed message page",
       "alpha.2 rejects remote, ambiguous, stale and malformed scopes before any local file access"
     ],
+    "tests/multi-directory.test.mjs": [
+      "an enclosing resource never duplicates a nested session PDF or its bookmark store",
+      "bookmark files stay root-relative across duplicate names, updates and read-only sessions",
+      "directory selection only enumerates the chosen root and never offers private grants",
+      "folder picker switches only its list until the qualified file opens",
+      "revoked, remapped, missing and cold roots cannot redirect old references to the session folder"
+    ],
     "tests/phase2-host.test.mjs": [
       "a successful navigation updates the captured message only",
       "claimed messages expose their inserted positions in order",
@@ -273,7 +280,7 @@
     "core.test.mjs": "9438f968b5b46f74f7509376c2668c63fecbda5999929e0559651f1e9dde5564",
     "delivery.test.mjs": "3211b2579694bbb0aaa55975f8028b5f9e6746e0f1269367060983681e936d69",
     "desktop-http.test.mjs": "801a06c612dd0d521f7d672ae9626806ee9967d640ae10f623e2f0d2644caca4",
-    "host-tool.test.mjs": "d428f957a9a1323ba88585d89d2f87ca4a1b50db5ebc83cee768b6788c53a166",
+    "host-tool.test.mjs": "312025341c11eba97c59be5a56eeb747463a678260e4ccd3388fd360453a0038",
     "message-positions.test.mjs": "b8aed6d973d532589354b2ffcbe8d7c864c876e05e2ff21076a8f52c2e4684b2",
     "navigation.test.mjs": "3ef92c3d402b90b1355a659fdece1b7d3a54afcc57ab0ce17cdd96521cf7be27",
     "page-layer.test.mjs": "901eb4698b6b00d7dba722884823d3b941e974189032262a3210f0f60b207ca9",
@@ -284,6 +291,7 @@
     "selection-ui.test.mjs": "f4923c89aa313fd1aa91be6720d870c17d923e46783ab38b4f02635422b81c9a",
     "tests/alpha-workspace.test.mjs": "e5e61215f11d93cbafce94a9b892f864043c8f01f9cfcc7f5b2e39b899880e4e",
     "tests/host-fixture.mjs": "19d136484eb0fcee5dfbb8d19841c1ff8f3a55523ffa674be06b97d53544df40",
+    "tests/multi-directory.test.mjs": "3cdf56f7dd7476a873d4be9d6d261676372499e91d49a3625dc17dd9f75b1511",
     "tests/phase2-host.test.mjs": "9f7fa962d559916e73f1cbcb3c60c07aa190f545246061c357f3815d1b0d5fbe",
     "tests/phase3-host.test.mjs": "9d4046eec4c0d251c333c36f49577f33a72b3359c25eaad3122c15245d8156fc",
     "tests/product/components.mjs": "2a8ef7dc43f5177889e21e16df05ca24f76b39e7ce7167564235e7045e4fa756",

@@ -69,6 +69,8 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
 .rd-empty .rd-picker{margin-top:20px}
 .rd-picker .rd-row{gap:8px;margin-bottom:6px}
 .rd-picker .rd-row button{margin:0 0 0 auto}
+.rd .rd-picker .rd-root{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin-bottom:8px}
+.rd .rd-picker .rd-root select{min-width:0;height:36px;font:inherit;color:inherit}
 .rd-picker .rd-find{position:relative;margin-bottom:8px}
 .rd-find>svg{position:absolute;left:12px;top:12px;color:var(--dsw-alias-label-secondary,inherit);pointer-events:none}
 .rd .rd-picker input[type=search]{width:100%;height:40px;padding:8px 12px 8px 36px;border:1px solid var(--dsw-alias-border-l2,var(--line));border-radius:10px;background:var(--dsw-alias-bg-layer-1,var(--bg))}
@@ -100,16 +102,19 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
  function PDFPicker({m,path,choose}){
   const [query,setQuery]=useState(''),[revision,refresh]=useState(0)
   const [result,setResult]=useState({files:[],loading:true})
+  const [selected,selectRoot]=useState()
   const [active,highlight]=useState(''),[failed,fail]=useState(''),[pending,wait]=useState('')
   const rows=useRef(),search=useRef(),task=useRef()
   useEffect(()=>{
    const controller=new AbortController(),{signal}=controller
    setResult(prev=>({...prev,loading:true,error:false}))
-   m.call('list',{currentPath:path},signal).then(data=>{
-    if(!signal.aborted)setResult({files:Array.isArray(data?.files)?data.files:[],skipped:data?.skipped||0})
+   m.call('list',{currentPath:path,root:selected},signal).then(data=>{
+    if(signal.aborted)return
+    if(data?.unavailable&&selected)selectRoot(undefined)
+    setResult({roots:data?.roots,root:data?.root,unavailable:data?.unavailable,files:Array.isArray(data?.files)?data.files:[],skipped:data?.skipped||0})
    }).catch(()=>{if(!signal.aborted)setResult({files:[],error:true})})
    return ()=>controller.abort()
-  },[m,path,revision])
+  },[m,path,revision,selected])
   useEffect(()=>()=>{task.current=null},[])
   const filter=query.trim().toLowerCase().replaceAll('\\','/')
   const files=result.files.filter(file=>file.path.toLowerCase().includes(filter))
@@ -136,6 +141,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
    }finally{if(task.current===token){task.current=null;wait('')}}
   }
   function keys(e){
+   if(e.target?.tagName==='SELECT')return
    if(e.nativeEvent.isComposing||e.keyCode===229)return
    if(e.key==='Escape'&&(pending||query&&e.target===search.current)){
     e.preventDefault();e.stopPropagation();pending?cancel():clear();return
@@ -158,12 +164,21 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
    h('div',{className:'rd-row'},!path&&h('strong',null,t('files')),
     h('small',{'aria-live':'polite'},result.loading?t('searching'):result.error?'':files.length),
     h('button',{type:'button',onClick:retry,disabled:!!result.loading||!!pending,'aria-label':t('refresh'),title:t('refresh')},icon('refresh'))),
+   result.roots?.length>1&&h('div',{className:'rd-root'},h('span',null,t('directory')),
+    h('select',{'aria-label':t('directory'),value:result.root,disabled:!!pending||!!result.loading,onChange:e=>{
+     const root=e.target.value
+     selectRoot(root);highlight('');fail('');setQuery('')
+     setResult(prev=>({...prev,root,files:[],loading:true}))
+    }},result.roots.map(r=>h('option',{key:r.key,value:r.key},
+      result.roots.some(other=>other!==r&&other.label===r.label)?r.key.slice(1,-1):r.label)))),
+   result.unavailable&&h('div',{role:'alert',className:'rd-problem'},t('rootLost')),
    h('div',{className:'rd-find'},icon('search'),h('input',{ref:search,type:'search',disabled:!!pending,'aria-label':t('search'),placeholder:t('search'),value:query,onChange:e=>{setQuery(e.target.value);highlight('')}}),
     query&&files.length>0&&h('button',{type:'button','aria-label':t('clear'),disabled:!!pending,onClick:clear},icon('close'))),
    !!result.skipped&&h('small',null,t('skipped',{count:result.skipped})),
    message&&h('div',{className:'rd-message'},...message),
    files.map(file=>{
-    const split=file.path.lastIndexOf('/'),name=file.path.slice(split+1),dir=split<0?t('root'):file.path.slice(0,split)
+    const split=file.path.lastIndexOf('/'),name=file.path.slice(split+1)
+    const dir=split>=0?file.path.slice(0,split):result.roots?.length>1?result.roots.find(r=>r.key===result.root)?.label:t('root')
     const size=tooLarge(file)?t('limit'):!Number.isFinite(file.size)?'':file.size>=1048576?(file.size/1048576).toFixed(1)+' MiB':Math.ceil(file.size/1024)+' KiB'
     return h('div',{key:file.path},
      h('button',{type:'button',title:file.path,className:'rd-file',disabled:!!pending||tooLarge(file),'aria-current':file.current||undefined,'data-active':active===file.path,onFocus:()=>highlight(file.path),onClick:()=>open(file)},
@@ -180,7 +195,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
   const [invalid,setInvalid]=useState(false),[fold,setFold]=useState(new Set()),[toast,setToast]=useState(false)
   const addRef=useRef(),titleRef=useRef(),focusAfter=useRef(),saving=useRef(false)
   const overlay=narrow||s.panel==='open'
-  const work=async (fn,key='failed')=>{setError('');setBusy(true);try{return await fn()}catch{setError(key)}finally{setBusy(false)}}
+  const work=async (fn,key='failed')=>{setError('');setBusy(true);try{return await fn()}catch(e){setError(e?.readerCode??key)}finally{setBusy(false)}}
   const dismissMenu=(focus=true)=>{setMenu(null);if(focus)menuTrigger.current?.focus()}
   const hide=()=>{
    if(s.panel==='open'&&s.loading)m.cancelOpen()
@@ -308,7 +323,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
   let side=null
   const picker=h(PDFPicker,{key:sessionId,m,path:s.path,choose:async file=>{
    if(file.current)hide()
-   else await m.open(file.path,()=>show(sessionId))
+   else await m.open(file.ref??file.path,()=>show(sessionId))
    m.focusPaper?.()
   }})
   if(s.panel==='open')side=picker

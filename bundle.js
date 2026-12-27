@@ -25,6 +25,9 @@
       copyFailed: "\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u4F7F\u7528 {key} \u590D\u5236",
       insertFailed: "\u672A\u80FD\u52A0\u5165\u5BF9\u8BDD\uFF0C\u8BF7\u91CD\u8BD5\u6216\u590D\u5236\u9009\u6587",
       selection: "\u9009\u6587\u64CD\u4F5C",
+      directory: "\u5DE5\u4F5C\u76EE\u5F55",
+      rootLost: "\u539F\u76EE\u5F55\u5DF2\u4E0D\u53EF\u7528\uFF0C\u8BF7\u5237\u65B0\u5E76\u91CD\u65B0\u9009\u62E9 PDF\u3002",
+      readOnly: "\u5F53\u524D\u4E3A\u53EA\u8BFB\u6A21\u5F0F\uFF0C\u65E0\u6CD5\u4FDD\u5B58\u4E66\u7B7E\u3002",
       files: "\u5DE5\u4F5C\u533A PDF",
       listFailed: "\u65E0\u6CD5\u8BFB\u53D6\u5DE5\u4F5C\u533A\u6587\u4EF6\u3002",
       searching: "\u6B63\u5728\u67E5\u627E PDF\u2026",
@@ -123,6 +126,9 @@
       copyFailed: "Could not copy. Use {key} to copy.",
       insertFailed: "Could not add to chat. Retry or copy the selection.",
       selection: "Selection actions",
+      directory: "Folder",
+      rootLost: "The original folder is unavailable. Refresh and select the PDF again.",
+      readOnly: "Bookmarks cannot be saved in read-only mode.",
       files: "Workspace PDFs",
       listFailed: "Could not list workspace files.",
       searching: "Looking for PDFs\u2026",
@@ -27121,6 +27127,8 @@ canvas.hiddenCanvasElement{display:none!important}
 .rd-empty .rd-picker{margin-top:20px}
 .rd-picker .rd-row{gap:8px;margin-bottom:6px}
 .rd-picker .rd-row button{margin:0 0 0 auto}
+.rd .rd-picker .rd-root{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin-bottom:8px}
+.rd .rd-picker .rd-root select{min-width:0;height:36px;font:inherit;color:inherit}
 .rd-picker .rd-find{position:relative;margin-bottom:8px}
 .rd-find>svg{position:absolute;left:12px;top:12px;color:var(--dsw-alias-label-secondary,inherit);pointer-events:none}
 .rd .rd-picker input[type=search]{width:100%;height:40px;padding:8px 12px 8px 36px;border:1px solid var(--dsw-alias-border-l2,var(--line));border-radius:10px;background:var(--dsw-alias-bg-layer-1,var(--bg))}
@@ -27159,18 +27167,21 @@ canvas.hiddenCanvasElement{display:none!important}
     function PDFPicker({ m, path, choose }) {
       const [query, setQuery] = useState(""), [revision, refresh] = useState(0);
       const [result, setResult] = useState({ files: [], loading: true });
+      const [selected, selectRoot] = useState();
       const [active, highlight] = useState(""), [failed, fail] = useState(""), [pending, wait] = useState("");
       const rows = useRef(), search = useRef(), task = useRef();
       useEffect(() => {
         const controller = new AbortController(), { signal } = controller;
         setResult((prev) => ({ ...prev, loading: true, error: false }));
-        m.call("list", { currentPath: path }, signal).then((data) => {
-          if (!signal.aborted) setResult({ files: Array.isArray(data?.files) ? data.files : [], skipped: data?.skipped || 0 });
+        m.call("list", { currentPath: path, root: selected }, signal).then((data) => {
+          if (signal.aborted) return;
+          if (data?.unavailable && selected) selectRoot(void 0);
+          setResult({ roots: data?.roots, root: data?.root, unavailable: data?.unavailable, files: Array.isArray(data?.files) ? data.files : [], skipped: data?.skipped || 0 });
         }).catch(() => {
           if (!signal.aborted) setResult({ files: [], error: true });
         });
         return () => controller.abort();
-      }, [m, path, revision]);
+      }, [m, path, revision, selected]);
       useEffect(() => () => {
         task.current = null;
       }, []);
@@ -27216,6 +27227,7 @@ canvas.hiddenCanvasElement{display:none!important}
         }
       }
       function keys(e) {
+        if (e.target?.tagName === "SELECT") return;
         if (e.nativeEvent.isComposing || e.keyCode === 229) return;
         if (e.key === "Escape" && (pending || query && e.target === search.current)) {
           e.preventDefault();
@@ -27251,6 +27263,24 @@ canvas.hiddenCanvasElement{display:none!important}
           h("small", { "aria-live": "polite" }, result.loading ? t("searching") : result.error ? "" : files.length),
           h("button", { type: "button", onClick: retry2, disabled: !!result.loading || !!pending, "aria-label": t("refresh"), title: t("refresh") }, icon("refresh"))
         ),
+        result.roots?.length > 1 && h(
+          "div",
+          { className: "rd-root" },
+          h("span", null, t("directory")),
+          h("select", { "aria-label": t("directory"), value: result.root, disabled: !!pending || !!result.loading, onChange: (e) => {
+            const root = e.target.value;
+            selectRoot(root);
+            highlight("");
+            fail("");
+            setQuery("");
+            setResult((prev) => ({ ...prev, root, files: [], loading: true }));
+          } }, result.roots.map((r) => h(
+            "option",
+            { key: r.key, value: r.key },
+            result.roots.some((other) => other !== r && other.label === r.label) ? r.key.slice(1, -1) : r.label
+          )))
+        ),
+        result.unavailable && h("div", { role: "alert", className: "rd-problem" }, t("rootLost")),
         h(
           "div",
           { className: "rd-find" },
@@ -27264,7 +27294,8 @@ canvas.hiddenCanvasElement{display:none!important}
         !!result.skipped && h("small", null, t("skipped", { count: result.skipped })),
         message && h("div", { className: "rd-message" }, ...message),
         files.map((file) => {
-          const split = file.path.lastIndexOf("/"), name = file.path.slice(split + 1), dir = split < 0 ? t("root") : file.path.slice(0, split);
+          const split = file.path.lastIndexOf("/"), name = file.path.slice(split + 1);
+          const dir = split >= 0 ? file.path.slice(0, split) : result.roots?.length > 1 ? result.roots.find((r) => r.key === result.root)?.label : t("root");
           const size = tooLarge(file) ? t("limit") : !Number.isFinite(file.size) ? "" : file.size >= 1048576 ? (file.size / 1048576).toFixed(1) + " MiB" : Math.ceil(file.size / 1024) + " KiB";
           return h(
             "div",
@@ -27294,8 +27325,8 @@ canvas.hiddenCanvasElement{display:none!important}
         setBusy(true);
         try {
           return await fn();
-        } catch {
-          setError(key);
+        } catch (e) {
+          setError(e?.readerCode ?? key);
         } finally {
           setBusy(false);
         }
@@ -27605,7 +27636,7 @@ canvas.hiddenCanvasElement{display:none!important}
       let side = null;
       const picker = h(PDFPicker, { key: sessionId, m, path: s.path, choose: async (file) => {
         if (file.current) hide();
-        else await m.open(file.path, () => show(sessionId));
+        else await m.open(file.ref ?? file.path, () => show(sessionId));
         m.focusPaper?.();
       } });
       if (s.panel === "open") side = picker;
@@ -27907,6 +27938,11 @@ canvas.hiddenCanvasElement{display:none!important}
   }
 
   // quote.mjs
+  function pdfLabel(path) {
+    const folder = /^@([^/]+)~[a-f0-9]{12}:\//.exec(path)?.[1];
+    const name = path.split("/").pop();
+    return folder ? folder + " / " + name : name;
+  }
   var unavailableQuote = () => false;
   var bindings = /* @__PURE__ */ new WeakMap();
   function sameCaret(a, b) {
@@ -27923,7 +27959,7 @@ canvas.hiddenCanvasElement{display:none!important}
       if (!/\.pdf$/i.test(title) || /^(?:\/|[a-z]:)|[\r\n]/i.test(title) || title.split("/").includes("..")) return false;
       const prompt = model.t?.("prompt") ?? "\u7FFB\u8BD1\u4EE5\u4E0B\u6587\u5B57\uFF1A";
       const detail = model.t?.("page", { page }) ?? `\u7B2C ${page} \u9875`;
-      const label = `${title.split("/").pop()} \xB7 ${detail}`;
+      const label = `${pdfLabel(title)} \xB7 ${detail}`;
       try {
         const quote = () => {
           const raw = `${title} \xB7 ${detail}
@@ -27988,7 +28024,7 @@ ${text}`;
         const r = await request(action, data, signal);
         if (!r.ok) throw Error("\u9605\u8BFB\u8FDE\u63A5\u5931\u8D25");
         const v = await r.json();
-        if (v.error) throw Error(v.error);
+        if (v.error) throw Object.assign(Error(v.error), { readerCode: v.readerCode });
         return v;
       };
       const decode = (value) => value === null ? "" : decodeURIComponent(value);
@@ -28185,7 +28221,7 @@ ${text}`;
           "span",
           { title: s.path, "aria-label": s.path ? t("tab", { path: s.path }) : t("reading"), style: { display: "flex", gap: 5, alignItems: "center", minWidth: 0 } },
           h(icon, { size: 15 }),
-          h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, s.path.split("/").pop() || t("reading"))
+          h("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, pdfLabel(s.path) || t("reading"))
         );
       });
       function Preview({ sessionId, absolutePath }) {

@@ -1,3 +1,10 @@
+// Keep the stable reference in quote text and the short folder name in the UI.
+export function pdfLabel(path) {
+  const folder = /^@([^/]+)~[a-f0-9]{12}:\//.exec(path)?.[1]
+  const name = path.split('/').pop()
+  return folder ? folder + ' / ' + name : name
+}
+
 export const unavailableQuote = () => false
 
 // The hero and session header can overlap during a view transition.
@@ -19,7 +26,7 @@ export function bindQuoteInput(model, inputActions) {
     if (!/\.pdf$/i.test(title) || /^(?:\/|[a-z]:)|[\r\n]/i.test(title) || title.split('/').includes('..')) return false
     const prompt=model.t?.("prompt")??"翻译以下文字："
     const detail = model.t?.("page",{page})??`第 ${page} 页`
-    const label = `${title.split('/').pop()} · ${detail}`
+    const label = `${pdfLabel(title)} · ${detail}`
     try {
       // DSH focuses the session editor inside a successful insertQuote.
       const quote = () => {

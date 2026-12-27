@@ -1,3 +1,6 @@
+import {createHash} from 'node:crypto'
+import {basename,isAbsolute,relative,resolve,sep} from 'node:path'
+
 const slash=p=>String(p).replaceAll(String.fromCharCode(92),'/')
 // Relative PDF paths and the bookmark store must have exactly one local owner.
 export function localRoot(scope,sid){
@@ -9,6 +12,104 @@ export function localRoot(scope,sid){
     !/^(?:\/|[a-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/i.test(dir))
   throw Error('PDF 需要唯一的本机工作区绝对路径。')
  return dir
+}
+
+// A reference travels through the existing reader, message snapshots and quotes.
+// Never use its display label, list index or client-supplied path as a filesystem root.
+function directory(dir){
+ const label=(basename(dir)||'root').replace(/[\\/:\x00-\x1f]/g,'_')
+ const id=createHash('sha256').update(dir).digest('hex').slice(0,12)
+ return {dir,label,key:'@'+label+'~'+id+':'}
+}
+export const unavailable=()=>Object.assign(Error('PDF 目录不可用，请刷新后重新选择。'),{readerCode:'rootLost'})
+const reference=/^(@[^/\\]+~[0-9a-f]{12}:)[/\\]/
+const within=(dir,path)=>{
+ const rel=relative(dir,path)
+ return !isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+sep)
+}
+
+export async function pdfRoots(ctx,sid,scope){
+ const base=localRoot(scope,sid),primary=directory(base)
+ const registry=ctx.get?.('workspaceRegistry')
+ const envId=registry?.resolveBySession(sid)?.defaultEnvironmentId
+ const resources=envId&&registry.environments.get(envId)?.resources
+ const roots=[primary]
+ if(!resources)return roots
+ const dirs=resources.filter(r=>r.kind==='dir'&&typeof r.path==='string'&&isAbsolute(r.path)).map(r=>r.path)
+ primary.detached=!dirs.some(dir=>within(dir,base))
+ const session=ctx.sessions.get(sid)
+ const policy=session&&ctx.get('sandboxPolicy')?.resolve({session})
+ if(policy?.workspaceRoot!==base)return roots
+ // Runtime grants can also include private storage belonging to other plugins.
+ // Match exact registered physical directories only, even under full access.
+ const grants=new Set(policy.additionalWritableRoots)
+ for(const dir of dirs){
+  if(!grants.has(dir)||roots.some(r=>within(r.dir,dir)))continue
+  try{
+   const target=await ctx.fs.resolve(dir)
+   if(ctx.fs.processPath(target)!==dir||(await ctx.fs.stat(target))?.type!=='directory')continue
+   roots.push(directory(dir))
+  }catch{/* A missing or remapped extra directory is not available. */}
+ }
+ return roots
+}
+
+export function pdfLocation(roots,path,root){
+ if(typeof path!=='string'||!path.toLowerCase().endsWith('.pdf')||slash(path).split('/').includes('..')||/[\x00-\x1f]/.test(path))throw Error('请选择当前工作区内的 PDF。')
+ const tagged=reference.exec(path)
+ const requested=root??tagged?.[1]
+ const absolute=isAbsolute(path)
+ let owner=roots[0]
+ if(requested!==undefined){
+  owner=roots.find(r=>r.key===requested||r.dir===requested)
+  if(!owner||tagged&&owner.key!==tagged[1])throw unavailable()
+ }else if(absolute){
+  owner=roots.filter(r=>within(r.dir,path)).sort((a,b)=>b.dir.length-a.dir.length)[0]
+  if(!owner)throw Error('PDF 必须位于当前工作区。')
+ }
+ if(tagged)path=path.slice(tagged[0].length)
+ if(absolute?!within(owner.dir,path):isAbsolute(path))throw unavailable()
+ const local=absolute?slash(relative(owner.dir,path)):slash(path)
+ // An outer configured root must not create a second bookmark store for a
+ // document already owned by the session's nested working directory.
+ if(roots.some(r=>r!==owner&&within(owner.dir,r.dir)&&within(r.dir,resolve(owner.dir,local))))throw unavailable()
+ const prefix=tagged||roots.length>1?owner.key+'/':''
+ return {owner,local,prefix,ref:prefix+local}
+}
+
+// A bare relative tool path still means the session directory. Do not silently
+// choose one copy if another root contains a file at that same relative path.
+export async function toolPDF(ctx,sid,path,root){
+ const roots=await pdfRoots(ctx,sid,await ctx.workspaceFiles.scopeOf(sid))
+ const {ref,local}=pdfLocation(roots,path,root)
+ if(root==null&&!isAbsolute(path)&&slash(path)===local&&roots.length>1){
+  for(const other of roots.slice(1)){
+   if(local.split('/')[0].toLowerCase()===other.label.toLowerCase())
+    throw Error('目录名不能代替工作区路径，请使用完整 PDF 路径或 root 指定目录。')
+   const dir=await ctx.fs.resolve(other.dir)
+   const file=await ctx.fs.resolve(local,{cwd:other.dir})
+   if(!await ctx.fs.contains(dir,file))continue
+   const stat=await ctx.fs.stat(file).catch(e=>{if(e.code!=='FS_NOT_FOUND')throw e})
+   if(stat?.type==='file')throw Error('请明确 PDF 所属目录，使用完整路径或 root 指定目录。')
+  }
+ }
+ return ref
+}
+
+export async function pdfCatalog(ctx,sid,scope,request,signal){
+ const roots=await pdfRoots(ctx,sid,scope)
+ const current=request.currentPath
+ const selected=roots.find(r=>r.key===request.root)??roots.find(r=>current?.startsWith(r.key+'/'))??roots[0]
+ const prefix=roots.length>1?selected.key+'/':''
+ const nested=roots.filter(r=>r!==selected&&within(selected.dir,r.dir))
+ const result=await listPDFs(ctx.fs,selected.dir,undefined,signal,nested.map(r=>r.dir))
+ for(const file of result.files){
+  file.ref=prefix+file.path
+  file.current=current===file.ref||current===selected.key+'/'+file.path||selected===roots[0]&&current===file.path
+ }
+ return {...result,root:selected.key,roots:roots.map(({key,label})=>({key,label})),
+  unavailable:request.root?request.root!==selected.key:
+   reference.test(current)&&!roots.some(r=>current.startsWith(r.key+'/'))}
 }
 
 export function relativeName(root,target){
@@ -31,7 +132,7 @@ function modified(entry){
  return Number.isFinite(ms)?ms:null
 }
 
-export async function listPDFs(fs,workspaceRoot,currentPath,signal){
+export async function listPDFs(fs,workspaceRoot,currentPath,signal,excluded=[]){
  const root=await fs.resolve(workspaceRoot)
  const folders=[{target:root,prefix:''}],seen=new Set(),files=[]
  let skipped=0,current
@@ -54,6 +155,7 @@ export async function listPDFs(fs,workspaceRoot,currentPath,signal){
    if(type==='directory'?name==='node_modules':type!=='file'||!name.toLowerCase().endsWith('.pdf'))continue
    if(!child||!await fs.contains(root,child))continue
    const path=prefix+name
+   if(type==='directory'&&excluded.length&&excluded.includes(fs.processPath(child)))continue
    if(type==='directory')folders.push({target:child,prefix:path+'/'})
    else files.push({path,size,modified:modified(entry),tooLarge:size>maxPDFBytes,
     current:path===currentPath||!!current&&child.targetKey===current})
@@ -64,7 +166,14 @@ export async function listPDFs(fs,workspaceRoot,currentPath,signal){
 }
 
 export async function readPDF(ctx,sessionId,path) {
- return readScopedPDF(ctx.fs,localRoot(await ctx.workspaceFiles.scopeOf(sessionId),sessionId),path)
+ const scope=await ctx.workspaceFiles.scopeOf(sessionId)
+ return loadPDF(ctx,sessionId,scope,path)
+}
+
+export async function loadPDF(ctx,sid,scope,path){
+ const {owner,local,prefix}=pdfLocation(await pdfRoots(ctx,sid,scope),path)
+ const pdf=await readScopedPDF(ctx.fs,owner.dir,local)
+ return {...pdf,path:prefix+pdf.path}
 }
 
 export async function readScopedPDF(fs,rootDir,path){

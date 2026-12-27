@@ -5,7 +5,7 @@ import {createReaderModel} from './navigation.mjs';
 import {renderPDFPage,createPaintMonitor} from './page-render.mjs';
 import {createReaderUI} from './ui.mjs';
 import {pollReader} from './delivery.mjs';
-import {bindQuoteInput,unavailableQuote} from './quote.mjs';
+import {bindQuoteInput,unavailableQuote,pdfLabel} from './quote.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc='/ka-reading-worker';
 window.__ModuleLoader__.load({id:'dsh-reading-together',factory(require){
  const {createElement:h,useState,useEffect,useLayoutEffect,useSyncExternalStore}=require('react'),{ZoomControls,Modal,Button,Menu,Input,Tooltip,formatQuoteText}=require('@deepseek-ai/dsh-client-ui-primitives/client'),models=new Map();
@@ -13,7 +13,7 @@ let t,host;
 function model(sid){
  if(models.has(sid))return models.get(sid);
  const request=(action,data={},signal)=>fetch('/ka-reading',{signal,method:'POST',headers:{'Content-Type':'application/json','X-KA-Reading':'1'},body:JSON.stringify({sessionId:sid,action,...data})});
- const call=async(action,data={},signal)=>{const r=await request(action,data,signal);if(!r.ok)throw Error('阅读连接失败');const v=await r.json();if(v.error)throw Error(v.error);return v};
+ const call=async(action,data={},signal)=>{const r=await request(action,data,signal);if(!r.ok)throw Error('阅读连接失败');const v=await r.json();if(v.error)throw Object.assign(Error(v.error),{readerCode:v.readerCode});return v};
  const decode=value=>value===null?'':decodeURIComponent(value);
  const load=async(path,signal)=>{
   const r=await request('load',{path},signal);if(!r.ok)throw Error('阅读连接失败');
@@ -131,7 +131,7 @@ slot('sidebar.right.pane.tab.title',{key},({sessionId})=>{
  useLanguage();
  const m=model(sessionId),s=useSyncExternalStore(m.subscribe,m.snapshot);
  return h('span',{title:s.path,'aria-label':s.path?t('tab',{path:s.path}):t('reading'),style:{display:'flex',gap:5,alignItems:'center',minWidth:0}},
-  h(icon,{size:15}),h('span',{style:{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},s.path.split('/').pop()||t('reading')))
+  h(icon,{size:15}),h('span',{style:{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},pdfLabel(s.path)||t('reading')))
 });
 function Preview({sessionId,absolutePath}){
  useLanguage();
