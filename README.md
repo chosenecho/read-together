@@ -6,7 +6,7 @@
 
 在 DeepSeek Harness 里读 PDF，选一段原文就能向 AI 提问或请它翻译。
 
-[一起试试](https://github.com/ChosenEcho/try-together) · [安装指南](https://github.com/ChosenEcho/try-together/blob/main/document/install.md) · [数据与隐私](https://github.com/ChosenEcho/try-together/blob/main/document/privacy.md) · [常见问题](#常见问题) · [反馈问题](https://github.com/ChosenEcho/try-together/issues/new/choose)
+[一起试试](https://github.com/ChosenEcho/try-together) · [数据与隐私](https://github.com/ChosenEcho/try-together/blob/main/document/privacy.md) · [常见问题](#常见问题) · [反馈问题](https://github.com/ChosenEcho/try-together/issues/new/choose)
 
 <a id="第一次使用"></a>
 <a id="一起阅读能做什么"></a>
@@ -23,22 +23,11 @@
 
 ## 安装与升级
 
-正式版参考 · [复制安装源地址](https://chosenecho.github.io/try-together-index/) · [让 AI 用命令行安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
-
-`https://chosenecho.github.io/try-together-index/index.json`
+[让 AI 安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
 `dsh-reading-together` 0.6.0，仅支持 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1**，需要 Node.js 24 或更高版本。
 
-升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。从源码安装时，Web 用户可在本版本源码目录执行以下命令。
-
-```sh
-npm ci --ignore-scripts
-npm run build
-npm pack
-dsh plugin --profile web add "./dsh-reading-together-0.6.0.tgz"
-```
-
-恢复启用状态并完整重启 DSH。核对版本，打开原 PDF，点一个已有书签，确认能回到预期页面。
+升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。升级后恢复启用状态并完整重启 DSH。核对版本，打开原 PDF，点一个已有书签，确认能回到预期页面。
 
 ## 使用方法
 
@@ -134,4 +123,4 @@ npm test
 
 <a id="一起试试插件矩阵"></a>
 
-[系列插件索引](https://github.com/ChosenEcho/try-together-index) · [MIT 许可](LICENSE) · [PDF.js 许可](PDFJS-LICENSE) · [Adobe CMap 许可](cmaps/LICENSE)
+[MIT 许可](LICENSE) · [PDF.js 许可](PDFJS-LICENSE) · [Adobe CMap 许可](cmaps/LICENSE)
