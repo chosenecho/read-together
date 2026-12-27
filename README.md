@@ -25,15 +25,15 @@
 
 正式版参考 · [复制安装源地址](https://chosenecho.github.io/try-together-index/) · [让 AI 用命令行安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-此分支的插件包为 `dsh-reading-together` 0.5.1，仅支持 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1**，需要 Node.js 24 或更高版本。请使用本分支构建的包，不能按相同版本号从旧标签或索引判断兼容性。
+`dsh-reading-together` 0.6.0，仅支持 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1**，需要 Node.js 24 或更高版本。
 
-升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。Web 可在本分支目录执行以下命令。
+升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。从源码安装时，Web 用户可在本版本源码目录执行以下命令。
 
 ```sh
 npm ci --ignore-scripts
 npm run build
 npm pack
-dsh plugin --profile web add "./dsh-reading-together-0.5.1.tgz"
+dsh plugin --profile web add "./dsh-reading-together-0.6.0.tgz"
 ```
 
 恢复启用状态并完整重启 DSH。核对版本，打开原 PDF，点一个已有书签，确认能回到预期页面。
@@ -91,7 +91,7 @@ dsh plugin --profile web add "./dsh-reading-together-0.5.1.tgz"
 
 需要回退时，移除当前包，装回原版本并恢复配置和启用状态。重启后检查 PDF 和书签。恢复书签备份前，先另存现有文件，避免覆盖升级后新增的记录。
 
-- 0.2.0 的 `.dsh-reading-*-notes.json` 和 `.dsh-reading-*-progress.json` 保留在原处，0.5.1 不读写或删除它们。旧批注和高亮不会迁移，请保留旧版或另存记录。
+- 0.2.0 的 `.dsh-reading-*-notes.json` 和 `.dsh-reading-*-progress.json` 保留在原处，0.6.0 不读写或删除它们。旧批注和高亮不会迁移，请保留旧版或另存记录。
 - 一起阅读不依赖旧的 `dsh-pdf-index`。若曾单独安装且已不再需要，可停用并移除它，保留数据目录。Web 命令为 `dsh plugin --profile web remove dsh-pdf-index`。
 
 <a id="兼容性与限制"></a>
