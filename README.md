@@ -25,6 +25,8 @@
 
 正式版参考 · [复制安装源地址](https://chosenecho.github.io/try-together-index/) · [让 AI 用命令行安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
+`https://chosenecho.github.io/try-together-index/index.json`
+
 `dsh-reading-together` 0.6.0，仅支持 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1**，需要 Node.js 24 或更高版本。
 
 升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。从源码安装时，Web 用户可在本版本源码目录执行以下命令。
