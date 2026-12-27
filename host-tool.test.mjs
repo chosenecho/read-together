@@ -1,5 +1,5 @@
-import {localScope} from './tests/workspace.mjs'
 // Tool bridge, message positions and pending-job lifecycle against the real host entry.
+import {localScope} from './tests/workspace.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHost, postAction} from './tests/host-fixture.mjs'
@@ -36,7 +36,7 @@ test('tool schema and prompt wiring use the minimal English loop', () => {
  assert.equal(tool.host,'independent')
  assert.deepEqual(tool.parameters.action.enum, ['open','pages','navigate','view','close','bookmark_add','bookmark_list','bookmark_open','bookmark_remove','bookmark_update'])
  assert.equal(tool.parameters.action.required,true)
- assert.deepEqual(Object.keys(tool.parameters).sort(), ['action','fit','id','messageIndex','note','page','path','relative','root','title','zoom'])
+ assert.deepEqual(Object.keys(tool.parameters).sort(), ['action','fit','id','messageIndex','note','page','path','relative','title','zoom'])
  assert.deepEqual(tool.parameters.fit.enum,['width','page'])
  assert.equal(host.sections.length,1)
  assert.equal(host.sections[0].name,'dsh-reading-guidance')

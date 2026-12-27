@@ -43,7 +43,7 @@
   },
   "engines": {
     "node": ">=24",
-    "dsh": "0.4.0-alpha.2 || 0.4.0-rc.1"
+    "dsh": "0.4.0-rc.1"
   },
   "repository": "github:ChosenEcho/read-together",
   "homepage": "https://github.com/ChosenEcho/read-together",
@@ -77,6 +77,6 @@
     "docs/coverage.md"
   ],
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": "0.4.0-alpha.2 || 0.4.0-rc.1"
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.1"
   }
 }

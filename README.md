@@ -25,20 +25,18 @@
 
 正式版参考 · [复制安装源地址](https://chosenecho.github.io/try-together-index/) · [让 AI 用命令行安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-此分支的插件包为 `dsh-reading-together` 0.5.1，适配 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1** 和 **0.4.0-alpha.2**，需要 Node.js 24 或更高版本。请使用本分支构建的包，不能按相同版本号从旧标签或索引判断兼容性。
+此分支的插件包为 `dsh-reading-together` 0.5.1，仅支持 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1**，需要 Node.js 24 或更高版本。请使用本分支构建的包，不能按相同版本号从旧标签或索引判断兼容性。
 
-会话需要一个明确的本机起始目录。在 DSH 工作区中添加并授权其他本机目录后，可在阅读面板切换目录。各目录分别保存书签。暂不支持远程会话。原工作区的 `.dsh-reading-bookmarks.json` 可继续使用。
-
-升级前备份配置和工作区数据。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。Web 可在本分支目录执行以下命令。
+升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。Web 可在本分支目录执行以下命令。
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run build
 npm pack
 dsh plugin --profile web add "./dsh-reading-together-0.5.1.tgz"
 ```
 
-重启 DSH，确认「阅读」入口可用，打开原 PDF 并核对已有书签。
+恢复启用状态并完整重启 DSH。核对版本，打开原 PDF，点一个已有书签，确认能回到预期页面。
 
 ## 使用方法
 

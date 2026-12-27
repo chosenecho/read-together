@@ -28,7 +28,7 @@ async function client(t) {
   return factory
 }
 
-export const formatQuoteText = raw => '> ' + raw.replace(/\r\n?/g,'\n').replaceAll('\n','\n> ')
+export const formatQuoteText = raw => '> ' + raw.replaceAll('\n','\n> ') + '\n'
 export async function reader(t) {
   const config = {
     language:'zh', files:new Map([[A,100],[B,8]]), writes:[], requests:[],

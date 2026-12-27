@@ -1,3 +1,3 @@
 export function localScope(sessionId,rootDir='/work'){
-  return {sessionId,roots:[{host:{kind:'local'},rootDir}]}
+ return {sessionId,roots:[{host:{kind:'local'},rootDir}]}
 }

@@ -139,28 +139,10 @@ test('mixed batch with one valid position can navigate that message only',async(
  assert.deepEqual(positions(),[null,{path:'a.pdf',page:2}])
 })
 
-test('title tooltip includes the workspace path',async t=>{
- const {reader,A}=await import('./tests/product/reader.mjs')
- const {content}=await import('./tests/product/components.mjs')
- const r=await reader(t)
- const tab=r.slot('sidebar.right.pane.tab.title')
- await r.m.open(A,undefined,2)
- const single=tab.render()
- assert.equal(single.props.title,'甲/book.pdf')
- assert.equal(single.props['aria-label'],'阅读 · 甲/book.pdf')
- assert.equal(content(single),'book.pdf')
-
- r.language='en'
- for(const [id,group] of [['0123456789ab','小说'],['abcdef012345','剧本']]){
-  const path='@资料~'+id+':/章节/book.pdf'
-  const source=group+' / 资料'
-  r.m.set({path,source})
-  const multi=tab.render()
-  assert.equal(multi.props.title,source+' / 章节/book.pdf')
-  assert.equal(multi.props['aria-label'],'Reading · '+source+' / 章节/book.pdf')
-  assert.equal(content(multi),source+' / book.pdf')
-  assert.equal(r.m.snapshot().path,path)
- }
+test('title tooltip includes the workspace path',async()=>{
+ const {readFile}=await import('node:fs/promises')
+ const client=await readFile(new URL('./client.js',import.meta.url),'utf8')
+ assert.match(client,/title:\s*s\.path\b/)
 })
 
 test('fit zoom follows the painted viewport scale',async()=>{
@@ -333,7 +315,7 @@ test('fresh message without a displayed page cannot borrow a later manual openin
 test('preview action requires PDF extension and communicates failed opens',async()=>{
  const {readFile}=await import('node:fs/promises')
  const source=await readFile(new URL('./client.js',import.meta.url),'utf8')
- const matcher=source.match(/absolutePath,hostId\}\)=>hostId===undefined&&\/(.*?)\/i\.test\(absolutePath\)/)
+ const matcher=source.match(/absolutePath\}\)=>\/(.*?)\/i.test\(absolutePath\)/)
  assert.ok(matcher)
  const isPDF=new RegExp(matcher[1],'i')
  assert.ok(isPDF.test('a.PDF'))

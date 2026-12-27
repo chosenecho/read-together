@@ -3,7 +3,7 @@ import {formatQuoteText} from './reader.mjs'
 
 // Model native input revisions and an opaque attachment. Only the host can
 // remove a projected quote or submit a draft.
-export function draft(session,separator='\n') {
+export function draft(session) {
   const state = {
     draft:'用户问题', attachments:[{id:'file-1',name:'附件.txt'}], quotes:[],
     sent:[], replacements:[], focus:0, start:4, end:4, draftRev:0
@@ -22,8 +22,8 @@ export function draft(session,separator='\n') {
     },
     insertQuote(raw,summary) {
       if (state.reject) return false
-      const token = formatQuoteText(raw) + separator
-      edit(token,state.end,state.end)
+      const token = formatQuoteText(raw)
+      edit(token,state.start,state.end)
       state.quotes.push({raw,summary,token})
       state.focus++
       return true

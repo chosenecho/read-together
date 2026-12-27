@@ -1,5 +1,4 @@
 import zh from './locale/zh.json' with {type:'json'}
-import {pdfLabel,pdfTitle} from './quote.mjs'
 import {bindSelection,followSelection} from './selection-ui.mjs'
 import {makePanels,layerCSS} from './page-layer.mjs'
 import {renderPDFPage} from './page-render.mjs'
@@ -70,9 +69,6 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
 .rd-empty .rd-picker{margin-top:20px}
 .rd-picker .rd-row{gap:8px;margin-bottom:6px}
 .rd-picker .rd-row button{margin:0 0 0 auto}
-.rd-source{display:block;overflow-wrap:anywhere;white-space:normal;margin-bottom:6px}
-.rd .rd-picker .rd-root{display:grid;grid-template-columns:fit-content(40%) minmax(0,1fr);overflow-wrap:anywhere;align-items:center;gap:8px;margin-bottom:8px}
-.rd .rd-picker .rd-root select{min-width:0;height:36px;font:inherit;color:inherit}
 .rd-picker .rd-find{position:relative;margin-bottom:8px}
 .rd-find>svg{position:absolute;left:12px;top:12px;color:var(--dsw-alias-label-secondary,inherit);pointer-events:none}
 .rd .rd-picker input[type=search]{width:100%;height:40px;padding:8px 12px 8px 36px;border:1px solid var(--dsw-alias-border-l2,var(--line));border-radius:10px;background:var(--dsw-alias-bg-layer-1,var(--bg))}
@@ -104,26 +100,18 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
  function PDFPicker({m,path,choose}){
   const [query,setQuery]=useState(''),[revision,refresh]=useState(0)
   const [result,setResult]=useState({files:[],loading:true})
-  const [selected,selectRoot]=useState()
   const [active,highlight]=useState(''),[failed,fail]=useState(''),[pending,wait]=useState('')
   const rows=useRef(),search=useRef(),task=useRef()
   useEffect(()=>{
    const controller=new AbortController(),{signal}=controller
    setResult(prev=>({...prev,loading:true,error:false}))
-   m.call('list',{currentPath:path,root:selected,requireSelection:true},signal).then(data=>{
-    if(signal.aborted)return
-    if(data?.unavailable){
-     setResult({roots:data.roots,root:'',unavailable:true,files:[]})
-     return
-    }
-    setResult({roots:data?.roots,root:data?.root,files:Array.isArray(data?.files)?data.files:[],skipped:data?.skipped||0})
+   m.call('list',{currentPath:path},signal).then(data=>{
+    if(!signal.aborted)setResult({files:Array.isArray(data?.files)?data.files:[],skipped:data?.skipped||0})
    }).catch(()=>{if(!signal.aborted)setResult({files:[],error:true})})
    return ()=>controller.abort()
-  },[m,path,revision,selected])
+  },[m,path,revision])
   useEffect(()=>()=>{task.current=null},[])
   const filter=query.trim().toLowerCase().replaceAll('\\','/')
-  const folder=result.roots?.find(r=>r.key===result.root)
-  const source=result.roots?.length>1||selected ? folder?.source??folder?.label : ''
   const files=result.files.filter(file=>file.path.toLowerCase().includes(filter))
   const tooLarge=file=>file.tooLarge||file.size>64*1024*1024
   const enabled=files.filter(f=>!tooLarge(f))
@@ -142,14 +130,12 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
    const token=task.current={}
    wait(file.path);fail('');highlight(file.path)
    try{await choose(file)}
-   catch(error){
+   catch{
     if(token!==task.current)return
-    if(error?.readerCode==='rootLost'){retry();return}
     fail(file.path);focus(file.path)
    }finally{if(task.current===token){task.current=null;wait('')}}
   }
   function keys(e){
-   if(e.target?.tagName==='SELECT'){if(e.key!=='Tab'&&e.key!=='Escape')e.stopPropagation();return}
    if(e.nativeEvent.isComposing||e.keyCode===229)return
    if(e.key==='Escape'&&(pending||query&&e.target===search.current)){
     e.preventDefault();e.stopPropagation();pending?cancel():clear();return
@@ -166,27 +152,18 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
   let message
   if(result.error)message=[t('listFailed'),h('button',{type:'button',onClick:retry},t('retry'))]
   else if(result.loading&&!files.length)message=[t('searching')]
-  else if(!result.unavailable&&!result.files.length)message=[t(result.skipped?'partialNone':'none'),h('p',{className:'rd-muted'},t('hint'))]
-  else if(!result.unavailable&&!files.length)message=[t('noMatch'),h('button',{type:'button',onClick:clear},t('clear'))]
+  else if(!result.files.length)message=[t(result.skipped?'partialNone':'none'),h('p',{className:'rd-muted'},t('hint'))]
+  else if(!files.length)message=[t('noMatch'),h('button',{type:'button',onClick:clear},t('clear'))]
   return h('div',{className:'rd-picker',ref:rows,onKeyDown:keys},
    h('div',{className:'rd-row'},!path&&h('strong',null,t('files')),
     h('small',{'aria-live':'polite'},result.loading?t('searching'):result.error?'':files.length),
     h('button',{type:'button',onClick:retry,disabled:!!result.loading||!!pending,'aria-label':t('refresh'),title:t('refresh')},icon('refresh'))),
-   (result.roots?.length>1||result.unavailable&&result.roots?.length>0)&&h('div',{className:'rd-root'},h('span',null,t('directory')),
-    h('select',{'aria-label':t('directory'),value:result.root,title:source||undefined,disabled:!!pending,onChange:e=>{
-     const root=e.target.value
-     selectRoot(root);highlight('');fail('');setQuery('')
-     setResult(prev=>({...prev,root,files:[],loading:true,unavailable:false}))
-    }},result.unavailable&&h('option',{value:'',disabled:true},t('chooseFolder')),
-     result.roots.map(r=>h('option',{key:r.key,value:r.key},r.source??r.label)))),
-   result.unavailable&&h('div',{role:'alert',className:'rd-problem'},t('rootLost')),
-   !result.unavailable&&h('div',{className:'rd-find'},icon('search'),h('input',{ref:search,type:'search',disabled:!!pending,'aria-label':t('search'),placeholder:t('search'),value:query,onChange:e=>{setQuery(e.target.value);highlight('')}}),
+   h('div',{className:'rd-find'},icon('search'),h('input',{ref:search,type:'search',disabled:!!pending,'aria-label':t('search'),placeholder:t('search'),value:query,onChange:e=>{setQuery(e.target.value);highlight('')}}),
     query&&files.length>0&&h('button',{type:'button','aria-label':t('clear'),disabled:!!pending,onClick:clear},icon('close'))),
    !!result.skipped&&h('small',null,t('skipped',{count:result.skipped})),
    message&&h('div',{className:'rd-message'},...message),
    files.map(file=>{
-    const split=file.path.lastIndexOf('/'),name=file.path.slice(split+1)
-    const dir=[source,split>=0?file.path.slice(0,split):''].filter(Boolean).join(' / ')||t('root')
+    const split=file.path.lastIndexOf('/'),name=file.path.slice(split+1),dir=split<0?t('root'):file.path.slice(0,split)
     const size=tooLarge(file)?t('limit'):!Number.isFinite(file.size)?'':file.size>=1048576?(file.size/1048576).toFixed(1)+' MiB':Math.ceil(file.size/1024)+' KiB'
     return h('div',{key:file.path},
      h('button',{type:'button',title:file.path,className:'rd-file',disabled:!!pending||tooLarge(file),'aria-current':file.current||undefined,'data-active':active===file.path,onFocus:()=>highlight(file.path),onClick:()=>open(file)},
@@ -203,7 +180,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
   const [invalid,setInvalid]=useState(false),[fold,setFold]=useState(new Set()),[toast,setToast]=useState(false)
   const addRef=useRef(),titleRef=useRef(),focusAfter=useRef(),saving=useRef(false)
   const overlay=narrow||s.panel==='open'
-  const work=async (fn,key='failed')=>{setError('');setBusy(true);try{return await fn()}catch(e){setError(e?.readerCode??key)}finally{setBusy(false)}}
+  const work=async (fn,key='failed')=>{setError('');setBusy(true);try{return await fn()}catch{setError(key)}finally{setBusy(false)}}
   const dismissMenu=(focus=true)=>{setMenu(null);if(focus)menuTrigger.current?.focus()}
   const hide=()=>{
    if(s.panel==='open'&&s.loading)m.cancelOpen()
@@ -331,13 +308,11 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
   let side=null
   const picker=h(PDFPicker,{key:sessionId,m,path:s.path,choose:async file=>{
    if(file.current)hide()
-   else await m.open(file.ref??file.path,()=>show(sessionId))
+   else await m.open(file.path,()=>show(sessionId))
    m.focusPaper?.()
   }})
   if(s.panel==='open')side=picker
   if(s.panel==='outline')side=s.outline?.length?outline(s.outline):h('p',{className:'rd-muted'},t(busy?'loadingOutline':'noOutline'))
-  const documentLabel=s.source?pdfTitle(s.path,s.source):pdfLabel(s.path)
-  const markSource=s.source&&h('small',{className:'rd-source'},documentLabel)
   const marks=[...(s.bookmarks||[])].sort((a,b)=>a.page-b.page)
   const marked=marks.some(b=>b.page===s.page)
   const label=b=>b.defaultTitle?b.title:t('markTarget',{title:b.title,page:t('page',{page:b.page})})
@@ -346,7 +321,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
    setTitle(b?b.title:t('page',{page:s.page}));setNote(b?.note||'');setError('')
    dismissMenu(false);m.set({panel:'save'})
   }
-  if(s.panel==='bookmarks')side=h('div',null,markSource,
+  if(s.panel==='bookmarks')side=h('div',null,
    button(t('add'),()=>begin(),'bookmark',false,{ref:addRef}),
    marks.length?marks.map(b=>h('article',{key:b.id,className:'rd-result'},
     h('div',{className:'rd-row'},
@@ -370,7 +345,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
    },'markError').finally(()=>{saving.current=false})
   }
   if(s.panel==='save')side=h('form',{onSubmit:saveMark},
-   h('small',{className:'rd-source',title:s.source?documentLabel:s.path},t('markTarget',{title:documentLabel,page:t('page',{page:editing?.page||s.page})})),
+   h('small',{title:s.path},t('markTarget',{title:s.path.split('/').pop(),page:t('page',{page:editing?.page||s.page})})),
    h('label',null,t('title'),h(Input,{ref:titleRef,'aria-label':t('title'),value:title,onChange:e=>{setTitle(e.target.value);setEditing({...editing,defaultTitle:false})},required:true,maxLength:200,disabled:busy})),
    h('label',null,t('note'),h('textarea',{'aria-label':t('noteLabel'),value:note,onChange:e=>setNote(e.target.value),rows:4,maxLength:2000,disabled:busy})),
    h('div',{className:'rd-row'},button(t('cancel'),close,null,busy),h('button',{type:'submit',className:'rd-primary',disabled:busy||!title.trim()},t('save'))))
@@ -407,7 +382,6 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
    footer:h('div',{style:{display:'flex',gap:8}},
     h(Button,{variant:'outline','data-modal-autofocus':'',onClick:closeDeleteConfirm},t('cancel')),
     h(Button,{variant:'primary',disabled:busy||deleteInFlight.current,onClick:confirmDelete},t(busy?'deleting':'delete')))},
-   markSource&&h('p',{className:'rd-source',style:{overflowWrap:'anywhere'}},documentLabel),
    h('p',{style:{overflowWrap:'anywhere'}},label(deleteTarget)),error&&h('p',{role:'alert'},t(error))):null
   const pageLabel=s.pageLabels?.[s.page-1]
   const printed=pageLabel&&String(pageLabel)!==String(s.page)?t('printed',{label:pageLabel}):''

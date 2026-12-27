@@ -1,11 +1,14 @@
-import {localScope} from './tests/workspace.mjs'
 // HTTP contract of the real host entry, with only the DSH tool schema constructor substituted.
+import {localScope} from './tests/workspace.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {createHost, fakeResponse, httpPost, postAction} from './tests/host-fixture.mjs'
+import {readPDF} from './core.mjs'
+import {bookmarkAction} from './bookmarks.mjs'
+import {reader} from './tests/product/reader.mjs'
 import {pollReader} from './delivery.mjs'
 
 test('auth-required routes register the exact reader API and the shipped PDF.js worker', async () => {
@@ -144,9 +147,11 @@ test('malformed requests, unknown actions and stale job ids return JSON errors',
   assert.deepEqual((await postAction(host.handler, 'synthetic', 'bookmark', {jobId: 'stale', args: {action: 'bookmark_list'}, view: {path: 'book.pdf'}})).json, {error: '操作已过期'})
 })
 
+const desktopRoot = process.platform === 'win32' ? 'C:\\work' : '/work'
+
 test('view snapshots feed context and load follows the minimal closed loop', async () => {
   const root = {displayPath: 'C:\\work'}, pdf = Buffer.from('%PDF-1.7\nbody')
-  const resolved = {'book.pdf': {displayPath: 'C:\\work\\book.pdf'}, 'C:\\work': root}
+  const resolved = {'book.pdf': {displayPath: 'C:\\work\\book.pdf'}, [desktopRoot]: root}
   const pdfFs = {
     resolve: async (p, o) => resolved[p] ?? (o?.cwd ? {displayPath: o.cwd + '\\' + p} : {displayPath: String(p)}),
     contains: (_, file) => String(file.displayPath ?? file).startsWith('C:\\work\\'),
@@ -154,7 +159,7 @@ test('view snapshots feed context and load follows the minimal closed loop', asy
     readBytes: async () => pdf,
   }
   const host = createHost({
-    workspaceFiles: {scopeOf: async sid => sid === 'synthetic' ? localScope(sid,'C:\\work') : null},
+    workspaceFiles: {scopeOf: async sid => sid === 'synthetic' ? localScope(sid,desktopRoot) : null},
     fs: pdfFs, sessions: {get() {}},
   })
   const send = data => httpPost(host.handler, {sessionId: 'synthetic', ...data})
@@ -182,7 +187,7 @@ test('view snapshots feed context and load follows the minimal closed loop', asy
 })
 
 test('list and bookmark actions use the session workspace', async () => {
-  const bookmarksFile = 'C:\\work\\.dsh-reading-bookmarks.json'
+  const bookmarksFile = desktopRoot + '\\.dsh-reading-bookmarks.json'
   let bookmarksText = null
   const fs = {
     resolve: async (path, options) => {
@@ -197,7 +202,7 @@ test('list and bookmark actions use the session workspace', async () => {
     listDir: async target => [{name: 'book.pdf', type: 'file', target: {targetKey: target.targetKey + '\\book.pdf'}, size: 16, mtimeMs: 10}],
     stat: async file => {
       const key = String(file.displayPath ?? file)
-      if (key === 'C:\\work\\book.pdf') return {type: 'file', version: 'v1', size: 16}
+      if (key === desktopRoot + '\\book.pdf') return {type: 'file', version: 'v1', size: 16}
       if (key === bookmarksFile && bookmarksText !== null) return {type: 'file', version: 'b1', size: Buffer.byteLength(bookmarksText)}
       return undefined
     },
@@ -213,7 +218,7 @@ test('list and bookmark actions use the session workspace', async () => {
     },
   }
   const host = createHost({
-    workspaceFiles: {scopeOf: async sid => sid === 'synthetic' ? localScope(sid,'C:\\work') : null},
+    workspaceFiles: {scopeOf: async sid => sid === 'synthetic' ? localScope(sid,desktopRoot) : null},
     fs, sessions: {get() {}},
   })
   const listed = (await postAction(host.handler, 'synthetic', 'list', {currentPath: 'book.pdf'})).json
@@ -275,4 +280,57 @@ test('local CMap route serves packed CJK mappings and rejects other paths',async
       assert.ok(res.raw.equals(await readFile(new URL(import.meta.resolve('pdfjs-dist/cmaps'+file)))))
     }else assert.equal(res.status,404)
   }
+})
+
+test('list uses the single local root verbatim for the session', async () => {
+  const rootDir = '/work/甲 乙 ', calls = []
+  const host = createHost({
+    workspaceFiles: {scopeOf: async sid => localScope(sid, rootDir)},
+    fs: {
+      resolve(path, options) { calls.push([path, options?.cwd]); return path },
+      listDir() { return [] },
+    },
+  })
+  const result = await postAction(host.handler, 's', 'list', {currentPath: 'book.pdf'})
+  assert.deepEqual(result.json, {files: [], skipped: 0})
+  assert.deepEqual(calls, [[rootDir, undefined], ['book.pdf', rootDir]])
+})
+
+test('invalid session roots fail before any PDF or bookmark file access', async () => {
+  const [local] = localScope('s').roots
+  const remote = {host: {kind: 'exec-host', id: 'remote'}, rootDir: '/work'}
+  const args = {action: 'bookmark_list', path: 'book.pdf'}
+  const remoteHost = createHost({workspaceFiles: {scopeOf: async () => ({sessionId:'s',roots:[remote]})}})
+  for (const action of ['view','poll','ack']) {
+    const result = await postAction(remoteHost.handler, 's', action, {})
+    assert.deepEqual(result.json, action==='poll' ? {} : {ok:true})
+  }
+  for (const scope of [
+    undefined, {sessionId: 's', workspaceRoot: '/work'}, localScope('other'),
+    {roots: [local]}, {sessionId: 's', roots: {}},
+    ...[[], [null], [{}], [remote], [remote, local]].map(roots => ({sessionId: 's', roots})),
+    ...['', null, 42, 'relative', '/work\0bad'].map(path => localScope('s', path)),
+  ]) {
+    let calls = 0
+    const ctx = {
+      workspaceFiles: {scopeOf: async () => scope},
+      fs: {resolve() { calls++; throw Error('unexpected file access') }},
+    }
+    const host = createHost(ctx)
+    for (const action of ['list', 'load', 'bookmark']) {
+      const res = await postAction(host.handler, 's', action, {path: args.path, args})
+      assert.deepEqual(res.json, {error: '工作区不可用'})
+    }
+    await assert.rejects(readPDF(ctx, 's', args.path), {message: '请选择当前工作区内的 PDF。'})
+    await assert.rejects(bookmarkAction(ctx, 's', args), {message: '请选择当前工作区内的 PDF。'})
+    assert.equal(calls, 0)
+  }
+})
+
+test('document preview keeps the PDF action regardless of host metadata', async t => {
+  const r = await reader(t)
+  const action = props => r.slot('sidebar.right.tab.document.actions', props).render()
+  const absolutePath = '/work/甲/book.pdf'
+  assert.equal(action({absolutePath}).props.absolutePath, absolutePath)
+  assert.equal(action({absolutePath, hostId: 'remote'}).props.absolutePath, absolutePath)
 })

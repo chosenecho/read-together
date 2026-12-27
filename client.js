@@ -5,7 +5,7 @@ import {createReaderModel} from './navigation.mjs';
 import {renderPDFPage,createPaintMonitor} from './page-render.mjs';
 import {createReaderUI} from './ui.mjs';
 import {pollReader} from './delivery.mjs';
-import {bindQuoteInput,unavailableQuote,pdfLabel,pdfTitle} from './quote.mjs';
+import {bindQuoteInput,unavailableQuote} from './quote.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc='/ka-reading-worker';
 window.__ModuleLoader__.load({id:'dsh-reading-together',factory(require){
  const {createElement:h,useState,useEffect,useLayoutEffect,useSyncExternalStore}=require('react'),{ZoomControls,Modal,Button,Menu,Input,Tooltip,formatQuoteText}=require('@deepseek-ai/dsh-client-ui-primitives/client'),models=new Map();
@@ -13,18 +13,18 @@ let t,host;
 function model(sid){
  if(models.has(sid))return models.get(sid);
  const request=(action,data={},signal)=>fetch('/ka-reading',{signal,method:'POST',headers:{'Content-Type':'application/json','X-KA-Reading':'1'},body:JSON.stringify({sessionId:sid,action,...data})});
- const call=async(action,data={},signal)=>{const r=await request(action,data,signal);if(!r.ok)throw Error('阅读连接失败');const v=await r.json();if(v.error)throw Object.assign(Error(v.error),{readerCode:v.readerCode});return v};
+ const call=async(action,data={},signal)=>{const r=await request(action,data,signal);if(!r.ok)throw Error('阅读连接失败');const v=await r.json();if(v.error)throw Error(v.error);return v};
  const decode=value=>value===null?'':decodeURIComponent(value);
  const load=async(path,signal)=>{
   const r=await request('load',{path},signal);if(!r.ok)throw Error('阅读连接失败');
-  if(r.headers.get('content-type')?.split(';')[0]!=='application/pdf'){const v=await r.json();throw Object.assign(Error(v.error||'无法打开 PDF'),{readerCode:v.readerCode})}
+  if(r.headers.get('content-type')?.split(';')[0]!=='application/pdf'){const v=await r.json();throw Error(v.error||'无法打开 PDF')}
   const data=new Uint8Array(await r.arrayBuffer()),task=pdfjs.getDocument({
    data,isEvalSupported:false,
    // Keep PDF.js CMap lookups on the authenticated plugin origin, including Desktop.
    cMapUrl:'/ka-reading-cmap?file=/',cMapPacked:true,useWorkerFetch:false
   });
   const abort=()=>{void task.destroy().catch(()=>{})};signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
-  try{const doc=await task.promise;return {doc,source:decode(r.headers.get('x-ka-reading-source')),version:decode(r.headers.get('x-ka-reading-version')),path:decode(r.headers.get('x-ka-reading-path'))||path}}
+  try{const doc=await task.promise;return {doc,version:decode(r.headers.get('x-ka-reading-version')),path:decode(r.headers.get('x-ka-reading-path'))||path}}
   finally{signal?.removeEventListener('abort',abort)}
  };
  const paint=createPaintMonitor();
@@ -33,8 +33,8 @@ function model(sid){
  m.insertQuote=unavailableQuote;
  m.t=t;
  m.sources=[];
- m.onQuoted=({raw,path,title,page,detail})=>{
-  const source={token:formatQuoteText(raw),path,title,page,detail,...m.quoteSpot};
+ m.onQuoted=({raw,path,page,detail})=>{
+  const source={token:formatQuoteText(raw),path,page,detail,...m.quoteSpot};
   m.sources.push(source);
   m.quoteSpot=null;
   if(host.isFullscreen()){
@@ -80,7 +80,7 @@ function Entry({sessionId,inputActions}){
  void poll();return()=>{stopped=true;clearTimeout(timer);m.cancelOpen()};
 },[sessionId]);return null}
 
-// The native QuotePreview is display-only. Keep removal and editing native.
+// rc.4's native QuotePreview is display-only. Keep removal and editing native.
 // Scope source commands to exact quote projections still present in this draft.
 function SourceActions({sessionId,useInput}){
  useLanguage();
@@ -118,7 +118,7 @@ function SourceActions({sessionId,useInput}){
   s.returnTo&&h(Button,{size:'sm',onClick:()=>go(s.returnTo,true)},t('returnReading')),
   sources.length>0&&h(Menu,{open,portal:true,compact:true,side:'top',align:'start',
    anchor:h(Button,{size:'sm',title:t('locate'),'aria-label':t('locate'),'aria-expanded':open,onClick:()=>setOpen(!open)},h(icon,{size:16})),
-   items:sources.map((source,i)=>({id:String(i),label:h('span',{style:{display:'block',maxWidth:'min(300px,70vw)',whiteSpace:'normal',overflowWrap:'anywhere'}},source.title+' · '+source.detail+' · '+source.token.split('\n')[1].slice(2,38))})),
+   items:sources.map((source,i)=>({id:String(i),label:h('span',{style:{display:'block',maxWidth:'min(300px,70vw)',whiteSpace:'normal',overflowWrap:'anywhere'}},source.path+' · '+source.detail+' · '+source.token.split('\n')[1].slice(2,38))})),
    onSelect:id=>go(sources[Number(id)],false),onClose:()=>setOpen(false)}),
   failed&&h('small',{role:'alert'},t('lost')));
 }
@@ -130,9 +130,8 @@ slot('sidebar.right.pane.tab',{key},Body);
 slot('sidebar.right.pane.tab.title',{key},({sessionId})=>{
  useLanguage();
  const m=model(sessionId),s=useSyncExternalStore(m.subscribe,m.snapshot);
- const label=pdfLabel(s.path,s.source),title=pdfTitle(s.path,s.source);
- return h('span',{className:'rd-tab',title,'aria-label':s.path?t('tab',{path:title}):t('reading'),style:{display:'flex',gap:5,alignItems:'center',minWidth:0}},
-  h(icon,{size:15}),h('span',{style:{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},label||t('reading')))
+ return h('span',{title:s.path,'aria-label':s.path?t('tab',{path:s.path}):t('reading'),style:{display:'flex',gap:5,alignItems:'center',minWidth:0}},
+  h(icon,{size:15}),h('span',{style:{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}},s.path.split('/').pop()||t('reading')))
 });
 function Preview({sessionId,absolutePath}){
  useLanguage();
@@ -143,5 +142,5 @@ function Preview({sessionId,absolutePath}){
   catch{setState('retry')}
  }},t(state==='preview'?'reading':state))
 }
-slot('sidebar.right.tab.document.actions',{id:key},({sessionId,absolutePath,hostId})=>hostId===undefined&&/\.pdf$/i.test(absolutePath)?h(Preview,{key:absolutePath,sessionId,absolutePath}):null)
+slot('sidebar.right.tab.document.actions',{id:key},({sessionId,absolutePath})=>/\.pdf$/i.test(absolutePath)?h(Preview,{key:absolutePath,sessionId,absolutePath}):null)
 }}}})
