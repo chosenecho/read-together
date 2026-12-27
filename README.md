@@ -23,9 +23,11 @@
 
 ## 安装与升级
 
-此分支的插件包为 `dsh-reading-together` 0.5.0，仅适配 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-alpha.2**，需要 Node.js 24 或更高版本。请使用本分支构建的包，不能按相同版本号从旧标签或索引判断兼容性。
+正式版参考 · [复制安装源地址](https://chosenecho.github.io/try-together-index/) · [让 AI 用命令行安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-仅支持绑定到单一本机绝对目录的会话。远程工作区和多根工作区无法在此插件中打开 PDF 或管理书签。原工作区的 `.dsh-reading-bookmarks.json` 可继续使用。
+此分支的插件包为 `dsh-reading-together` 0.5.1，仅适配 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-alpha.2**，需要 Node.js 24 或更高版本。请使用本分支构建的包，不能按相同版本号从旧标签或索引判断兼容性。
+
+会话需要一个明确的本机起始目录。在 DSH 工作区中添加并授权其他本机目录后，可在阅读面板切换目录。各目录分别保存书签。暂不支持远程会话。原工作区的 `.dsh-reading-bookmarks.json` 可继续使用。
 
 升级前备份配置和工作区数据。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。Web 可在本分支目录执行以下命令。
 
@@ -33,7 +35,7 @@
 npm ci
 npm run build
 npm pack
-dsh plugin --profile web add "./dsh-reading-together-0.5.0.tgz"
+dsh plugin --profile web add "./dsh-reading-together-0.5.1.tgz"
 ```
 
 重启 DSH，确认「阅读」入口可用，打开原 PDF 并核对已有书签。
@@ -91,7 +93,7 @@ dsh plugin --profile web add "./dsh-reading-together-0.5.0.tgz"
 
 需要回退时，移除当前包，装回原版本并恢复配置和启用状态。重启后检查 PDF 和书签。恢复书签备份前，先另存现有文件，避免覆盖升级后新增的记录。
 
-- 0.2.0 的 `.dsh-reading-*-notes.json` 和 `.dsh-reading-*-progress.json` 保留在原处，0.5.0 不读写或删除它们。旧批注和高亮不会迁移，请保留旧版或另存记录。
+- 0.2.0 的 `.dsh-reading-*-notes.json` 和 `.dsh-reading-*-progress.json` 保留在原处，0.5.1 不读写或删除它们。旧批注和高亮不会迁移，请保留旧版或另存记录。
 - 一起阅读不依赖旧的 `dsh-pdf-index`。若曾单独安装且已不再需要，可停用并移除它，保留数据目录。Web 命令为 `dsh plugin --profile web remove dsh-pdf-index`。
 
 <a id="兼容性与限制"></a>
@@ -132,4 +134,4 @@ npm test
 
 <a id="一起试试插件矩阵"></a>
 
-[系列插件索引](https://github.com/ChosenEcho/dsh-plugin-index) · [MIT 许可](LICENSE) · [PDF.js 许可](PDFJS-LICENSE) · [Adobe CMap 许可](cmaps/LICENSE)
+[系列插件索引](https://github.com/ChosenEcho/try-together-index) · [MIT 许可](LICENSE) · [PDF.js 许可](PDFJS-LICENSE) · [Adobe CMap 许可](cmaps/LICENSE)
