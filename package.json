@@ -5,6 +5,7 @@
   "version": "0.7.0",
   "type": "module",
   "private": false,
+  "license": "SEE LICENSE IN LICENSE",
   "exports": {
     "./locale/en.json": "./locale/en.json",
     "./locale/zh.json": "./locale/zh.json",

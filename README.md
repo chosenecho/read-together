@@ -129,4 +129,4 @@ npm test
 
 <a id="一起试试插件矩阵"></a>
 
-[MIT 许可](LICENSE) · [PDF.js 许可](PDFJS-LICENSE) · [Adobe CMap 许可](cmaps/LICENSE)
+[MITNC-1.1（No Capture）](LICENSE) · [PDF.js 许可](PDFJS-LICENSE) · [Adobe CMap 许可](cmaps/LICENSE)
