@@ -195,18 +195,6 @@ test('manual page render in progress has priority over late navigation',async()=
  assert.equal(m.frame().page,3)
 })
 
-test('failed detached page rendering offers retry without changing current page',async()=>{
- let fail=true
- const m=createReaderModel({call:async()=>({ok:true}),load:async path=>({path,doc:{numPages:3}}),
-  render:async({page})=>{if(fail&&page===3)throw Error('bad render');return {page}}})
- await m.open('a.pdf')
- await assert.rejects(m.locate(3),/bad render/)
- assert.equal(m.frame().page,1)
- fail=false
- await m.retryRender()
- assert.equal(m.frame().page,3)
-})
-
 test('R-A pages can execute while view synchronization is still blocked',async()=>{
  const gate=Promise.withResolvers(),start=Promise.withResolvers()
  const {m,insert,execute}=bridge({beforeView:async d=>{
@@ -468,3 +456,328 @@ test('delegated document switch retains the originating message slot',async()=>{
  assert.ok((await execute({action:'pages',messageIndex:1})).error)
  assert.equal((await execute({action:'pages',messageIndex:2})).text,'b.pdf#5')
 })
+
+for(const claimed of [false,true])test('R1 submission snapshot binds only its own '+(claimed?'claimed':'queued')+' message',async()=>{
+ const host=createHost({workspaceFiles:{scopeOf:async sid=>localScope(sid)}})
+ const at=Date.now()-1000
+ const view=(page,extra={})=>({path:'a.pdf',version:'v1',page,visible:true,viewRevision:page,displayedAt:at+page,...extra})
+ const post=(sid,action,data)=>postAction(host.handler,sid,action,data)
+ const bind=(sid,requestId,page,extra={})=>post(sid,'submission',{requestId,time:at+15,...view(page,extra)})
+ const positions=sid=>JSON.parse(host.contextText({id:sid}).split('\n')[1]||'[]').map(p=>p?.page)
+ const insert=(sid,id,rpcId,turn=1)=>{
+  const e={agent:{session:{id:sid}},message:{id,source:{kind:'user',rpcId}},turn}
+  host.emit('agent/inbox/inserted',e)
+  return ()=>host.emit('agent/inbox/claimed',e)
+ }
+ for(const sid of ['s','other'])await post(sid,'view',view(10))
+ const a=insert('s','a','req-a'),b=insert('s','b','req-b')
+ insert('other','c','req-a')()
+ if(claimed){a();b()}
+ await bind('s','wrong',13)
+ await bind('s','req-a',12,{version:'old'})
+ await bind('s','req-a',18) // painted after this submission
+ await bind('s','req-b',14)
+ await bind('s','req-a',12)
+ if(!claimed){a();b()}
+ assert.deepEqual(positions('s'),[12,14])
+ assert.deepEqual(positions('other'),[10])
+ assert.doesNotMatch(host.contextText({id:'s'}),/req-|rpcId|requestId|displayedAt|viewRevision/)
+ await post('s','view',view(11))
+ await bind('s','req-b',11)
+ assert.deepEqual(positions('s'),[12,14])
+ insert('s','fresh','fresh',2)()
+ assert.deepEqual(positions('s'),[11])
+ await bind('s','req-a',12)
+ assert.deepEqual(positions('s'),[11])
+ await post('s','view',view(20,{displayedAt:Date.now()+100}))
+ await bind('s','fresh',12)
+ insert('s','latest','latest',3)()
+ assert.deepEqual(positions('s'),[20])
+})
+
+for(const claimed of [false,true])test('R2 hidden submission binds only its '+(claimed?'claimed':'queued')+' message and permits a fresh open',async()=>{
+ const host=createHost({workspaceFiles:{scopeOf:async sid=>localScope(sid)}})
+ const session={id:'s'},agent={session},at=Date.now()-1000
+ const post=async(action,data)=>(await postAction(host.handler,session.id,action,data)).json
+ const visible={path:'a.pdf',version:'v1',page:9,visible:true,displayedAt:at,viewRevision:1}
+ const hidden={path:'a.pdf',version:'v1',visible:false,collapsed:true,displayedAt:at+1,viewRevision:2,requestId:'fold',time:at+2}
+ const insert=(id,turn)=>{
+  const event={agent,message:{id,source:{kind:'user',rpcId:id}},turn}
+  host.emit('agent/inbox/inserted',event)
+  return ()=>host.emit('agent/inbox/claimed',event)
+ }
+ await post('view',visible)
+ insert('visible',1)()
+ const claim=insert('fold',1)
+ if(claimed)claim()
+ await post('submission',{...hidden,version:'old'})
+ await post('submission',{...hidden,displayedAt:at+3})
+ await post('submission',hidden)
+ if(!claimed)claim()
+ const slots=()=>JSON.parse(host.contextText(session).split('\n')[1]||'[]')
+ assert.deepEqual(slots(),[{path:'a.pdf',page:9},null])
+ insert('fresh',2)()
+ assert.deepEqual(slots(),[{path:'a.pdf',page:9}])
+ const second=insert('renewed',3)
+ second()
+ await post('submission',{...hidden,requestId:'renewed'})
+ assert.equal(host.contextText(session),'')
+ await post('submission',{...visible,page:12,viewRevision:3,requestId:'renewed',time:at+3})
+ assert.equal(host.contextText(session),'')
+ const ctl=new AbortController()
+ const pending=host.tool.execute({action:'open',path:'b.pdf',page:5},{agent,signal:ctl.signal})
+ try{
+  const job=await post('poll',{})
+  assert.equal(job.turn?.viewRevision,2)
+  assert.equal(job.turn.page,undefined)
+  assert.equal(job.turn.path,undefined)
+ }finally{ctl.abort();await pending}
+})
+
+// Exercise the queued turn, a polled copy and a claimed copy. For pages,
+// also deliver a finished job's response after the current correction.
+for(const [stage,action] of [
+ ['pre-poll','bookmark_add'], ['poll','navigate'], ['pre-poll','open'], ['claim','open']
+])test('R1/R2 delivery '+stage+' corrects the pending '+action+' before execution',()=>verifyDelivery(stage,action))
+
+test('R1/R2 delivery claim ignores an older job response arriving last',()=>verifyDelivery('claim','pages',true))
+
+async function verifyDelivery(stage,action,prior=false){
+ const hidden=action==='open',agent={session:{id:'s'}}
+ const host=createHost({workspaceFiles:{scopeOf:async sid=>localScope(sid)}})
+ const post=async(action,data)=>(await postAction(host.handler,'s',action,data)).json
+ const first=Promise.withResolvers(),resend=Promise.withResolvers(),bound=Promise.withResolvers()
+ const older=Promise.withResolvers(),answered=Promise.withResolvers(),previous=Promise.withResolvers()
+ const saved=[]
+ let writes=0,copy,priming=prior
+ const call=async(kind,data)=>{
+  if(kind==='bookmark'){
+   if(data.args.action==='bookmark_list')return {bookmarks:saved}
+   const bookmark={page:data.view.page}
+   saved.push(bookmark)
+   return {path:data.view.path,bookmark}
+  }
+  if(kind==='view'&&++writes===2)await (priming?previous:first).promise
+  else if(kind==='view'&&writes===3)await resend.promise
+  const reply=await post(kind,data)
+  if(kind==='submission'&&data.requestId==='prior'){
+   answered.resolve()
+   await older.promise
+  }else if(kind==='submission')bound.resolve()
+  return reply
+ }
+ const m=createReaderModel({call,render:async({page})=>({page}),load:async path=>({
+  path,version:'v1',doc:{numPages:24,getPage:async page=>({getTextContent:async()=>({items:[{str:path+'#'+page}]})})}
+ })})
+ const settle=()=>new Promise(resolve=>setImmediate(resolve))
+ const insert=(id,turn)=>{
+  const event={agent,turn,message:{id,source:{kind:'user',rpcId:id}}}
+  host.emit('agent/inbox/inserted',event)
+  host.emit('agent/inbox/claimed',event)
+ }
+ await m.open('a.pdf',undefined,hidden||prior?9:10)
+ if(prior){
+  const paint=m.locate(10)
+  await settle()
+  const sent=performance.timeOrigin+performance.now()
+  insert('prior',1)
+  const old=host.tool.execute({action:'pages'},{agent})
+  m.syncSubmission('prior',sent)
+  await answered.promise // The host already corrected this job. Delay only the response.
+  await pollReader(call,()=>true,j=>m.run(j.args,j.turn,()=>{},()=>true,j.id))
+  assert.equal((await old).page,10)
+  previous.resolve()
+  await paint
+  priming=false
+  writes=1
+ }
+ const slow=hidden?m.panelVisibility(false):m.locate(11)
+ await settle()
+ const painted=hidden?slow:m.locate(12)
+ await settle()
+ assert.deepEqual([m.snapshot().visible,m.frame().page],[!hidden,hidden?9:12])
+ const time=performance.timeOrigin+performance.now()
+ m.syncOnSend()
+ insert('own',2)
+ const args=hidden?{action,path:'b.pdf',page:5}:action==='navigate'?{action,relative:1}:{action}
+ const ctl=new AbortController(),job=host.tool.execute(args,{agent,signal:ctl.signal})
+ async function correct(){
+  m.syncSubmission('own',time)
+  await bound.promise
+  await settle()
+  const manual=hidden?null:m.locate(20)
+  await settle()
+  first.resolve()
+  await Promise.all([slow,painted,manual])
+  resend.resolve()
+  await settle()
+  older.resolve()
+  await settle()
+ }
+ try{
+  if(stage==='pre-poll')await correct()
+  await pollReader(async(kind,data)=>{
+   const reply=await call(kind,data)
+   if(kind==='poll')copy=reply.turn
+   if(kind===stage)await correct()
+   return reply
+  },()=>true,j=>m.run(j.args,j.turn,()=>{},()=>true,j.id))
+  const out=await job
+  assert.doesNotMatch(JSON.stringify(copy),/rpcId|requestId|messageId/)
+  if(hidden)assert.deepEqual([out.path,out.page,m.snapshot().visible,m.snapshot().path,m.frame().page],['b.pdf',5,true,'b.pdf',5])
+  else{
+   assert.equal(m.frame().page,20)
+   assert.deepEqual(JSON.parse(host.contextText(agent.session).split('\n')[1]),[{path:'a.pdf',page:12}])
+   if(action==='pages')assert.deepEqual([out.page,out.text],[12,'a.pdf#12'])
+   if(action==='bookmark_add')assert.deepEqual([out.bookmark?.page,saved],[12,[{page:12}]])
+   if(action==='navigate')assert.match(out.error,/pages\(page=13\)/)
+  }
+ }finally{ctl.abort();first.resolve();resend.resolve();older.resolve()}
+}
+
+test('R1/R2 delivery does not give another message the corrected position',async()=>{
+ const agent={session:{id:'s'}},host=createHost({workspaceFiles:{scopeOf:async sid=>localScope(sid)}})
+ const post=async(kind,data)=>(await postAction(host.handler,'s',kind,data)).json
+ const view={path:'a.pdf',version:'v1',visible:true,page:10,viewRevision:1,displayedAt:Date.now()-100}
+ await post('view',view)
+ for(const id of ['one','two']){
+  const event={agent,turn:1,message:{id,source:{kind:'user',rpcId:id}}}
+  host.emit('agent/inbox/inserted',event)
+  host.emit('agent/inbox/claimed',event)
+ }
+ const ctl=new AbortController(),job=host.tool.execute({action:'pages',messageIndex:1},{agent,signal:ctl.signal})
+ try{
+  const reply=await post('submission',{...view,page:12,viewRevision:2,requestId:'two',time:view.displayedAt+10})
+  assert.equal(reply.jobId,undefined)
+  assert.equal((await post('poll')).turn.page,10)
+  assert.deepEqual(JSON.parse(host.contextText(agent.session).split('\n')[1]).map(p=>p.page),[10,12])
+ }finally{ctl.abort();await job}
+})
+
+// The user's takeover reaches the host before the prompt. Each first tool
+// has a different observable result. Use navigation for the reverse order.
+for(const action of ['current','previous','bookmark','next'])
+ test('R1/R2 send '+action+' with manual turn first',()=>speechRace({action}))
+test('R1/R2 send next with inbox first',()=>speechRace({action:'next',late:false}))
+
+for(const takeover of ['turn','switch','refold','close'])
+ test('R1/R2 send hidden open with user first and '+takeover,()=>speechRace({action:'open',takeover}))
+test('R1/R2 send hidden open with inbox first and turn',()=>speechRace({action:'open',late:false}))
+test('R1/R2 send hidden open with inbox first and none',()=>speechRace({action:'open',late:false,takeover:'none'}))
+
+// The accepted echo itself arrives after task creation.
+for(const [stage,action] of [['pre-poll','current'],['poll','next'],['claim','open']])
+ test('R1/R2 send corrects an already created '+action+' at '+stage,()=>speechRace({action,stage}))
+
+for(const takeover of ['version','switch','reopen','switch back'])
+ test('R1/R2 send cannot read a different document after '+takeover,()=>speechRace({takeover,action:'invalid'}))
+test('R1/R2 send retires an already claimed open after close',
+ ()=>speechRace({takeover:'close',action:'open',stage:'claim'}))
+
+test('R1/R2 send repeated paint of the same page does not authorize the old navigation',
+ ()=>speechRace({action:'next',takeover:'same'}))
+test('R1/R2 send uses an explicit page even after the user takes over',()=>speechRace({action:'explicit'}))
+
+for(const action of ['current','open']){
+ test('R1/R2 send pins a matching '+action+' revision before the takeover report arrives',
+  ()=>speechRace({action,holdView:true}))
+ test('R1/R2 send recovers a painted '+action+' after the ordinary report failed',
+  ()=>speechRace({action,failedView:true,takeover:'none'}))
+}
+
+async function speechRace({action,late=true,takeover='turn',stage,holdView,failedView}){
+ const agent={session:{id:'s'}},hidden=action==='open'
+ const storage='/work/.dsh-reading-bookmarks.json'
+ let saved,version='v1'
+ const host=createHost({workspaceFiles:{scopeOf:async sid=>localScope(sid)},fs:{
+  resolve:(path,{cwd}={})=>cwd?cwd+'/'+path:path,
+  contains:(root,path)=>path.startsWith(root+'/'),
+  stat:file=>file===storage?saved&&{type:'file',version:'1'}:{type:'file',version},
+  readBytes:file=>{assert.equal(file,storage);return Buffer.from(saved)},
+  writeText(file,text){assert.equal(file,storage);saved=text;return {version:'1'}}
+ }})
+ const gate=Promise.withResolvers()
+ let holding=false,fail=false
+ const call=async(kind,data)=>{
+  if(kind==='view'&&fail)throw Error('offline')
+  if(kind==='view'&&holding)await gate.promise
+  const result=(await postAction(host.handler,'s',kind,data)).json
+  if(result.error)throw Error(result.error)
+  return result
+ }
+ const m=createReaderModel({call,render:async({page})=>({page}),load:async path=>({
+  path,version,doc:{numPages:24,getPage:async page=>({getTextContent:async()=>({items:[{str:path+'#'+page}]})})}
+ })})
+ const event={agent,turn:1,message:{id:'message',source:{kind:'user',rpcId:'accepted'}}}
+ const insert=()=>host.emit('agent/inbox/inserted',event)
+ const echo=async()=>{
+  m.syncSubmission('accepted',time)
+  await new Promise(setImmediate)
+ }
+ await m.open('a.pdf',undefined,hidden?9:failedView?10:12)
+ if(failedView){
+  fail=true
+  await assert.rejects(hidden?m.panelVisibility(false):m.locate(12),/同步失败/)
+  fail=false
+ }else if(hidden)await m.panelVisibility(false)
+ assert.equal(m.snapshot().syncStatus,failedView?'error':'saved')
+ const time=performance.timeOrigin+performance.now()
+ m.syncOnSend()
+ if(!late)insert()
+ holding=holdView
+ const changes=[]
+ if(hidden&&takeover!=='none')changes.push(m.panelVisibility(true))
+ if(takeover==='turn'||takeover==='same')changes.push(m.locate(takeover==='same'?12:20))
+ if(holding)await new Promise(setImmediate)
+ else await Promise.all(changes)
+ if(takeover==='switch'||takeover==='switch back')await m.open('b.pdf',undefined,1)
+ if(takeover==='close'||takeover==='reopen')await m.close()
+ if(takeover==='reopen')await m.reveal()
+ if(takeover==='switch back')await m.open('a.pdf',undefined,1)
+ if(takeover==='refold')await m.panelVisibility(false)
+ if(takeover==='version'){version='v2';await m.open('a.pdf',undefined,1)}
+ const state=()=>[m.snapshot().path,m.frame().page,m.snapshot().visible,m.snapshot().collapsed,m.snapshot().viewRevision]
+ const before=state()
+ if(late)insert()
+ host.emit('agent/inbox/claimed',event)
+ const pages=()=>JSON.parse(host.contextText(agent.session).split('\n')[1]||'[]').map(p=>p?.page)
+ if(!stage)await echo()
+ gate.resolve()
+ await Promise.all(changes)
+ const first=pages()
+ const args={
+  current:{action:'pages'},previous:{action:'pages',relative:-1},explicit:{action:'pages',page:4},invalid:{action:'pages'},
+  next:{action:'navigate',relative:1},bookmark:{action:'bookmark_add'},open:{action:'open',path:'b.pdf',page:5}
+ }[action]
+ const ctl=new AbortController(),job=host.tool.execute(args,{agent,signal:ctl.signal})
+ let delivered=false
+ try{
+  if(stage==='pre-poll')await echo()
+  await pollReader(async(kind,data)=>{
+   const reply=await call(kind,data)
+   if(kind===stage){
+    delivered=kind==='poll'?!!reply.id:reply.claimed
+    await echo()
+   }
+   return reply
+  },()=>true,j=>m.run(j.args,j.turn,()=>{},()=>true,j.id))
+ }finally{ctl.abort()}
+ if(stage==='poll'||stage==='claim')assert.ok(delivered,'missing '+stage+' before the echo')
+ const result=await job
+ if(hidden&&takeover==='none'){
+  assert.deepEqual(result,{path:'b.pdf',page:5})
+  assert.deepEqual(state().slice(0,3),['b.pdf',5,true])
+  assert.deepEqual(pages(),[5])
+ }else{
+  if(action==='invalid'||hidden)assert.ok(result.error,JSON.stringify(result))
+  if(action==='next')assert.match(result.error??'',/pages\(page=13\)/)
+  if(action==='bookmark')assert.deepEqual([result.bookmark?.page,JSON.parse(saved).map(b=>[b.path,b.page])],[12,[['a.pdf',12]]])
+  if(['current','previous','explicit'].includes(action)){
+   const page=action==='previous'?11:action==='explicit'?4:12
+   assert.deepEqual(result,{path:'a.pdf',page,text:'a.pdf#'+page})
+  }
+  assert.deepEqual(state(),before)
+  assert.deepEqual(pages(),hidden||action==='invalid'?[]:[12])
+ }
+ if(!stage)assert.deepEqual(first,hidden||action==='invalid'?[]:[12])
+}

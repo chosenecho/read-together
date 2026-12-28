@@ -57,7 +57,19 @@ const useLanguage=()=>useSyncExternalStore(fn=>ctx.locale.subscribe(fn),()=>ctx.
 const key='dsh-reading',kind='reading',show=sid=>ctx.sidebarRight.openTabIn(sid,kind),slot=(name,attrs,body)=>ctx.effect(()=>ctx.slots.inject(name,()=>ctx.slots.register({name,...attrs},body)));
 const icon=({size=22,className})=>h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.7,strokeLinecap:'round',strokeLinejoin:'round',className,'aria-hidden':true},h('path',{d:'M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1m0-14c2-2 5-2 9-1v14c-4-1-7-1-9 1m0-14v14'}));
 ctx.effect(()=>ctx.sidebarRightTabs.register({id:key,kind,title:()=>t('reading'),keepMounted:true,guide:[{id:'reading',order:41,title:()=>t('reading'),description:()=>t('intro'),icon}]}));ctx.effect(()=>ctx.sidebarRight.registerCloseHandler(kind,sid=>{models.get(sid)?.set({returnTo:null});void models.get(sid)?.close().catch(()=>{})}));
-function Entry({sessionId,inputActions}){
+// RC.1 publishes only accepted local submissions, with their original send time.
+function SubmissionPositions({sessionId,useSession}){
+ const pending=useSession(state=>state.pendingSubmissions);
+ const seen=require('react').useRef(new Set());
+ useLayoutEffect(()=>{
+  for(const {requestId,time} of pending){
+   if(!seen.current.has(requestId))model(sessionId).syncSubmission(requestId,time);
+  }
+  seen.current=new Set(pending.map(item=>item.requestId));
+ },[sessionId,pending]);
+ return null;
+}
+function Entry({sessionId,inputActions,useSession}){
  useLayoutEffect(()=>bindQuoteInput(model(sessionId),inputActions),[sessionId,inputActions]);
  useEffect(()=>{
  const m=model(sessionId);let stopped=false,timer;const active=()=>!stopped;
@@ -78,7 +90,7 @@ function Entry({sessionId,inputActions}){
   return result;
  })}catch{}finally{if(!stopped)timer=setTimeout(poll,650)}}
  void poll();return()=>{stopped=true;clearTimeout(timer);m.cancelOpen()};
-},[sessionId]);return null}
+},[sessionId]);return h(SubmissionPositions,{key:sessionId,sessionId,useSession})}
 
 // rc.4's native QuotePreview is display-only. Keep removal and editing native.
 // Scope source commands to exact quote projections still present in this draft.
@@ -86,6 +98,8 @@ function SourceActions({sessionId,useInput}){
  useLanguage();
  const m=model(sessionId),s=useSyncExternalStore(m.subscribe,m.snapshot);
  const draft=useInput(state=>state.draft);
+ const sending=useInput(state=>state.phase==='sending');
+ useLayoutEffect(()=>{if(sending)m.syncOnSend()},[m,sending]);
  const [open,setOpen]=useState(false);
  const [failed,setFailed]=useState(false);
  const active=require('react').useRef(false);

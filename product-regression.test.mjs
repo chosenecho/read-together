@@ -774,3 +774,323 @@ test('P24 changing panel width closes overlay only on successful outline and boo
   assert.equal(m.snapshot().panel,null)
   assert.equal(r.writes.length,1)
 })
+
+// Pause one transport boundary without changing the payload or tool order.
+function holdRequest(action,afterResponse=false) {
+  const fetch = globalThis.fetch, held = Promise.withResolvers(), resume = Promise.withResolvers()
+  let matched = false
+  globalThis.fetch = async (url,options) => {
+    const data = JSON.parse(options.body)
+    if (data.action !== action || matched) return fetch(url,options)
+    matched = true
+    const response = afterResponse && await fetch(url,options)
+    held.resolve(data)
+    await resume.promise
+    return response || fetch(url,options)
+  }
+  return {held:held.promise,release:resume.resolve}
+}
+
+for (const [stage,args,page] of [
+  ['poll',{action:'pages'},12], ['claim',{action:'pages',relative:-1},11],
+  ['poll',{action:'bookmark_add',title:'speech'},12], ['claim',{action:'navigate',relative:1},13]
+]) test('R1 '+args.action+' targets '+page+' when view arrives during '+stage,async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,10)
+  const sync = holdRequest('view'), delivery = holdRequest(stage,true)
+  const flip = r.m.locate(12)
+  await sync.held
+  assert.deepEqual(position(r.m),visible(A,12))
+  r.insert('at12')()
+  const first = r.execute(args)
+  await delivery.held
+  sync.release()
+  await flip
+  const beforeRun = positions(r)
+  delivery.release()
+  const result = await first
+  assert.deepEqual(beforeRun,[{path:A,page:12}])
+  if (args.action === 'pages') assert.deepEqual(result,{path:A,page,text:A+'#'+page})
+  if (args.action === 'bookmark_add') {
+    assert.equal(result.bookmark.page,page)
+    assert.deepEqual(r.saved().map(b => [b.path,b.page]),[[A,page]])
+  }
+  const shown = args.action === 'navigate' ? 13 : 12
+  if (args.action === 'navigate') assert.deepEqual(result,{path:A,page:shown})
+  assert.deepEqual(position(r.m),visible(A,shown))
+  assert.deepEqual(positions(r),[{path:A,page:shown}])
+})
+
+test('R1 a delayed view belongs only to the message sent after paint, even after takeover',async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,10)
+  const earlier = r.insert('at10')
+  const sync = holdRequest('view'), delivery = holdRequest('claim',true)
+  const flip = r.m.locate(12)
+  await sync.held
+  const later = r.insert('at12')
+  earlier(); later()
+  const first = r.execute({action:'navigate',relative:1,messageIndex:2})
+  await delivery.held
+  const manual = r.m.locate(20)
+  await settle()
+  sync.release()
+  await Promise.all([flip,manual])
+  delivery.release()
+  assert.match((await first).error,/pages\(page=13\)/)
+  assert.deepEqual(positions(r),[{path:A,page:10},{path:A,page:12}])
+  assert.equal((await r.execute({action:'pages',messageIndex:1})).text,A+'#10')
+  assert.equal((await r.execute({action:'pages',page:4,messageIndex:2})).text,A+'#4')
+  assert.deepEqual(position(r.m),visible(A,20))
+})
+
+test('R1 sending while a painted view is in flight supplies the first prompt without waiting',async t => {
+  const r = await reader(t), input = draft(r)
+  await r.m.open(A,undefined,10)
+  const sync = holdRequest('view')
+  const flip = r.m.locate(12)
+  await sync.held
+  input.phase = 'sending'
+  input.actions.render()
+  await settle()
+  r.insert('at12')()
+  const firstPrompt = positions(r)
+  sync.release()
+  await flip
+  assert.deepEqual(firstPrompt,[{path:A,page:12}])
+  assert.deepEqual(input.sent,[])
+})
+
+for (const action of ['open','navigate']) test('R2 sidebar hiding before CSS settles blocks late '+action,async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,9)
+  let hidden = false, notify
+  replaceGlobal(t,'ResizeObserver',class { observe(){} disconnect(){} })
+  replaceGlobal(t,'MutationObserver',class { constructor(fn){notify=fn} observe(){} disconnect(){} })
+  const effects = [], ui = r.slot('sidebar.right.pane.tab',{},effects)
+  const sidebar = {}
+  ui.render().props.ref.current = {clientWidth:800,clientHeight:740,getClientRects:() => [{}],
+    checkVisibility:() => true,parentElement:sidebar,
+    closest:selector => hidden && selector === '[data-sidebar-right-panel][aria-hidden="true"]' ? sidebar : null}
+  effects.push('passive')
+  ui.render()
+  r.insert('before')()
+  const delivery = holdRequest('poll',true)
+  const first = r.execute(action === 'open' ? {action,path:B,page:5} : {action,relative:1})
+  await delivery.held
+  hidden = true
+  notify()
+  await settle()
+  delivery.release()
+  const result = await first
+  assert.ok(result.error)
+  assert.equal(r.m.snapshot().visible,false)
+  r.insert('hidden',2)()
+  assert.equal(r.context(),'')
+  hidden = false
+  notify()
+  await settle()
+  assert.deepEqual(position(r.m),visible(A,9))
+  hidden = true
+  notify()
+  await settle()
+  r.insert('reopen',3)()
+  assert.deepEqual(await r.execute({action:'open',path:B,page:5}),{path:B,page:5})
+  assert.deepEqual(position(r.m),visible(B,5))
+})
+
+test('R2 collapsing the sidebar suppresses context but preserves a delegated read until tab close',async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,9)
+  r.insert('before')()
+  const delivery = holdRequest('poll',true)
+  const read = r.execute({action:'pages'})
+  await delivery.held
+  await r.m.panelVisibility(false)
+  assert.equal(r.context(),'')
+  delivery.release()
+  assert.deepEqual(await read,{path:A,page:9,text:A+'#9'})
+  assert.equal(r.m.snapshot().visible,false)
+  await r.m.close()
+  await r.m.reveal()
+  assert.ok((await r.execute({action:'pages'})).error)
+  assert.deepEqual(position(r.m),visible(A,9))
+})
+
+test('R1 submission echo picks the painted page at send across two quick turns and a later takeover',async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,10)
+  const sync = holdRequest('view')
+  const first = r.m.locate(12)
+  await sync.held
+  const second = r.m.locate(14)
+  await settle()
+  assert.deepEqual(position(r.m),visible(A,14))
+  const time = r.m.snapshot().displayedAt
+  const third = r.m.locate(20)
+  await settle()
+  assert.deepEqual(position(r.m),visible(A,20))
+  const pendingSubmissions = [{requestId:'at14',time,text:'private',attachments:[{}]}]
+  const entry = r.slot('conversation.session.header.actions',{useSession:select => select({pendingSubmissions})})
+  const observer = entry.render()
+  if (observer) mount(t,observer.type,observer.props,['layout'])
+  await settle()
+  const snapshots = r.requests.filter(d => d.action === 'submission')
+  sync.release()
+  await Promise.all([first,second,third])
+  assert.deepEqual(snapshots.map(d => [d.sessionId,d.requestId,d.path,d.page]),[['main','at14',A,14]])
+  assert.doesNotMatch(JSON.stringify(snapshots),/private|attachments|total/)
+  assert.deepEqual(position(r.m),visible(A,20))
+})
+
+for (const [stage,takeover] of [
+  ['poll','switch'], ['claim','close'], ['claim','refold']
+]) test('R2 open from collapsed sidebar loses to '+takeover+' during '+stage, async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,9)
+  await r.m.panelVisibility(false)
+  r.insert('open')()
+  assert.equal(r.context(),'')
+  const delivery = holdRequest(stage,true)
+  const pending = r.execute({action:'open',path:takeover === 'switch' ? A : B,page:5})
+  await delivery.held
+  await r.m.panelVisibility(true)
+  if (takeover === 'switch') await r.m.open(B)
+  if (takeover === 'close') await r.m.close()
+  if (takeover === 'refold') await r.m.panelVisibility(false)
+  const before = position(r.m), frame = r.m.frame(), count = r.draws.length
+  assert.deepEqual(before,takeover === 'switch' ? visible(B,1) : [A,9,A,9,false])
+  delivery.release()
+  const result = await pending
+  assert.deepEqual(position(r.m),before)
+  assert.ok(result.error)
+  assert.equal(r.m.frame(),frame)
+  assert.equal(r.draws.length,count)
+  assert.equal(r.context(),'')
+  if (takeover !== 'switch') {
+    await r.m.panelVisibility(true)
+    assert.deepEqual(position(r.m),visible(A,9))
+  }
+})
+
+test('R2 fresh open while collapsed still honors explicit pages and updates this delegation', async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,9)
+  await r.m.panelVisibility(false)
+  r.insert('fresh')()
+  assert.equal(r.context(),'')
+  assert.deepEqual(await r.execute({action:'open',path:B,page:5}),{path:B,page:5})
+  assert.deepEqual(await r.execute({action:'pages'}),{path:B,page:5,text:B+'#5'})
+  assert.deepEqual(await r.execute({action:'pages',page:4}),{path:B,page:4,text:B+'#4'})
+  assert.deepEqual(position(r.m),visible(B,5))
+})
+
+test('R2 collapse retains an earlier delegated page and explicit read without moving the view', async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,9)
+  r.insert('prior')()
+  await r.m.locate(12)
+  await r.m.panelVisibility(false)
+  assert.equal(r.context(),'')
+  assert.deepEqual(await r.execute({action:'pages'}),{path:A,page:9,text:A+'#9'})
+  assert.deepEqual(await r.execute({action:'pages',page:4}),{path:A,page:4,text:A+'#4'})
+  assert.deepEqual(position(r.m),[A,12,A,12,false])
+  await r.m.panelVisibility(true)
+  assert.deepEqual(position(r.m),visible(A,12))
+})
+
+test('R2 a second collapse before tool creation supersedes a queued hidden open', async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,9)
+  await r.m.panelVisibility(false)
+  const claim = r.insert('queued')
+  await r.m.panelVisibility(true)
+  await r.m.panelVisibility(false)
+  claim()
+  const result = await r.execute({action:'open',path:B,page:5})
+  assert.deepEqual(position(r.m),[A,9,A,9,false])
+  assert.ok(result.error)
+  assert.equal(r.context(),'')
+})
+
+test('R2 submission reports an outstanding collapse without a page, never a closed tab', async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,9)
+  for (const collapsed of [true,false]) {
+    const gate = holdRequest('view')
+    const hiding = collapsed ? r.m.panelVisibility(false) : r.m.close()
+    const view = await gate.held
+    const pendingSubmissions = [{requestId:collapsed ? 'hidden' : 'closed',time:view.displayedAt}]
+    const entry = r.slot('conversation.session.header.actions',{useSession:select => select({pendingSubmissions})})
+    const observer = entry.render()
+    mount(t,observer.type,observer.props,['layout'])
+    await settle()
+    const snapshots = r.requests.filter(d => d.action === 'submission')
+    gate.release()
+    await hiding
+    assert.equal(snapshots.length,1)
+    const [snapshot] = snapshots
+    assert.equal(snapshot.requestId,'hidden')
+    assert.equal(snapshot.visible,false)
+    assert.equal(snapshot.collapsed,true)
+    assert.ok(!('page' in snapshot) && !('total' in snapshot))
+    if (collapsed) {
+      assert.equal(snapshot.viewRevision,view.viewRevision)
+      await r.m.panelVisibility(true)
+    }
+  }
+})
+
+for (const [state,hidden,offline] of [['saved',false,false],['failed collapse',true,true]])
+test('R1/R2 send retains the confirmed '+state+' frame until the accepted echo',async t => {
+  const r = await reader(t), input = draft(r)
+  await r.m.open(A,undefined,hidden ? 9 : 10)
+  r.offline = offline
+  const paint = hidden ? r.m.panelVisibility(false) : r.m.locate(12)
+  if (r.offline) await assert.rejects(paint,/同步失败/)
+  else await paint
+  const sent = r.m.snapshot()
+  assert.equal(sent.visible,!hidden)
+  assert.equal(r.m.frame().page,hidden ? 9 : 12)
+  assert.equal(sent.syncStatus,r.offline ? 'error' : 'saved')
+  const time = performance.timeOrigin+performance.now()
+  input.phase = 'sending'
+  input.actions.render()
+  r.offline = false
+  if (hidden) await r.m.panelVisibility(true)
+  await r.m.locate(20)
+  input.phase = 'plain'
+  input.actions.render()
+  const pendingSubmissions = [{requestId:'speech',time,text:'draft text',attachments:[{}]}]
+  const observer = r.slot('conversation.session.header.actions',{useSession:select => select({pendingSubmissions})}).render()
+  const echo = mount(t,observer.type,observer.props,['layout'])
+  echo.render()
+  await settle()
+  const snapshots = r.requests.filter(d => d.action === 'submission')
+  assert.deepEqual(snapshots.map(d => [d.requestId,d.time,d.path,d.viewRevision,d.page,d.collapsed]),
+    [['speech',time,A,sent.viewRevision,hidden ? undefined : 12,hidden ? true : undefined]])
+  assert.doesNotMatch(JSON.stringify(snapshots),/draft text|attachments|total/)
+  assert.deepEqual(position(r.m),visible(A,20))
+  assert.deepEqual(input.sent,[])
+})
+
+test('R1/R2 send discards a failed attempt and excludes a stale echo from a later paint',async t => {
+  const r = await reader(t), input = draft(r)
+  await r.m.open(A,undefined,12)
+  const missed = performance.timeOrigin+performance.now()
+  input.phase = 'sending'
+  input.actions.render()
+  input.phase = 'plain'
+  input.actions.render()
+  await r.m.locate(14)
+  const time = performance.timeOrigin+performance.now()
+  input.phase = 'sending'
+  input.actions.render()
+  await r.m.locate(20)
+  const pendingSubmissions = [{requestId:'old',time:missed},{requestId:'new',time}]
+  const observer = r.slot('conversation.session.header.actions',{useSession:select => select({pendingSubmissions})}).render()
+  mount(t,observer.type,observer.props,['layout'])
+  await settle()
+  assert.deepEqual(r.requests.filter(d => d.action === 'submission').map(d => [d.requestId,d.page]),[['new',14]])
+  assert.deepEqual(position(r.m),visible(A,20))
+})

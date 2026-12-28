@@ -65,6 +65,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
  const timestamp=()=>performance.timeOrigin+performance.now();
  function set(patch){
   if(patch.viewRevision!=null)patch.displayedAt=timestamp();
+  if(patch.visible)patch.collapsed=false;
   s={...s,...patch};listeners.forEach(f=>f())
  }
  async function displayed(revision){
@@ -78,15 +79,49 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
  const current=(id,guard)=>{if(id!==epoch||(guard&&!guard()))throw stale()};
  const dispose=async value=>{if(!value)return;try{await value.destroy?.()}catch{}};
 
+ // RC.1 has one native send in flight per composer. Keep its confirmed frame
+ // until the accepted echo, independently of the ordinary view write.
+ const syncing=new Set();
+ let painted,sending,corrected;
+ async function publish(action,view){
+  const reply=await call(action,view);
+  // A response for a finished job can arrive after the current correction.
+  if(reply?.jobId&&(!corrected||reply.order>corrected.order))corrected=reply;
+ }
+ function syncOnSend(){
+  sending=painted?.viewRevision===s.viewRevision&&(painted.visible||painted.collapsed)
+   ?{view:painted,until:Infinity}:undefined;
+  // RC.1 enters sending before inbox insertion. Re-send only an outstanding
+  // snapshot without waiting for the view queue or delaying the message.
+  for(const view of syncing)if(view.viewRevision===s.viewRevision)void publish('view',view).catch(()=>{});
+ }
+ function syncSubmission(requestId,time){
+  // The echo can arrive after another manual turn. Locate the last paint at
+  // submission time, including intermediate paints queued behind a slow write.
+  const sent=sending&&sending.view.displayedAt<=time&&time<sending.until;
+  const view=sent?sending.view:[...syncing].findLast(v=>v.displayedAt<=time);
+  if(sent){
+   sending=undefined;
+   if(view.viewRevision===s.viewRevision&&s.syncStatus==='saved')return;
+  }else if(!view||view.path!==s.path||view.version!==s.version||(view.visible?!s.visible:!view.collapsed))return;
+  const {path,page,version,viewRevision,displayedAt}=view;
+  const position=view.visible?{page}:{visible:false,collapsed:true};
+  void publish('submission',{requestId,time,path,version,viewRevision,displayedAt,...position}).catch(()=>{});
+ }
  // Serialize host view writes. Obsolete queued views are skipped; the newest one still runs.
  // Only the whitelisted view shape leaves the browser.
  function sync(){
   const revision=++syncRevision;
   const view={displayedAt:s.displayedAt,path:s.path,page:s.page,total:s.total,version:s.version,visible:s.visible,viewRevision:s.viewRevision};
+  if(!s.visible&&s.collapsed)view.collapsed=true;
+  if(sending&&view.viewRevision!==sending.view.viewRevision)
+   sending.until=Math.min(sending.until,view.displayedAt);
+  painted=view;
+  syncing.add(view);
   set({syncStatus:'saving',syncError:''});
   const result=syncTail.then(async()=>{
    if(revision!==syncRevision)return {superseded:true};
-   try{await call('view',view)}catch(e){
+   try{await publish('view',view)}catch(e){
     if(revision!==syncRevision)return {superseded:true};
     const message='宿主视图同步失败（'+(e?.message||e)+'）';
     if(revision===syncRevision){lastSyncError=message;set({syncStatus:'error',syncError:message,status:message})}
@@ -98,7 +133,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
     set({syncStatus:'saved',syncError:'',...(clear?{status:''}:{})});
    }
    return {saved:true};
-  });
+  }).finally(()=>syncing.delete(view));
   syncTail=result.catch(()=>{});
   return result;
  }
@@ -248,25 +283,30 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
  }
 
  // Closing hides the reader view but keeps the in-memory document for this session.
- async function close(){
+ async function hide(collapsed){
   cancelOpen();
   cancelPageTask();
-  // Invalidate text reads and other work that is still waiting on the old view.
-  epoch++;
+  // Only closing the tab retires the document and its outstanding text reads.
+  if(!collapsed)epoch++;
   position++;
   lastSyncError='';
   retryRender=null;
-  set({visible:false,canRetryRender:false,pagePending:false,panel:null,viewRevision:s.viewRevision+1,locationNotice:'',syncError:''});
+  set({visible:false,collapsed,canRetryRender:false,pagePending:false,panel:null,viewRevision:s.viewRevision+1,locationNotice:'',syncError:''});
   return sync();
  }
+ const close=()=>hide(false);
 
  async function run(a={},turn={},show=()=>{},isCurrent=()=>true,jobId){
   if(!isCurrent())throw stale();
   if(a.action==='open'&&a.relative!==undefined)throw Error('打开 PDF 请使用指定页序，不能使用 relative。');
-  // A job may arrive while the painted view is still in flight to the host.
-  if(turn.path===s.path&&turn.viewRevision<s.viewRevision&&s.displayedAt<=turn.insertedAt&&
-     s.visible&&s.syncStatus==='saving'&&(!turn.version||turn.version===s.version)){
-   turn={...turn,page:s.page,viewRevision:s.viewRevision};
+  // A later correction may restore an earlier revision after a manual turn.
+  if(jobId&&corrected?.jobId===jobId&&corrected.order>(turn.order??0))turn=corrected.turn;
+  if(turn.invalid)throw stale();
+  for(const view of syncing){
+   if(view.visible&&view.path===turn.path&&(view.version??'')===(turn.version??'')&&
+      turn.viewRevision<view.viewRevision&&view.displayedAt<=turn.insertedAt){
+    turn={...turn,page:view.page,viewRevision:view.viewRevision};
+   }
   }
   if(jobId&&(s.pagePending||s.loading||(turn.viewRevision!=null&&turn.viewRevision!==s.viewRevision))&&!['pages','bookmark_add','bookmark_list'].includes(a.action)){
    if(a.action==='navigate'&&s.visible&&turn.path===s.path&&(!turn.version||turn.version===s.version)&&
@@ -289,7 +329,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
   const check=()=>current(began,isCurrent);
 
   if(a.action==='pages'){
-   if(!s.visible||!doc)throw Error('请先打开 PDF。');
+   if(!doc||(!s.visible&&!(s.collapsed&&turn.path===s.path)))throw Error('请先打开 PDF。');
    if(a.path&&a.path!==s.path)throw stale();
    if(turn.path&&turn.path!==s.path)throw stale();
    if(turn.version&&s.version&&turn.version!==s.version)throw stale();
@@ -399,7 +439,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
 
  function panelVisibility(visible){
   if(visible)return reveal();
-  if(s.visible||openTask)return close();
+  if(s.visible||openTask)return hide(true);
  }
  function activeChapter(){
   let best;
@@ -412,6 +452,6 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
   walk(s.outline);
   return best;
  }
- const m={retryRender:()=>retryRender?.(),panelVisibility,activeChapter,set,call,open,run,outline,locate,view,reveal,close,cancelOpen,sync,retrySync:()=>sync(),setLayout:next=>{layout={...layout,...next}},snapshot:()=>s,subscribe:f=>{listeners.add(f);return()=>listeners.delete(f)},doc:()=>doc,frame:()=>frame,page:page=>locate(page)};
+ const m={retryRender:()=>retryRender?.(),panelVisibility,activeChapter,set,call,open,run,outline,locate,view,reveal,close,cancelOpen,sync,syncOnSend,syncSubmission,retrySync:()=>sync(),setLayout:next=>{layout={...layout,...next}},snapshot:()=>s,subscribe:f=>{listeners.add(f);return()=>listeners.delete(f)},doc:()=>doc,frame:()=>frame,page:page=>locate(page)};
  return m;
 }

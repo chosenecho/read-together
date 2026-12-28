@@ -86,3 +86,74 @@ test('an initial open keeps message identity before a reader position exists',()
 function configurableSource(source) {
  return {...source}
 }
+
+for(const early of [false,true])test('R1/R2 restored paint binds just the '+(early?'claimed':'queued')+' message before delayed reveal',async()=>{
+ const p=createMessagePositions(),now=()=>performance.timeOrigin+performance.now()
+ const a=view('a.pdf',9,{viewRevision:1,displayedAt:now()})
+ p.observeView('s',a)
+ p.inserted(event('one'),a)
+ await new Promise(setImmediate)
+ const hidden={...a,visible:false,collapsed:true,viewRevision:2,displayedAt:now()}
+ p.observeView('s',hidden)
+ const reveal={...a,viewRevision:3,displayedAt:now()}
+ const paint={...a,page:12,viewRevision:4,displayedAt:now(),requestId:'second',time:now()}
+ p.inserted(event('two',{message:{id:'two',source:{rpcId:'second'}}}),hidden)
+ const claim=()=>{claimed(p,'one');claimed(p,'two')}
+ if(early)claim()
+ p.bindSubmission('s',paint)
+ assert.deepEqual(p.context('s'),[])
+ p.observeView('s',reveal)
+ p.observeView('s',{...a,page:20,viewRevision:5,displayedAt:now()})
+ if(!early)claim()
+ assert.deepEqual(p.context('s'),[{path:'a.pdf',page:9},{path:'a.pdf',page:12}])
+ assert.equal(p.sourceAt('s',2).viewRevision,4)
+ assert.equal(p.bindSubmission('s',{...paint,page:14,viewRevision:6}),false)
+})
+
+test('R1/R2 a collapsed message rejects stale, unrelated and retired visible snapshots',()=>{
+ const p=createMessagePositions(),at=Date.now()-1000
+ const hidden=view('a.pdf',9,{visible:false,collapsed:true,viewRevision:4,displayedAt:at})
+ p.observeView('s',hidden)
+ p.inserted(event('two',{message:{id:'two',source:{rpcId:'second'}}}),hidden)
+ claimed(p,'two')
+ const newer=view('a.pdf',12,{viewRevision:6,displayedAt:at+2,time:at+3,requestId:'second'})
+ for(const bad of [{version:'old'},{path:'b.pdf'},{requestId:'other'},{viewRevision:4},
+                   {displayedAt:at-1},{displayedAt:at+4},{visible:false,collapsed:true}]){
+  assert.equal(p.bindSubmission('s',{...newer,...bad}),false)
+ }
+ assert.equal(p.source('s').collapsedRevision,4)
+ p.observeView('s',{...hidden,viewRevision:7,displayedAt:Date.now()+100})
+ assert.equal(p.bindSubmission('s',newer),false)
+ assert.equal(p.source('s').page,undefined)
+ p.observeView('s',{...hidden,collapsed:false,viewRevision:8,displayedAt:Date.now()+200})
+ assert.equal(p.bindSubmission('s',newer),false)
+ assert.equal(p.source('s'),null)
+})
+
+test('R1/R2 send binds the right revision per message without rolling back a committed turn',()=>{
+ const p=createMessagePositions(),at=Date.now()-1000
+ const frame=(page,rev)=>view('a.pdf',page,{displayedAt:at+rev*10,viewRevision:rev})
+ const insert=(id,rpcId)=>{
+  p.inserted(event(id,{message:{id,source:{rpcId}}}),frame(20,4))
+  claimed(p,id)
+ }
+ p.observeView('s',frame(12,1))
+ p.observeView('s',frame(12,2))
+ p.observeView('s',frame(14,3))
+ p.observeView('s',frame(20,4))
+ insert('one','r1')
+ insert('two','r2')
+ insert('three','r3')
+ const a={...frame(12,2),time:at+25,requestId:'r1'}
+ assert.equal(p.bindSubmission('other',a),false)
+ for(const bad of [{requestId:'absent'},{version:'old'},{path:'b.pdf'},{time:at+45},{time:at+15}]){
+  assert.equal(p.bindSubmission('s',{...a,...bad}),false)
+ }
+ assert.equal(p.bindSubmission('s',{...frame(14,3),time:at+35,requestId:'r2'}),true)
+ assert.equal(p.bindSubmission('s',a),true)
+ assert.equal(p.bindSubmission('s',{...a,...frame(12,1)}),false)
+ assert.equal(p.source('s','one').viewRevision,2)
+ assert.equal(p.commit(p.source('s','three'),frame(21,5)),true)
+ assert.equal(p.bindSubmission('s',{...a,requestId:'r3'}),false)
+ assert.deepEqual(p.context('s').map(x=>x.page),[12,14,21])
+})

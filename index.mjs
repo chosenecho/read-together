@@ -18,6 +18,24 @@ export function apply(ctx) {
   const views=new Map(),positions=createMessagePositions(),pending=new Map()
   // Document changes retire positions, but never renumber messages in a turn.
   const batches=new Map()
+  let correctionOrder=0
+  function turnFor(source,action){
+    const turn={path:source.path,page:source.page,...(source.insertedAt?{insertedAt:source.insertedAt}:{}),...(source.version?{version:source.version}:{}),...(Number.isInteger(source.viewRevision)?{viewRevision:source.viewRevision}:{})}
+    if(action==='open'&&Number.isInteger(source.collapsedRevision))turn.viewRevision=source.collapsedRevision
+    return turn
+  }
+  // Only the original message can correct the queued turn or its polled copy.
+  function correctJob(sid,view,submission=false){
+    const job=pending.get(sid)
+    if(!job?.source)return {ok:true}
+    const source=positions.source(sid,job.source.messageId)
+    if(!submission&&(!source||job.turn.path!==view.path||(job.turn.version??'')!==(view.version??'')))return {ok:true}
+    const turn=source?turnFor(source,job.args.action):{invalid:true}
+    if(!submission&&(turn.viewRevision!==view.viewRevision||!(job.turn.viewRevision<turn.viewRevision)))return {ok:true}
+    turn.order=++correctionOrder
+    job.turn=turn
+    return {ok:true,jobId:job.id,turn,order:turn.order}
+  }
   function slots(session){
     return batches.get(session.id)?.ids.map(id=>positions.source(session,id))??[]
   }
@@ -33,7 +51,7 @@ export function apply(ctx) {
     positions.claimed({agent,message,turn})
   })
   ctx.systemPrompt.context({name:'dsh-reading-view',order:510,required:true,interpolate:false,
-    text:({session})=>readingContext(slots(session))})
+    text:({session})=>views.get(session.id)?.visible?readingContext(slots(session)):''})
   ctx.on('dispose',()=>{for(const job of pending.values()) job.finish({error:'阅读插件已关闭'});positions.clear();batches.clear()})
   ctx.effect(()=>ctx.tools.register(defineTool({
     name:'reading_document',host:'independent',
@@ -57,7 +75,9 @@ export function apply(ctx) {
         source=Number.isInteger(args.messageIndex)&&slots(agent.session)[args.messageIndex-1]
         if(!source?.path)return {error:'指定消息没有有效的阅读位置。'}
       }
-      if(source?.messageId&&!source.path&&views.get(sid)?.visible)return {error:'发言后已切换阅读视图，请重新发送。'}
+      // A submission can confirm a collapse before the session view catches up.
+      const collapsedOpen=args.action==='open'&&Number.isInteger(source?.collapsedRevision)
+      if(source?.messageId&&!source.path&&views.get(sid)?.visible&&!collapsedOpen)return {error:'发言后已切换阅读视图，请重新发送。'}
       const explicitBookmarkTarget=['bookmark_list','bookmark_open','bookmark_remove','bookmark_update'].includes(args.action)&&typeof args.path==='string'&&args.path.length>0
       if(!source&&!positions.hasClaimed(agent.session)){
         const current=views.get(sid)
@@ -72,7 +92,7 @@ export function apply(ctx) {
         ?'当前批次有多条阅读位置；pages 请指定 page，改变视图或书签的操作请分条发送。'
         :'当前消息没有可用的阅读位置，请重新发送后重试。'}
       const messageSource=source.messageId?source:null
-      const turn={path:source.path,page:source.page,...(source.insertedAt?{insertedAt:source.insertedAt}:{}),...(source.version?{version:source.version}:{}),...(Number.isInteger(source.viewRevision)?{viewRevision:source.viewRevision}:{})}
+      const turn=turnFor(source,args.action)
       const result=await new Promise(resolve=>{
         const id=randomUUID(),controller=new AbortController(),deadline=Date.now()+45000
         const finish=value=>{
@@ -125,12 +145,20 @@ export function apply(ctx) {
         res.once('close',()=>controller.abort())
         return send(await listPDFs(ctx.fs,rootDir,data.currentPath,controller.signal))
       }
+      if(data.action==='submission'){
+        const source=pending.get(sid)?.source
+        const own=source&&positions.source(sid,source.messageId,data.requestId)
+        return send(positions.bindSubmission(sid,data)&&own?correctJob(sid,data,true):{ok:true})
+      }
       if(data.action==='view'){
         const view={displayedAt:data.displayedAt,path:typeof data.path==='string'?data.path:'',page:Number.isInteger(data.page)?data.page:1,total:Number.isInteger(data.total)?data.total:undefined,version:data.version,visible:!!data.visible,viewRevision:data.viewRevision}
+        if(!view.visible&&data.collapsed===true)view.collapsed=true
+        // A send-time copy of an in-flight paint must not roll back a newer view.
+        if(view.displayedAt<views.get(sid)?.displayedAt)return send({ok:true})
         const job=pending.get(sid)
-        if(job?.args.action==='pages'&&(!view.visible||job.turn.path!==view.path||(job.turn.version&&job.turn.version!==view.version)))job.finish({error:'文档已切换或关闭。'})
+        if(job?.args.action==='pages'&&((!view.visible&&!view.collapsed)||job.turn.path!==view.path||(job.turn.version&&job.turn.version!==view.version)))job.finish({error:'文档已切换或关闭。'})
         views.set(sid,view);positions.observeView(sid,view)
-        return send({ok:true})
+        return send(correctJob(sid,view))
       }
       if(data.action==='active')return send({active:!!pending.get(sid)&&pending.get(sid).id===data.jobId})
       if(data.jobId&&pending.get(sid)?.id!==data.jobId)return send({error:'操作已过期'})

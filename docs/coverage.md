@@ -1,8 +1,8 @@
 # 一起阅读 · 产品断言覆盖
 
-按 [PRD](PRD.md) 和 [界面规范](ui-design.md) 查找用例。表中短文件名省略 `.test.mjs`。P01–P24 是 [product-regression](../product-regression.test.mjs) 的用例名前缀，在仓库根目录用 Node 24 执行 `node --test product-regression.test.mjs`。全仓基线与分层见 [测试与验收](testing.md)。
+按 [PRD](PRD.md) 和 [界面规范](ui-design.md) 查找用例。表中短文件名省略 `.test.mjs`。P01–P24 是 [product-regression](https://github.com/ChosenEcho/read-together/blob/main/product-regression.test.mjs) 的用例名前缀，在仓库根目录用 Node 24 执行 `node --test product-regression.test.mjs`。全仓基线与分层见 [测试与验收](testing.md)。
 
-新增用例通过客户端工厂取得面板、输入和来源菜单，调用实际事件处理器、导航、引用、工具、HTTP 路由及书签存储代码。用 [夹具](../tests/product/) 替代 React 调度、宿主服务、文件系统和 PDF.js。检查提交帧、工具正文、视图同步记录、工作区 JSON 或草稿回读。显示确认、选区矩形、剪贴板、附件和发送均为模拟。L0 包与入口检查不能证明下列行为。
+新增用例通过客户端工厂取得面板、输入和来源菜单，调用实际事件处理器、导航、引用、工具、HTTP 路由及书签存储代码。用 [夹具](https://github.com/ChosenEcho/read-together/tree/main/tests/product/) 替代 React 调度、宿主服务、文件系统和 PDF.js。检查提交帧、工具正文、视图同步记录、工作区 JSON 或草稿回读。显示确认、选区矩形、剪贴板、附件和发送均为模拟。L0 包与入口检查不能证明下列行为。
 
 ## PRD
 
@@ -11,9 +11,9 @@
 | R01 文档范围、打开与切换 | core 检查工作区、格式、读取中版本变化和 64 MiB。navigation 检查默认页、指定页、切换提交和取消。 | P04–P06、P21 验证筛选、容量差 1 字节、列表重试、重复提交、取消后重开、旧任务释放、失败保留页和筛选。 |
 | R02 阅读界面 | navigation 解析页标与嵌套目标。view-controls 验证缩放锚点与步进。tests/phase3-host 验证工具转发。 | P14–P18、P24 核对页码控件、印刷页、目录折叠、缩放保页、渲染回滚与同步重试。 |
 | R03 按页读取 | navigation 验证相对取文、空白、叠印和补充字符。regression 用真实 PDF.js 读取合成的 19999、20000、20001 字符页及空页。 | P01–P03、P07、P13 比较文件和页特有正文、实际取页次数及未移动的视图。 |
-| R04 协作原则、消息位置 | context、message-positions、host-tool、tests/phase2-host 验证按消息领取、位置隔离与委托更新。regression 覆盖显示与同步错序、手动接管和混合批次。 | P01 同批反序执行仍读各自上一页，歧义时不写。P07 区分第 10 页引用与第 12 页发言。P13、P14、P18 比较成功、失败和重试后的消息位置。 |
-| R05 书签 | bookmarks 验证同名、版本冲突、损坏文件、权限、缺失文件和旧表单。regression 检查 PDF 替换与缩短。 | P01、P11–P13、P19、P23、P24 从工作区回读目标页、标题和备注，检查同名文件隔离、保存与删除防重、跨会话打开及定位失败不改视图。 |
-| R06 收起与恢复 | context、navigation、tests/phase2-host 验证隐藏后无位置、同会话恢复及旧请求失效。delivery、desktop-http 检查领取与确认重试不重放。 | P02、P03 分别在提取中关闭、切换，旧正文不回传，已完成结果保留。P11 新会话从首页开始且可读原书签。 |
+| R04 协作原则、消息位置 | context、message-positions、host-tool、tests/phase2-host 验证按消息领取、位置隔离与委托更新。regression 区分位置上报与发言入队迟到，核对同修订、上报失败、手动接管、混合批次及任务副本。 | P01 同批反序执行仍读各自上一页，歧义时不写。P07 区分第 10 页引用与第 12 页发言。P13、P14、P18 比较成功、失败和重试后的消息位置。 |
+| R05 书签 | bookmarks 验证同名、版本冲突、损坏文件、权限、缺失文件和旧表单。regression 检查 PDF 替换与缩短，以及手动翻页后书签返回值和文件仍对应发言页。 | P01、P11–P13、P19、P23、P24 从工作区回读目标页、标题和备注，检查同名文件隔离、保存与删除防重、跨会话打开及定位失败不改视图。 |
+| R06 收起与恢复 | context、navigation、tests/phase2-host 验证隐藏后无位置、同会话恢复及旧请求失效。regression 区分收起后新委托与随后接手，检查关闭、切换和同路径换版失效。delivery、desktop-http 检查领取与确认重试不重放。 | P02、P03 分别在提取中关闭、切换，旧正文不回传，已完成结果保留。P11 新会话从首页开始且可读原书签。 |
 | R07 选择与复制 | page-layer 检查行间、反向、行尾和字体宽度。selection-ui 拒绝空白、跨面板和旧选区，检查 Esc 与剪贴板失败。 | P07 仅复制不写草稿。P09、P22 换文档、翻页中和缩放后旧回调不插入、不复制。 |
 | R08 选文与引用 | quote 验证完整长选文、接口拒绝与解绑。selection-ui 检查浮层位置和一次插入。 | P07、P10、P20 核对来源、逐条移除、跨文件定位、失效来源、返回与展开失败。检查无自动发送、无整页读取和书签写入。 |
 | R09 选文翻译 | quote 验证折叠插入、拒绝回退和并发编辑保护。 | P08、P09、P22 核对提示词、修订号、光标、切换语言、附件及拒绝后重试。原选中文字和旧引用保留。 |

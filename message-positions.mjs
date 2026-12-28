@@ -8,6 +8,11 @@ function positionOf(view) {
  return view?.visible!==false&&typeof view?.path==='string'&&view.path&&Number.isInteger(view.page)&&view.page>0
   ?{path:view.path,page:view.page,...(typeof view.version==='string'?{version:view.version}:{}),...(Number.isInteger(view.viewRevision)?{viewRevision:view.viewRevision}:{})}:null
 }
+// A collapsed sidebar has no reading position. Keep only its revision for a pending open.
+function capture(view) {
+ return {position:positionOf(view),displayedAt:view?.displayedAt,viewRevision:view?.viewRevision,
+  collapsedRevision:view?.visible===false&&view.collapsed===true?view.viewRevision:undefined}
+}
 function viewKey(view) {
  return view&&typeof view.path==='string'&&view.path?JSON.stringify([view.path,view.version??'']):null
 }
@@ -37,10 +42,11 @@ export function createMessagePositions() {
   const value=state(sid),visible=view?.visible!==false,key=viewKey(view)
   // A painted page can reach the host after inbox insertion. Only repair
   // snapshots taken after that paint, never those preceding a manual turn.
-  const changed=!visible||!key||(value.visible&&value.view!==key)
+  const changed=(!visible&&!view?.collapsed)||!key||(value.view&&value.view!==key)
+  if(changed)value.changedAt=view?.displayedAt
   function reconcile(item){
-   if(Number.isFinite(view?.displayedAt)&&view.displayedAt<=item.insertedAt&&!item.committed){
-    item.position=positionOf(view)
+   if(Number.isFinite(view?.displayedAt)&&view.displayedAt<=item.insertedAt&&!item.committed&&!item.bound){
+    Object.assign(item,capture(view))
     return true
    }
    return !changed
@@ -53,17 +59,58 @@ export function createMessagePositions() {
   })
   value.view=key
   value.visible=visible&&!!key
+  value.collapse=!visible&&view?.collapsed===true
+   ?{revision:view.viewRevision,displayedAt:view.displayedAt}:undefined
   return true
  }
  function recordInserted(input,view) {
-  const sid=sessionId(input),message=input?.message??input,id=message?.id,position=positionOf(view??input?.view??input?.position)
+  const sid=sessionId(input),message=input?.message??input,id=message?.id,snapshot=capture(view??input?.view??input?.position)
   if(!sid||typeof id!=='string'||!id)return false
   const value=state(sid)
-  if(position&&!value.visible){
+  if(snapshot.position&&!value.visible){
    const key=viewKey(view??input?.view??input?.position)
    if(key){value.view=key;value.visible=true}
   }
-  pending.set(id,{sid,position,insertedAt:performance.timeOrigin+performance.now()})
+  pending.set(id,{sid,...snapshot,rpcId:message.source?.rpcId,insertedAt:performance.timeOrigin+performance.now()})
+  return true
+ }
+ // A local echo has an exact inbox identity. It cannot move the session view
+ // or supply a position to a different, retired or already navigated message.
+ function bindSubmission(sid,view) {
+  const value=sessions.get(sid),{requestId,time,displayedAt}=view
+  if(!value||typeof requestId!=='string'||!requestId||!Number.isFinite(time)||
+     !Number.isFinite(displayedAt)||displayedAt>time||!Number.isInteger(view.viewRevision))return false
+  const item=value.current.find(entry=>entry.rpcId===requestId) ??
+   [...pending.values()].find(entry=>entry.sid===sid&&entry.rpcId===requestId)
+  if(!item||item.bound||item.committed||time>item.insertedAt)return false
+  const snapshot=capture(view)
+  if(!snapshot.position&&snapshot.collapsedRevision===undefined)return false
+  // An exact match still pins the send time: a handoff painted before inbox
+  // insertion can be reported after this echo.
+  const same=view.viewRevision===item.viewRevision&&displayedAt===item.displayedAt&&
+   snapshot.position?.page===item.position?.page&&snapshot.collapsedRevision===item.collapsedRevision
+  // A manual change may reach the host before the prompt. Only the matching
+  // echo can predate that inbox snapshot. Never restore a retired document.
+  if(same||(time<item.displayedAt&&view.viewRevision<item.viewRevision)){
+   if(value.changedAt>time){
+    item.valid=false
+    item.bound=true
+    return true
+   }
+   if(viewKey(view)!==value.view)return false
+  }else if(value.visible){
+   if(!item.position||viewKey(view)!==viewKey(item.position)||view.viewRevision<=item.position.viewRevision)return false
+  }else{
+   // A reveal can still be queued. Only a newer paint after the same
+   // confirmed collapse may locate this message, without revealing the session.
+   const last=value.collapse
+   if(!snapshot.position||!Number.isInteger(item.collapsedRevision)||last?.revision!==item.collapsedRevision||
+      viewKey(view)!==value.view||view.viewRevision<=last.revision||
+      !Number.isFinite(last.displayedAt)||displayedAt<=last.displayedAt)return false
+  }
+  Object.assign(item,snapshot)
+  item.insertedAt=time
+  item.bound=true
   return true
  }
  function recordClaimed(input,maybeMessages) {
@@ -80,7 +127,8 @@ export function createMessagePositions() {
    const id=message?.id,saved=typeof id==='string'&&pending.get(id)
    if(!saved||saved.sid!==sid)continue
    pending.delete(id)
-   const entry={id,insertedAt:saved.insertedAt,position:saved.position?{...saved.position}:null,valid:true}
+   if(saved.valid===false)continue
+   const entry={...saved,id,valid:true}
    value.entries.set(id,entry)
    value.current=value.current.filter(item=>item.id!==id)
    value.current.push(entry)
@@ -93,14 +141,15 @@ export function createMessagePositions() {
   const list=value.current.map(entry=>entry.valid&&entry.position?{path:entry.position.path,page:entry.position.page}:null)
   return list.some(Boolean)?list:[]
  }
- function sourceFor(input,messageId) {
+ function sourceFor(input,messageId,requestId) {
   const sid=sessionId(input),value=sid&&sessions.get(sid),id=messageId??input?.messageId
   if(!value)return null
   const valid=value.current.filter(item=>item.valid)
   const located=valid.filter(item=>item.position)
   const entry=id!=null?valid.find(item=>item.id===id):valid.length===1?valid[0]:located.length===1?located[0]:undefined
-  if(!entry)return null
+  if(!entry||(requestId!==undefined&&entry.rpcId!==requestId))return null
   const result={messageId:entry.id,...(entry.position??{})}
+  if(!entry.position)Object.defineProperty(result,'collapsedRevision',{value:entry.collapsedRevision})
   Object.defineProperty(result,'insertedAt',{value:entry.insertedAt,enumerable:false})
   Object.defineProperty(result,'sessionId',{value:sid,enumerable:false})
   return result
@@ -134,7 +183,7 @@ export function createMessagePositions() {
  return {
   inserted:recordInserted,recordInserted,
   claimed:recordClaimed,recordClaimed,
-  observeView,
+  observeView,bindSubmission,
   context:contextFor,currentContext:contextFor,
   sourceAt,source:sourceFor,sourcePosition:sourceFor,
   commit,commitSuccess:commit,

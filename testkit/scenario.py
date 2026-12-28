@@ -196,11 +196,9 @@ class Session:
         finally:
             host.stop()
             model.close()
-        result['usage'] = model.usage
-        if model.estimated_tokens:
-            result.update(usage_unknown=True, estimated_budget_tokens=model.estimated_tokens)
+        result.update(model.usage_report())
         result['models'] = sorted(model.models)
-        result['model_errors'] = model.errors
+        result['model_errors'] = model.errors.copy()
         (self.out / 'result.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
         return result
 

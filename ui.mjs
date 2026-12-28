@@ -217,7 +217,8 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
    if(!element)return
    let visible
    function check(){
-    const shown=element.getClientRects().length>0&&element.clientWidth>0&&element.clientHeight>0&&
+    // RC.1 marks the sidebar hidden before its slide transition changes CSS visibility.
+    const shown=!element.closest?.('[data-sidebar-right-panel][aria-hidden="true"]')&&element.getClientRects().length>0&&element.clientWidth>0&&element.clientHeight>0&&
      (element.checkVisibility?.({visibilityProperty:true,opacityProperty:true})??true)
     if(visible===shown)return
     const first=visible===undefined

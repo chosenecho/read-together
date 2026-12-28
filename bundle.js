@@ -26144,6 +26144,7 @@
     const timestamp = () => performance.timeOrigin + performance.now();
     function set(patch) {
       if (patch.viewRevision != null) patch.displayedAt = timestamp();
+      if (patch.visible) patch.collapsed = false;
       s = { ...s, ...patch };
       listeners.forEach((f) => f());
     }
@@ -26165,14 +26166,42 @@
       } catch {
       }
     };
+    const syncing = /* @__PURE__ */ new Set();
+    let painted, sending, corrected;
+    async function publish(action, view2) {
+      const reply = await call(action, view2);
+      if (reply?.jobId && (!corrected || reply.order > corrected.order)) corrected = reply;
+    }
+    function syncOnSend() {
+      sending = painted?.viewRevision === s.viewRevision && (painted.visible || painted.collapsed) ? { view: painted, until: Infinity } : void 0;
+      for (const view2 of syncing) if (view2.viewRevision === s.viewRevision) void publish("view", view2).catch(() => {
+      });
+    }
+    function syncSubmission(requestId, time) {
+      const sent = sending && sending.view.displayedAt <= time && time < sending.until;
+      const view2 = sent ? sending.view : [...syncing].findLast((v) => v.displayedAt <= time);
+      if (sent) {
+        sending = void 0;
+        if (view2.viewRevision === s.viewRevision && s.syncStatus === "saved") return;
+      } else if (!view2 || view2.path !== s.path || view2.version !== s.version || (view2.visible ? !s.visible : !view2.collapsed)) return;
+      const { path, page, version: version2, viewRevision, displayedAt } = view2;
+      const position2 = view2.visible ? { page } : { visible: false, collapsed: true };
+      void publish("submission", { requestId, time, path, version: version2, viewRevision, displayedAt, ...position2 }).catch(() => {
+      });
+    }
     function sync() {
       const revision = ++syncRevision;
       const view2 = { displayedAt: s.displayedAt, path: s.path, page: s.page, total: s.total, version: s.version, visible: s.visible, viewRevision: s.viewRevision };
+      if (!s.visible && s.collapsed) view2.collapsed = true;
+      if (sending && view2.viewRevision !== sending.view.viewRevision)
+        sending.until = Math.min(sending.until, view2.displayedAt);
+      painted = view2;
+      syncing.add(view2);
       set({ syncStatus: "saving", syncError: "" });
       const result = syncTail.then(async () => {
         if (revision !== syncRevision) return { superseded: true };
         try {
-          await call("view", view2);
+          await publish("view", view2);
         } catch (e) {
           if (revision !== syncRevision) return { superseded: true };
           const message = "\u5BBF\u4E3B\u89C6\u56FE\u540C\u6B65\u5931\u8D25\uFF08" + (e?.message || e) + "\uFF09";
@@ -26188,7 +26217,7 @@
           set({ syncStatus: "saved", syncError: "", ...clear ? { status: "" } : {} });
         }
         return { saved: true };
-      });
+      }).finally(() => syncing.delete(view2));
       syncTail = result.catch(() => {
       });
       return result;
@@ -26360,22 +26389,27 @@
       if (present) await displayed(s.viewRevision);
       await sync();
     }
-    async function close() {
+    async function hide(collapsed) {
       cancelOpen();
       cancelPageTask();
-      epoch++;
+      if (!collapsed) epoch++;
       position++;
       lastSyncError = "";
       retryRender = null;
-      set({ visible: false, canRetryRender: false, pagePending: false, panel: null, viewRevision: s.viewRevision + 1, locationNotice: "", syncError: "" });
+      set({ visible: false, collapsed, canRetryRender: false, pagePending: false, panel: null, viewRevision: s.viewRevision + 1, locationNotice: "", syncError: "" });
       return sync();
     }
+    const close = () => hide(false);
     async function run(a = {}, turn = {}, show = () => {
     }, isCurrent = () => true, jobId) {
       if (!isCurrent()) throw stale();
       if (a.action === "open" && a.relative !== void 0) throw Error("\u6253\u5F00 PDF \u8BF7\u4F7F\u7528\u6307\u5B9A\u9875\u5E8F\uFF0C\u4E0D\u80FD\u4F7F\u7528 relative\u3002");
-      if (turn.path === s.path && turn.viewRevision < s.viewRevision && s.displayedAt <= turn.insertedAt && s.visible && s.syncStatus === "saving" && (!turn.version || turn.version === s.version)) {
-        turn = { ...turn, page: s.page, viewRevision: s.viewRevision };
+      if (jobId && corrected?.jobId === jobId && corrected.order > (turn.order ?? 0)) turn = corrected.turn;
+      if (turn.invalid) throw stale();
+      for (const view2 of syncing) {
+        if (view2.visible && view2.path === turn.path && (view2.version ?? "") === (turn.version ?? "") && turn.viewRevision < view2.viewRevision && view2.displayedAt <= turn.insertedAt) {
+          turn = { ...turn, page: view2.page, viewRevision: view2.viewRevision };
+        }
       }
       if (jobId && (s.pagePending || s.loading || turn.viewRevision != null && turn.viewRevision !== s.viewRevision) && !["pages", "bookmark_add", "bookmark_list"].includes(a.action)) {
         if (a.action === "navigate" && s.visible && turn.path === s.path && (!turn.version || turn.version === s.version) && Number.isInteger(turn.page) && Number.isInteger(a.relative) && a.page === void 0) {
@@ -26396,7 +26430,7 @@
       const began = epoch, at = position, initialPageGeneration = pageGeneration;
       const check = () => current(began, isCurrent);
       if (a.action === "pages") {
-        if (!s.visible || !doc) throw Error("\u8BF7\u5148\u6253\u5F00 PDF\u3002");
+        if (!doc || !s.visible && !(s.collapsed && turn.path === s.path)) throw Error("\u8BF7\u5148\u6253\u5F00 PDF\u3002");
         if (a.path && a.path !== s.path) throw stale();
         if (turn.path && turn.path !== s.path) throw stale();
         if (turn.version && s.version && turn.version !== s.version) throw stale();
@@ -26516,7 +26550,7 @@
     }
     function panelVisibility(visible) {
       if (visible) return reveal();
-      if (s.visible || openTask) return close();
+      if (s.visible || openTask) return hide(true);
     }
     function activeChapter() {
       let best;
@@ -26529,7 +26563,7 @@
       walk(s.outline);
       return best;
     }
-    const m = { retryRender: () => retryRender?.(), panelVisibility, activeChapter, set, call, open, run, outline, locate, view, reveal, close, cancelOpen, sync, retrySync: () => sync(), setLayout: (next) => {
+    const m = { retryRender: () => retryRender?.(), panelVisibility, activeChapter, set, call, open, run, outline, locate, view, reveal, close, cancelOpen, sync, syncOnSend, syncSubmission, retrySync: () => sync(), setLayout: (next) => {
       layout = { ...layout, ...next };
     }, snapshot: () => s, subscribe: (f) => {
       listeners.add(f);
@@ -27374,7 +27408,7 @@ canvas.hiddenCanvasElement{display:none!important}
         if (!element) return;
         let visible;
         function check() {
-          const shown = element.getClientRects().length > 0 && element.clientWidth > 0 && element.clientHeight > 0 && (element.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
+          const shown = !element.closest?.('[data-sidebar-right-panel][aria-hidden="true"]') && element.getClientRects().length > 0 && element.clientWidth > 0 && element.clientHeight > 0 && (element.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
           if (visible === shown) return;
           const first = visible === void 0;
           visible = shown;
@@ -28058,7 +28092,18 @@ ${text}`;
         void models.get(sid)?.close().catch(() => {
         });
       }));
-      function Entry({ sessionId, inputActions }) {
+      function SubmissionPositions({ sessionId, useSession }) {
+        const pending = useSession((state) => state.pendingSubmissions);
+        const seen = require2("react").useRef(/* @__PURE__ */ new Set());
+        useLayoutEffect(() => {
+          for (const { requestId, time } of pending) {
+            if (!seen.current.has(requestId)) model(sessionId).syncSubmission(requestId, time);
+          }
+          seen.current = new Set(pending.map((item) => item.requestId));
+        }, [sessionId, pending]);
+        return null;
+      }
+      function Entry({ sessionId, inputActions, useSession }) {
         useLayoutEffect(() => bindQuoteInput(model(sessionId), inputActions), [sessionId, inputActions]);
         useEffect(() => {
           const m = model(sessionId);
@@ -28109,12 +28154,16 @@ ${text}`;
             m.cancelOpen();
           };
         }, [sessionId]);
-        return null;
+        return h(SubmissionPositions, { key: sessionId, sessionId, useSession });
       }
       function SourceActions({ sessionId, useInput }) {
         useLanguage();
         const m = model(sessionId), s = useSyncExternalStore(m.subscribe, m.snapshot);
         const draft = useInput((state) => state.draft);
+        const sending = useInput((state) => state.phase === "sending");
+        useLayoutEffect(() => {
+          if (sending) m.syncOnSend();
+        }, [m, sending]);
         const [open, setOpen] = useState(false);
         const [failed, setFailed] = useState(false);
         const active = require2("react").useRef(false);

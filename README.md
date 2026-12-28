@@ -25,7 +25,7 @@
 
 [让 AI 安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-`dsh-reading-together` 0.6.0，仅支持 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1**，需要 Node.js 24 或更高版本。
+本仓 `dsh-reading-together` 版本为 [0.6.1](CHANGELOG.md)，仅支持 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1**，需要 Node.js 24 或更高版本。
 
 升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。升级后恢复启用状态并完整重启 DSH。核对版本，打开原 PDF，点一个已有书签，确认能回到预期页面。
 
@@ -74,7 +74,9 @@
 
 插件长期保存的用户数据只有工作区根目录的 `.dsh-reading-bookmarks.json`。共享工作区前请检查书签内容和文件权限。同一会话收起后重开当前文档可回到原页，新会话不继承进度。
 
-收起面板会停止提供新的阅读位置，草稿里的引用仍在。发送前请逐条移除不想分享的引文。关闭面板、删除书签或卸载插件都无法撤回模型已收到的内容。草稿和会话记录由 DSH 管理。
+收起面板会停止提供新的阅读位置。若翻页或收起状态未赶上首次请求前的上下文刷新，模型仍可能收到旧位置。稍后同步的发言位置可用于校正对应消息尚未执行的操作，无法改写已发出的请求。
+
+收起面板后，草稿里的引用仍在。发送前请逐条移除不想分享的引文。关闭面板、删除书签或卸载插件都无法撤回模型已收到的内容。草稿和会话记录由 DSH 管理。
 
 ## 卸载与回退
 
@@ -82,7 +84,7 @@
 
 需要回退时，移除当前包，装回原版本并恢复配置和启用状态。重启后检查 PDF 和书签。恢复书签备份前，先另存现有文件，避免覆盖升级后新增的记录。
 
-- 0.2.0 的 `.dsh-reading-*-notes.json` 和 `.dsh-reading-*-progress.json` 保留在原处，0.6.0 不读写或删除它们。旧批注和高亮不会迁移，请保留旧版或另存记录。
+- 0.2.0 的 `.dsh-reading-*-notes.json` 和 `.dsh-reading-*-progress.json` 保留在原处，本版不会读取、修改或删除这些文件。旧批注和高亮不会迁移，请在升级前另存记录或保留旧版供回退。
 - 一起阅读不依赖旧的 `dsh-pdf-index`。若曾单独安装且已不再需要，可停用并移除它，保留数据目录。Web 命令为 `dsh plugin --profile web remove dsh-pdf-index`。
 
 <a id="兼容性与限制"></a>
