@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {readFileSync} from 'node:fs'
 import {draft,select} from './tests/product/draft.mjs'
 import assert from 'node:assert/strict'
 import {reader,A,B} from './tests/product/reader.mjs'
@@ -230,12 +231,12 @@ test('P08 translation groups follow caret, draft revision and runtime language w
   translate('甲')
   translate('乙')
   const [one,two] = d.quotes
-  const initial = '用户问题\n翻译以下文字：'+one.token+two.token
+  const initial = '用户问题\n请将以下文字翻译成简体中文：'+one.token+two.token
   assert.equal(d.draft,initial)
   r.language = 'en'
   translate('丙')
   assert.equal(d.quotes[2].raw,A+' · Page 2\n丙')
-  const prompt = '\nTranslate the following text:'
+  const prompt = '\nTranslate the following text into English:'
   const english = initial+prompt+d.quotes[2].token
   assert.equal(d.draft,english)
   d.type('!')
@@ -257,7 +258,7 @@ test('P09 rejected translation retains selection and rolls back only its prefix,
   const r = await reader(t)
   await r.m.open(A)
   const d = draft(r)
-  d.type('翻译以下文字：')
+  d.type('请将以下文字翻译成简体中文：')
   const original = d.draft
   d.reject = true
   const passage = select(t,r.m,'重试选段')
@@ -268,7 +269,7 @@ test('P09 rejected translation retains selection and rolls back only its prefix,
   assert.equal(d.focus,0)
   d.reject = false
   passage.actions.translate()
-  assert.equal(d.draft,original+'\n翻译以下文字：'+d.quotes[0].token)
+  assert.equal(d.draft,original+'\n请将以下文字翻译成简体中文：'+d.quotes[0].token)
   const after = d.draft
   const stale = select(t,r.m,'旧页')
   await r.m.open(B)
@@ -614,11 +615,63 @@ test('P19 language switch refreshes entry points, labels and new default titles 
   assert.equal(ui.named('第 2 页').props['aria-current'],'page')
   click(ui.named('Add bookmark'))
   assert.equal(ui.named('Title').props.value,'Page 2')
+  r.language = 'ja'
+  assert.equal(ui.named('タイトル').props.value,'2 ページ')
+  r.language = 'en'
   await submit(markForm(ui))
   assert.deepEqual(r.saved()[0],first)
   assert.equal(r.saved()[1].title,'Page 2')
   assert.equal(ui.named('Page 2').props['aria-current'],'page')
+  click(ui.named('Add bookmark'))
+  change(ui.named('Title'),'Personal note')
+  r.language = 'de'
+  assert.equal(ui.named('Titel').props.value,'Personal note')
+  click(ui.button('Abbrechen'))
+  await m.run({action:'bookmark_add',page:4},m.snapshot())
+  assert.equal(r.saved()[2].title,'Seite 4')
+  assert.equal(r.saved()[2].defaultTitle,true)
   assert.deepEqual(position(m),visible(A,2))
+})
+
+test('R09/R10 eight DSH languages drive the reader and translation without device locale access',async t => {
+  let probes = 0
+  const forbidden = () => { probes++; throw Error('Device language access') }
+  replaceGlobal(t,'navigator',{get language(){return forbidden()},get languages(){return forbidden()}})
+  const r = await reader(t)
+  await r.m.open(A,undefined,2)
+  const d = draft(r)
+  const targets = {zh:'简体中文',en:'English',ja:'日本語',es:'español',fr:'français',de:'Deutsche',ru:'русский',pt:'português'}
+  for (const [id,target] of Object.entries(targets)) {
+    const dict = JSON.parse(readFileSync(new URL(`./locale/${id}.json`,import.meta.url))).reader
+    const before = d.draft
+    const selection = select(t,r.m,'原文')
+    r.language = id // Switch after selection, before clicking Translate.
+    assert.equal(r.tab.title(),dict.reading)
+    assert.equal(r.ui.named(dict.number).props.defaultValue,2)
+    assert.ok(dict.prompt.includes(target))
+    selection.actions.translate()
+    const quote = d.quotes.at(-1)
+    assert.equal(quote.raw,A+' · '+dict.page.replace('{page}','2')+'\n原文')
+    assert.equal(d.draft,before+'\n'+dict.prompt+quote.token)
+  }
+  r.language = 'ja'
+  delete r.strings.ja.reading
+  assert.equal(r.tab.title(),'Reading')
+  select(t,r.m,'sample').actions.translate()
+  assert.ok(d.draft.endsWith(r.strings.ja.prompt+d.quotes.at(-1).token))
+  r.language = 'it'
+  assert.equal(r.tab.title(),'Reading')
+  select(t,r.m,'sample').actions.translate()
+  assert.match(d.draft,/BCP 47 tag "it":/)
+  const before = d.draft
+  r.language = undefined
+  const selection = select(t,r.m,'sample')
+  selection.actions.translate()
+  assert.equal(selection.actions.message,'insertFailed')
+  assert.equal(d.draft,before)
+  assert.equal(probes,0)
+  assert.deepEqual(d.sent,[])
+  assert.deepEqual(position(r.m),visible(A,2))
 })
 
 test('P20 blocked fullscreen reveal keeps one accepted quote, restores paper focus and shows localized guidance',async t => {

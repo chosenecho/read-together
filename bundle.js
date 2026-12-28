@@ -15,7 +15,7 @@
       locate: "\u5B9A\u4F4D\u539F\u6587",
       lost: "\u65E0\u6CD5\u5B9A\u4F4D\u539F\u6587\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u548C\u9875\u7801\u3002",
       reveal: "\u5DF2\u52A0\u5165\u5BF9\u8BDD\uFF0C\u6536\u8D77\u9605\u8BFB\u5668\u67E5\u770B",
-      prompt: "\u7FFB\u8BD1\u4EE5\u4E0B\u6587\u5B57\uFF1A",
+      prompt: "\u8BF7\u5C06\u4EE5\u4E0B\u6587\u5B57\u7FFB\u8BD1\u6210\u7B80\u4F53\u4E2D\u6587\uFF1A",
       page: "\u7B2C {page} \u9875",
       pdfPage: "PDF \u7B2C {page} \u9875",
       quote: "\u5F15\u7528",
@@ -113,7 +113,7 @@
       locate: "Show in PDF",
       lost: "Could not locate the passage. Check the file and page.",
       reveal: "Added to chat. Collapse the reader to view it.",
-      prompt: "Translate the following text:",
+      prompt: "Translate the following text into English:",
       page: "Page {page}",
       pdfPage: "PDF page {page}",
       quote: "Quote",
@@ -192,6 +192,594 @@
       markListError: "Could not load bookmarks. Check the bookmark file and retry.",
       markTarget: "{title} \xB7 {page}",
       tab: "Reading \xB7 {path}"
+    }
+  };
+
+  // locale/ja.json
+  var ja_default = {
+    meta: {
+      title: "\u4E00\u7DD2\u306B\u8AAD\u3080",
+      description: "AI \u3068\u4E00\u7DD2\u306B PDF \u3092\u8AAD\u307F\u307E\u3057\u3087\u3046\u3002\u6587\u7AE0\u3092\u9078\u3093\u3067\u5F15\u7528\u3001\u8CEA\u554F\u3001\u7FFB\u8A33\u304C\u3067\u304D\u307E\u3059\u3002\u8AAD\u307F\u8FD4\u3057\u305F\u3044\u30DA\u30FC\u30B8\u306B\u306F\u3057\u304A\u308A\u3092\u4ED8\u3051\u3089\u308C\u307E\u3059\u3002"
+    },
+    reader: {
+      reading: "\u95B2\u89A7",
+      intro: "PDF \u306E\u7FFB\u8A33\u3068\u8AAD\u89E3",
+      preview: "PDF \u3092\u8AAD\u3080",
+      openError: "\u958B\u3051\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u30D5\u30A1\u30A4\u30EB\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      retry: "\u518D\u8A66\u884C",
+      returnReading: "\u95B2\u89A7\u306B\u623B\u308B",
+      locate: "\u539F\u6587\u3092\u8868\u793A",
+      lost: "\u539F\u6587\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002\u30D5\u30A1\u30A4\u30EB\u3068\u30DA\u30FC\u30B8\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      reveal: "\u30C1\u30E3\u30C3\u30C8\u306B\u8FFD\u52A0\u3057\u307E\u3057\u305F\u3002\u95B2\u89A7\u30D1\u30CD\u30EB\u3092\u6298\u308A\u305F\u305F\u3093\u3067\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      prompt: "\u4EE5\u4E0B\u306E\u6587\u7AE0\u3092\u65E5\u672C\u8A9E\u306B\u7FFB\u8A33\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      page: "{page} \u30DA\u30FC\u30B8",
+      pdfPage: "PDF \u306E {page} \u30DA\u30FC\u30B8",
+      quote: "\u5F15\u7528",
+      translate: "\u7FFB\u8A33",
+      copy: "\u30B3\u30D4\u30FC",
+      copied: "\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F",
+      copyFailed: "\u30B3\u30D4\u30FC\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002{key} \u3092\u4F7F\u3063\u3066\u304F\u3060\u3055\u3044\u3002",
+      insertFailed: "\u30C1\u30E3\u30C3\u30C8\u306B\u8FFD\u52A0\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u518D\u8A66\u884C\u3059\u308B\u304B\u3001\u9078\u629E\u3057\u305F\u6587\u7AE0\u3092\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      selection: "\u9078\u629E\u7BC4\u56F2\u306E\u64CD\u4F5C",
+      files: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u306E PDF",
+      listFailed: "\u30D5\u30A1\u30A4\u30EB\u306E\u4E00\u89A7\u3092\u53D6\u5F97\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+      searching: "PDF \u3092\u691C\u7D22\u4E2D\u2026",
+      none: "\u3053\u306E\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u306B PDF \u306F\u3042\u308A\u307E\u305B\u3093",
+      partialNone: "\u30A2\u30AF\u30BB\u30B9\u3067\u304D\u308B\u30D5\u30A9\u30EB\u30C0\u30FC\u306B PDF \u306F\u3042\u308A\u307E\u305B\u3093",
+      hint: "\u3053\u306E\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u306B PDF \u3092\u8FFD\u52A0\u3057\u3066\u3001\u4E00\u89A7\u3092\u66F4\u65B0\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      noMatch: "\u8A72\u5F53\u3059\u308B PDF \u306F\u3042\u308A\u307E\u305B\u3093",
+      clear: "\u691C\u7D22\u3092\u30AF\u30EA\u30A2",
+      refresh: "PDF \u4E00\u89A7\u3092\u66F4\u65B0",
+      search: "\u30D5\u30A1\u30A4\u30EB\u540D\u307E\u305F\u306F\u30D5\u30A9\u30EB\u30C0\u30FC\u3092\u691C\u7D22",
+      skipped: "\u8AAD\u307F\u8FBC\u3081\u306A\u3044\u30D5\u30A9\u30EB\u30C0\u30FC\uFF08{count} \u4EF6\uFF09",
+      root: "\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u306E\u30EB\u30FC\u30C8",
+      limit: "64 MiB \u8D85",
+      current: "\u95B2\u89A7\u4E2D",
+      opening: "\u958B\u3044\u3066\u3044\u307E\u3059\u2026",
+      cancelOpen: "\u958B\u304F\u306E\u3092\u4E2D\u6B62",
+      range: "1\uFF5E{total} \u306E\u30DA\u30FC\u30B8\u756A\u53F7\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044",
+      fitWidth: "\u5E45\u306B\u5408\u308F\u305B\u308B",
+      fitPage: "\u30DA\u30FC\u30B8\u5168\u4F53",
+      zoom: "\u30BA\u30FC\u30E0",
+      out: "\u7E2E\u5C0F",
+      into: "\u62E1\u5927",
+      percent: "\u500D\u7387",
+      untitled: "\u7121\u984C\u306E\u7AE0",
+      children: "\u4E0B\u4F4D\u306E\u7AE0",
+      loadingOutline: "\u76EE\u6B21\u3092\u8AAD\u307F\u8FBC\u307F\u4E2D\u2026",
+      noOutline: "\u76EE\u6B21\u304C\u3042\u308A\u307E\u305B\u3093",
+      add: "\u3057\u304A\u308A\u3092\u8FFD\u52A0",
+      more: "\u3057\u304A\u308A\u306E\u305D\u306E\u4ED6\u306E\u64CD\u4F5C",
+      noMarks: "\u3057\u304A\u308A\u306F\u3042\u308A\u307E\u305B\u3093",
+      title: "\u30BF\u30A4\u30C8\u30EB",
+      note: "\u30E1\u30E2\uFF08\u4EFB\u610F\uFF09",
+      noteLabel: "\u3057\u304A\u308A\u306E\u30E1\u30E2",
+      save: "\u3057\u304A\u308A\u3092\u4FDD\u5B58",
+      edit: "\u7DE8\u96C6",
+      delete: "\u524A\u9664",
+      confirm: "\u3057\u304A\u308A\u3092\u524A\u9664\u3057\u307E\u3059\u304B\uFF1F",
+      close: "\u9589\u3058\u308B",
+      cancel: "\u30AD\u30E3\u30F3\u30BB\u30EB",
+      deleting: "\u524A\u9664\u4E2D\u2026",
+      reader: "PDF \u30EA\u30FC\u30C0\u30FC",
+      toolbar: "\u95B2\u89A7\u30C4\u30FC\u30EB",
+      pager: "\u30DA\u30FC\u30B8\u79FB\u52D5",
+      prev: "\u524D\u306E\u30DA\u30FC\u30B8",
+      number: "\u30DA\u30FC\u30B8\u756A\u53F7",
+      next: "\u6B21\u306E\u30DA\u30FC\u30B8",
+      tools: "\u95B2\u89A7\u88DC\u52A9",
+      switch: "PDF \u3092\u5207\u308A\u66FF\u3048",
+      outline: "\u76EE\u6B21",
+      marks: "\u3057\u304A\u308A",
+      marked: "\u3053\u306E\u30DA\u30FC\u30B8\u306B\u306F\u3057\u304A\u308A\u304C\u3042\u308A\u307E\u3059",
+      side: "\u95B2\u89A7\u30D1\u30CD\u30EB",
+      editMark: "\u3057\u304A\u308A\u3092\u7DE8\u96C6",
+      closeSide: "\u30D1\u30CD\u30EB\u3092\u9589\u3058\u308B",
+      paper: "\u95B2\u89A7\u30DA\u30FC\u30B8",
+      loading: "\u30DA\u30FC\u30B8\u3092\u8AAD\u307F\u8FBC\u307F\u4E2D\u2026",
+      printed: "\u5370\u5237\u30DA\u30FC\u30B8\u756A\u53F7 {label}",
+      retryRender: "\u518D\u63CF\u753B",
+      retrySync: "\u518D\u540C\u671F",
+      dismiss: "\u901A\u77E5\u3092\u9589\u3058\u308B",
+      renderError: "\u3053\u306E\u30DA\u30FC\u30B8\u3092\u8868\u793A\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u3082\u3046\u4E00\u5EA6\u304A\u8A66\u3057\u304F\u3060\u3055\u3044\u3002",
+      syncError: "\u95B2\u89A7\u4F4D\u7F6E\u3092\u540C\u671F\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u3082\u3046\u4E00\u5EA6\u304A\u8A66\u3057\u304F\u3060\u3055\u3044\u3002",
+      noText: "\u3053\u306E\u30DA\u30FC\u30B8\u304B\u3089\u30C6\u30AD\u30B9\u30C8\u3092\u62BD\u51FA\u3067\u304D\u307E\u305B\u3093",
+      failed: "\u64CD\u4F5C\u3092\u5B8C\u4E86\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u3082\u3046\u4E00\u5EA6\u304A\u8A66\u3057\u304F\u3060\u3055\u3044\u3002",
+      markError: "\u5909\u66F4\u3092\u4FDD\u5B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u3057\u304A\u308A\u30D5\u30A1\u30A4\u30EB\u3092\u78BA\u8A8D\u3057\u3066\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      refreshError: "\u3057\u304A\u308A\u3092\u66F4\u65B0\u3057\u307E\u3057\u305F\u3002\u30D1\u30CD\u30EB\u3092\u958B\u304D\u76F4\u3057\u3066\u4E00\u89A7\u3092\u66F4\u65B0\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      markListError: "\u3057\u304A\u308A\u3092\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u3057\u304A\u308A\u30D5\u30A1\u30A4\u30EB\u3092\u78BA\u8A8D\u3057\u3066\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      markTarget: "{title} \xB7 {page}",
+      tab: "\u95B2\u89A7 \xB7 {path}"
+    }
+  };
+
+  // locale/es.json
+  var es_default = {
+    meta: {
+      title: "Leer juntos",
+      description: "Lee PDF con la IA. Selecciona un fragmento para citarlo, hacer preguntas o traducirlo. A\xF1ade marcadores para volver a las p\xE1ginas que te interesen."
+    },
+    reader: {
+      reading: "Lectura",
+      intro: "Traduce y explora archivos PDF",
+      preview: "Leer PDF",
+      openError: "No se pudo abrir. Comprueba el archivo.",
+      retry: "Reintentar",
+      returnReading: "Volver a la lectura",
+      locate: "Ver en el PDF",
+      lost: "No se encontr\xF3 el fragmento. Comprueba el archivo y la p\xE1gina.",
+      reveal: "Se a\xF1adi\xF3 al chat. Contrae el lector para verlo.",
+      prompt: "Traduce el siguiente texto al espa\xF1ol:",
+      page: "P\xE1gina {page}",
+      pdfPage: "P\xE1gina {page} del PDF",
+      quote: "Citar",
+      translate: "Traducir",
+      copy: "Copiar",
+      copied: "Copiado",
+      copyFailed: "No se pudo copiar. Usa {key} para copiar.",
+      insertFailed: "No se pudo a\xF1adir al chat. Reint\xE9ntalo o copia la selecci\xF3n.",
+      selection: "Acciones de selecci\xF3n",
+      files: "PDF del espacio de trabajo",
+      listFailed: "No se pudieron listar los archivos del espacio de trabajo.",
+      searching: "Buscando PDF\u2026",
+      none: "No hay PDF en este espacio de trabajo",
+      partialNone: "No hay PDF en las carpetas accesibles",
+      hint: "A\xF1ade un PDF al espacio de trabajo y actualiza la lista.",
+      noMatch: "No se encontraron PDF que coincidan",
+      clear: "Borrar b\xFAsqueda",
+      refresh: "Actualizar lista de PDF",
+      search: "Buscar archivo o carpeta",
+      skipped: "Carpetas que no se pudieron leer ({count})",
+      root: "Ra\xEDz del espacio de trabajo",
+      limit: "M\xE1s de 64 MiB",
+      current: "En lectura",
+      opening: "Abriendo\u2026",
+      cancelOpen: "Cancelar apertura",
+      range: "Introduce una p\xE1gina entre 1 y {total}",
+      fitWidth: "Ajustar al ancho",
+      fitPage: "P\xE1gina completa",
+      zoom: "Zoom",
+      out: "Alejar",
+      into: "Acercar",
+      percent: "Nivel de zoom",
+      untitled: "Cap\xEDtulo sin t\xEDtulo",
+      children: "Subcap\xEDtulos",
+      loadingOutline: "Cargando \xEDndice\u2026",
+      noOutline: "Sin \xEDndice integrado",
+      add: "A\xF1adir marcador",
+      more: "M\xE1s opciones del marcador",
+      noMarks: "Sin marcadores",
+      title: "T\xEDtulo",
+      note: "Nota (opcional)",
+      noteLabel: "Nota del marcador",
+      save: "Guardar marcador",
+      edit: "Editar",
+      delete: "Eliminar",
+      confirm: "\xBFEliminar el marcador?",
+      close: "Cerrar",
+      cancel: "Cancelar",
+      deleting: "Eliminando\u2026",
+      reader: "Lector de PDF",
+      toolbar: "Controles de lectura",
+      pager: "Navegaci\xF3n por p\xE1ginas",
+      prev: "P\xE1gina anterior",
+      number: "N\xFAmero de p\xE1gina",
+      next: "P\xE1gina siguiente",
+      tools: "Herramientas de lectura",
+      switch: "Cambiar PDF",
+      outline: "\xCDndice",
+      marks: "Marcadores",
+      marked: "Esta p\xE1gina tiene un marcador",
+      side: "Panel de lectura",
+      editMark: "Editar marcador",
+      closeSide: "Cerrar panel",
+      paper: "P\xE1gina de lectura",
+      loading: "Cargando p\xE1gina\u2026",
+      printed: "P\xE1gina impresa {label}",
+      retryRender: "Volver a mostrar",
+      retrySync: "Reintentar sincronizaci\xF3n",
+      dismiss: "Descartar",
+      renderError: "No se pudo mostrar la p\xE1gina. Int\xE9ntalo de nuevo.",
+      syncError: "No se sincroniz\xF3 la posici\xF3n de lectura. Int\xE9ntalo de nuevo.",
+      noText: "No se puede extraer texto de esta p\xE1gina",
+      failed: "No se pudo completar la operaci\xF3n. Int\xE9ntalo de nuevo.",
+      markError: "No se pudieron guardar los cambios. Comprueba el archivo de marcadores y vuelve a intentarlo.",
+      refreshError: "Marcadores actualizados. Vuelve a abrir el panel para actualizar la lista.",
+      markListError: "No se pudieron cargar los marcadores. Comprueba el archivo de marcadores y vuelve a intentarlo.",
+      markTarget: "{title} \xB7 {page}",
+      tab: "Lectura \xB7 {path}"
+    }
+  };
+
+  // locale/fr.json
+  var fr_default = {
+    meta: {
+      title: "Lire ensemble",
+      description: "Lisez des PDF avec l\u2019IA. S\xE9lectionnez un passage pour le citer, poser une question ou le traduire. Ajoutez des signets pour retrouver vos pages."
+    },
+    reader: {
+      reading: "Lecture",
+      intro: "Traduire et explorer des PDF",
+      preview: "Lire le PDF",
+      openError: "Ouverture impossible. V\xE9rifiez le fichier.",
+      retry: "R\xE9essayer",
+      returnReading: "Reprendre la lecture",
+      locate: "Voir dans le PDF",
+      lost: "Passage introuvable. V\xE9rifiez le fichier et la page.",
+      reveal: "Ajout\xE9 \xE0 la discussion. R\xE9duisez le lecteur pour le voir.",
+      prompt: "Traduisez le texte suivant en fran\xE7ais\xA0:",
+      page: "Page {page}",
+      pdfPage: "Page {page} du PDF",
+      quote: "Citer",
+      translate: "Traduire",
+      copy: "Copier",
+      copied: "Copi\xE9",
+      copyFailed: "\xC9chec de la copie. Utilisez {key} pour copier.",
+      insertFailed: "Ajout \xE0 la discussion impossible. R\xE9essayez ou copiez la s\xE9lection.",
+      selection: "Actions sur la s\xE9lection",
+      files: "PDF de l\u2019espace de travail",
+      listFailed: "Impossible de lister les fichiers de l\u2019espace de travail.",
+      searching: "Recherche de PDF\u2026",
+      none: "Aucun PDF dans cet espace de travail",
+      partialNone: "Aucun PDF dans les dossiers accessibles",
+      hint: "Ajoutez un PDF \xE0 cet espace de travail, puis actualisez la liste.",
+      noMatch: "Aucun PDF correspondant",
+      clear: "Effacer la recherche",
+      refresh: "Actualiser la liste des PDF",
+      search: "Rechercher un fichier ou dossier",
+      skipped: "Dossiers illisibles ({count})",
+      root: "Racine de l\u2019espace de travail",
+      limit: "Plus de 64 MiB",
+      current: "En cours de lecture",
+      opening: "Ouverture\u2026",
+      cancelOpen: "Annuler l\u2019ouverture",
+      range: "Saisissez un num\xE9ro de page entre 1 et {total}",
+      fitWidth: "Ajuster \xE0 la largeur",
+      fitPage: "Page enti\xE8re",
+      zoom: "Zoom",
+      out: "Zoom arri\xE8re",
+      into: "Zoom avant",
+      percent: "Niveau de zoom",
+      untitled: "Chapitre sans titre",
+      children: "Sous-chapitres",
+      loadingOutline: "Chargement du sommaire\u2026",
+      noOutline: "Aucun sommaire int\xE9gr\xE9",
+      add: "Ajouter un signet",
+      more: "Autres actions du signet",
+      noMarks: "Aucun signet",
+      title: "Titre",
+      note: "Note (facultative)",
+      noteLabel: "Note du signet",
+      save: "Enregistrer le signet",
+      edit: "Modifier",
+      delete: "Supprimer",
+      confirm: "Supprimer le signet\xA0?",
+      close: "Fermer",
+      cancel: "Annuler",
+      deleting: "Suppression\u2026",
+      reader: "Lecteur PDF",
+      toolbar: "Commandes de lecture",
+      pager: "Navigation entre les pages",
+      prev: "Page pr\xE9c\xE9dente",
+      number: "Num\xE9ro de page",
+      next: "Page suivante",
+      tools: "Outils de lecture",
+      switch: "Changer de PDF",
+      outline: "Sommaire",
+      marks: "Signets",
+      marked: "Cette page a un signet",
+      side: "Volet de lecture",
+      editMark: "Modifier le signet",
+      closeSide: "Fermer le volet",
+      paper: "Page de lecture",
+      loading: "Chargement de la page\u2026",
+      printed: "Page imprim\xE9e {label}",
+      retryRender: "Relancer le rendu",
+      retrySync: "Resynchroniser",
+      dismiss: "Masquer",
+      renderError: "Impossible d\u2019afficher cette page. R\xE9essayez.",
+      syncError: "La position de lecture n\u2019a pas \xE9t\xE9 synchronis\xE9e. R\xE9essayez.",
+      noText: "Aucun texte extractible sur cette page",
+      failed: "Impossible de terminer l\u2019op\xE9ration. R\xE9essayez.",
+      markError: "Impossible d\u2019enregistrer les modifications. V\xE9rifiez le fichier des signets et r\xE9essayez.",
+      refreshError: "Signets mis \xE0 jour. Rouvrez le volet pour actualiser la liste.",
+      markListError: "Impossible de charger les signets. V\xE9rifiez le fichier des signets et r\xE9essayez.",
+      markTarget: "{title} \xB7 {page}",
+      tab: "Lecture \xB7 {path}"
+    }
+  };
+
+  // locale/de.json
+  var de_default = {
+    meta: {
+      title: "Gemeinsam lesen",
+      description: "Lies PDFs mit KI. Markiere Text, um ihn zu zitieren, Fragen zu stellen oder ihn \xFCbersetzen zu lassen. Setze Lesezeichen, um Seiten wiederzufinden."
+    },
+    reader: {
+      reading: "Lesen",
+      intro: "PDFs \xFCbersetzen und erkunden",
+      preview: "PDF lesen",
+      openError: "\xD6ffnen fehlgeschlagen. Pr\xFCfe die Datei.",
+      retry: "Erneut versuchen",
+      returnReading: "Weiterlesen",
+      locate: "Im PDF anzeigen",
+      lost: "Textstelle nicht gefunden. Pr\xFCfe Datei und Seite.",
+      reveal: "Zum Chat hinzugef\xFCgt. Klappe die Leseansicht ein, um den Chat zu sehen.",
+      prompt: "\xDCbersetze den folgenden Text ins Deutsche:",
+      page: "Seite {page}",
+      pdfPage: "PDF-Seite {page}",
+      quote: "Zitieren",
+      translate: "\xDCbersetzen",
+      copy: "Kopieren",
+      copied: "Kopiert",
+      copyFailed: "Kopieren fehlgeschlagen. Kopiere mit {key}.",
+      insertFailed: "Hinzuf\xFCgen zum Chat fehlgeschlagen. Versuche es erneut oder kopiere die Auswahl.",
+      selection: "Aktionen f\xFCr die Auswahl",
+      files: "PDFs im Arbeitsbereich",
+      listFailed: "Dateien im Arbeitsbereich konnten nicht aufgelistet werden.",
+      searching: "PDFs werden gesucht\u2026",
+      none: "Keine PDFs in diesem Arbeitsbereich",
+      partialNone: "Keine PDFs in zug\xE4nglichen Ordnern",
+      hint: "F\xFCge dem Arbeitsbereich eine PDF-Datei hinzu und aktualisiere die Liste.",
+      noMatch: "Keine passenden PDFs",
+      clear: "Suche l\xF6schen",
+      refresh: "PDF-Liste aktualisieren",
+      search: "Datei oder Ordner suchen",
+      skipped: "Nicht lesbare Ordner ({count})",
+      root: "Stammordner des Arbeitsbereichs",
+      limit: "\xDCber 64 MiB",
+      current: "Aktuell ge\xF6ffnet",
+      opening: "Wird ge\xF6ffnet\u2026",
+      cancelOpen: "\xD6ffnen abbrechen",
+      range: "Gib eine Seitenzahl von 1 bis {total} ein",
+      fitWidth: "Seitenbreite",
+      fitPage: "Ganze Seite",
+      zoom: "Zoom",
+      out: "Verkleinern",
+      into: "Vergr\xF6\xDFern",
+      percent: "Zoomstufe",
+      untitled: "Unbenanntes Kapitel",
+      children: "Unterkapitel",
+      loadingOutline: "Inhaltsverzeichnis wird geladen\u2026",
+      noOutline: "Kein eingebettetes Inhaltsverzeichnis",
+      add: "Lesezeichen setzen",
+      more: "Weitere Lesezeichenaktionen",
+      noMarks: "Keine Lesezeichen",
+      title: "Titel",
+      note: "Notiz (optional)",
+      noteLabel: "Lesezeichennotiz",
+      save: "Lesezeichen speichern",
+      edit: "Bearbeiten",
+      delete: "L\xF6schen",
+      confirm: "Lesezeichen l\xF6schen?",
+      close: "Schlie\xDFen",
+      cancel: "Abbrechen",
+      deleting: "Wird gel\xF6scht\u2026",
+      reader: "PDF-Reader",
+      toolbar: "Lesesteuerung",
+      pager: "Seitennavigation",
+      prev: "Vorherige Seite",
+      number: "Seitenzahl",
+      next: "N\xE4chste Seite",
+      tools: "Lesewerkzeuge",
+      switch: "PDF wechseln",
+      outline: "Inhalt",
+      marks: "Lesezeichen",
+      marked: "Diese Seite hat ein Lesezeichen",
+      side: "Lesebereich",
+      editMark: "Lesezeichen bearbeiten",
+      closeSide: "Bereich schlie\xDFen",
+      paper: "Dokumentseite",
+      loading: "Seite wird geladen\u2026",
+      printed: "Gedruckte Seite {label}",
+      retryRender: "Erneut anzeigen",
+      retrySync: "Erneut synchronisieren",
+      dismiss: "Ausblenden",
+      renderError: "Seite konnte nicht angezeigt werden. Versuche es erneut.",
+      syncError: "Leseposition wurde nicht synchronisiert. Versuche es erneut.",
+      noText: "Auf dieser Seite l\xE4sst sich kein Text extrahieren",
+      failed: "Aktion fehlgeschlagen. Versuche es erneut.",
+      markError: "\xC4nderungen konnten nicht gespeichert werden. Pr\xFCfe die Lesezeichendatei und versuche es erneut.",
+      refreshError: "Lesezeichen aktualisiert. \xD6ffne den Bereich erneut, um die Liste zu aktualisieren.",
+      markListError: "Lesezeichen konnten nicht geladen werden. Pr\xFCfe die Lesezeichendatei und versuche es erneut.",
+      markTarget: "{title} \xB7 {page}",
+      tab: "Lesen \xB7 {path}"
+    }
+  };
+
+  // locale/ru.json
+  var ru_default = {
+    meta: {
+      title: "\u0427\u0438\u0442\u0430\u0435\u043C \u0432\u043C\u0435\u0441\u0442\u0435",
+      description: "\u0427\u0438\u0442\u0430\u0439\u0442\u0435 PDF \u0441 \u0418\u0418. \u0412\u044B\u0434\u0435\u043B\u0438\u0442\u0435 \u0444\u0440\u0430\u0433\u043C\u0435\u043D\u0442, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u043E\u0446\u0438\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0435\u0433\u043E, \u0437\u0430\u0434\u0430\u0442\u044C \u0432\u043E\u043F\u0440\u043E\u0441 \u0438\u043B\u0438 \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u043F\u0435\u0440\u0435\u0432\u043E\u0434. \u0414\u043E\u0431\u0430\u0432\u043B\u044F\u0439\u0442\u0435 \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0438, \u0447\u0442\u043E\u0431\u044B \u0431\u044B\u0441\u0442\u0440\u043E \u0432\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F \u043A \u043D\u0443\u0436\u043D\u044B\u043C \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430\u043C."
+    },
+    reader: {
+      reading: "\u0427\u0442\u0435\u043D\u0438\u0435",
+      intro: "\u041F\u0435\u0440\u0435\u0432\u043E\u0434 \u0438 \u0438\u0437\u0443\u0447\u0435\u043D\u0438\u0435 PDF",
+      preview: "\u0427\u0438\u0442\u0430\u0442\u044C PDF",
+      openError: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0444\u0430\u0439\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0435\u0433\u043E.",
+      retry: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C",
+      returnReading: "\u0412\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F \u043A \u0447\u0442\u0435\u043D\u0438\u044E",
+      locate: "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0432 PDF",
+      lost: "\u0424\u0440\u0430\u0433\u043C\u0435\u043D\u0442 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0444\u0430\u0439\u043B \u0438 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443.",
+      reveal: "\u0414\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u043E \u0432 \u0447\u0430\u0442. \u0421\u0432\u0435\u0440\u043D\u0438\u0442\u0435 \u043F\u0430\u043D\u0435\u043B\u044C \u0447\u0442\u0435\u043D\u0438\u044F, \u0447\u0442\u043E\u0431\u044B \u0443\u0432\u0438\u0434\u0435\u0442\u044C \u0447\u0430\u0442.",
+      prompt: "\u041F\u0435\u0440\u0435\u0432\u0435\u0434\u0438\u0442\u0435 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0442\u0435\u043A\u0441\u0442 \u043D\u0430 \u0440\u0443\u0441\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A:",
+      page: "\u0421\u0442\u0440\u0430\u043D\u0438\u0446\u0430 {page}",
+      pdfPage: "\u0421\u0442\u0440\u0430\u043D\u0438\u0446\u0430 {page} \u0432 PDF",
+      quote: "\u0426\u0438\u0442\u0438\u0440\u043E\u0432\u0430\u0442\u044C",
+      translate: "\u041F\u0435\u0440\u0435\u0432\u0435\u0441\u0442\u0438",
+      copy: "\u041A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C",
+      copied: "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D\u043E",
+      copyFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 {key}.",
+      insertFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0432 \u0447\u0430\u0442. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443 \u0438\u043B\u0438 \u0441\u043A\u043E\u043F\u0438\u0440\u0443\u0439\u0442\u0435 \u0432\u044B\u0434\u0435\u043B\u0435\u043D\u043D\u044B\u0439 \u0442\u0435\u043A\u0441\u0442.",
+      selection: "\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u044F \u0441 \u0432\u044B\u0434\u0435\u043B\u0435\u043D\u043D\u044B\u043C \u0442\u0435\u043A\u0441\u0442\u043E\u043C",
+      files: "PDF \u0432 \u0440\u0430\u0431\u043E\u0447\u0435\u0439 \u043E\u0431\u043B\u0430\u0441\u0442\u0438",
+      listFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0441\u043F\u0438\u0441\u043E\u043A \u0444\u0430\u0439\u043B\u043E\u0432 \u0440\u0430\u0431\u043E\u0447\u0435\u0439 \u043E\u0431\u043B\u0430\u0441\u0442\u0438.",
+      searching: "\u041F\u043E\u0438\u0441\u043A PDF\u2026",
+      none: "\u0412 \u0440\u0430\u0431\u043E\u0447\u0435\u0439 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u043D\u0435\u0442 PDF",
+      partialNone: "\u0412 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0445 \u043F\u0430\u043F\u043A\u0430\u0445 \u043D\u0435\u0442 PDF",
+      hint: "\u0414\u043E\u0431\u0430\u0432\u044C\u0442\u0435 PDF \u0432 \u0440\u0430\u0431\u043E\u0447\u0443\u044E \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0438 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 \u0441\u043F\u0438\u0441\u043E\u043A.",
+      noMatch: "\u041F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 PDF \u043D\u0435\u0442",
+      clear: "\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u043F\u043E\u0438\u0441\u043A",
+      refresh: "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0441\u043F\u0438\u0441\u043E\u043A PDF",
+      search: "\u041D\u0430\u0439\u0442\u0438 \u0444\u0430\u0439\u043B \u0438\u043B\u0438 \u043F\u0430\u043F\u043A\u0443",
+      skipped: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043F\u0430\u043F\u043A\u0438 ({count})",
+      root: "\u041A\u043E\u0440\u0435\u043D\u044C \u0440\u0430\u0431\u043E\u0447\u0435\u0439 \u043E\u0431\u043B\u0430\u0441\u0442\u0438",
+      limit: "\u0411\u043E\u043B\u0435\u0435 64 MiB",
+      current: "\u041E\u0442\u043A\u0440\u044B\u0442",
+      opening: "\u041E\u0442\u043A\u0440\u044B\u0442\u0438\u0435\u2026",
+      cancelOpen: "\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u043E\u0442\u043A\u0440\u044B\u0442\u0438\u0435",
+      range: "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043D\u043E\u043C\u0435\u0440 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u044B \u043E\u0442 1 \u0434\u043E {total}",
+      fitWidth: "\u041F\u043E \u0448\u0438\u0440\u0438\u043D\u0435",
+      fitPage: "\u0412\u0441\u044F \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430",
+      zoom: "\u041C\u0430\u0441\u0448\u0442\u0430\u0431",
+      out: "\u0423\u043C\u0435\u043D\u044C\u0448\u0438\u0442\u044C",
+      into: "\u0423\u0432\u0435\u043B\u0438\u0447\u0438\u0442\u044C",
+      percent: "\u0423\u0440\u043E\u0432\u0435\u043D\u044C \u043C\u0430\u0441\u0448\u0442\u0430\u0431\u0430",
+      untitled: "\u0413\u043B\u0430\u0432\u0430 \u0431\u0435\u0437 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u044F",
+      children: "\u041F\u043E\u0434\u0440\u0430\u0437\u0434\u0435\u043B\u044B",
+      loadingOutline: "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u043E\u0433\u043B\u0430\u0432\u043B\u0435\u043D\u0438\u044F\u2026",
+      noOutline: "\u041D\u0435\u0442 \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u043E\u0433\u043E \u043E\u0433\u043B\u0430\u0432\u043B\u0435\u043D\u0438\u044F",
+      add: "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0443",
+      more: "\u0414\u0440\u0443\u0433\u0438\u0435 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F \u0441 \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u043E\u0439",
+      noMarks: "\u041D\u0435\u0442 \u0437\u0430\u043A\u043B\u0430\u0434\u043E\u043A",
+      title: "\u041D\u0430\u0437\u0432\u0430\u043D\u0438\u0435",
+      note: "\u0417\u0430\u043C\u0435\u0442\u043A\u0430 (\u043D\u0435\u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E)",
+      noteLabel: "\u0417\u0430\u043C\u0435\u0442\u043A\u0430 \u043A \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0435",
+      save: "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0443",
+      edit: "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C",
+      delete: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C",
+      confirm: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0443?",
+      close: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C",
+      cancel: "\u041E\u0442\u043C\u0435\u043D\u0430",
+      deleting: "\u0423\u0434\u0430\u043B\u0435\u043D\u0438\u0435\u2026",
+      reader: "\u041F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 PDF",
+      toolbar: "\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0447\u0442\u0435\u043D\u0438\u0435\u043C",
+      pager: "\u041D\u0430\u0432\u0438\u0433\u0430\u0446\u0438\u044F \u043F\u043E \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430\u043C",
+      prev: "\u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0430\u044F \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430",
+      number: "\u041D\u043E\u043C\u0435\u0440 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u044B",
+      next: "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430",
+      tools: "\u0418\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u044B \u0447\u0442\u0435\u043D\u0438\u044F",
+      switch: "\u0421\u043C\u0435\u043D\u0438\u0442\u044C PDF",
+      outline: "\u041E\u0433\u043B\u0430\u0432\u043B\u0435\u043D\u0438\u0435",
+      marks: "\u0417\u0430\u043A\u043B\u0430\u0434\u043A\u0438",
+      marked: "\u041D\u0430 \u044D\u0442\u043E\u0439 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0435 \u0435\u0441\u0442\u044C \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0430",
+      side: "\u041F\u0430\u043D\u0435\u043B\u044C \u0447\u0442\u0435\u043D\u0438\u044F",
+      editMark: "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0443",
+      closeSide: "\u0417\u0430\u043A\u0440\u044B\u0442\u044C \u043F\u0430\u043D\u0435\u043B\u044C",
+      paper: "\u0421\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430",
+      loading: "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u044B\u2026",
+      printed: "\u041F\u0435\u0447\u0430\u0442\u043D\u0430\u044F \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0430 {label}",
+      retryRender: "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0441\u043D\u043E\u0432\u0430",
+      retrySync: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044E",
+      dismiss: "\u0421\u043A\u0440\u044B\u0442\u044C",
+      renderError: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043E\u0442\u043E\u0431\u0440\u0430\u0437\u0438\u0442\u044C \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+      syncError: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043F\u043E\u0437\u0438\u0446\u0438\u044E \u0447\u0442\u0435\u043D\u0438\u044F. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+      noText: "\u041D\u0430 \u044D\u0442\u043E\u0439 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0435 \u043D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E\u0433\u043E \u0434\u043B\u044F \u0438\u0437\u0432\u043B\u0435\u0447\u0435\u043D\u0438\u044F \u0442\u0435\u043A\u0441\u0442\u0430",
+      failed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435. \u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+      markError: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0444\u0430\u0439\u043B \u0437\u0430\u043A\u043B\u0430\u0434\u043E\u043A \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+      refreshError: "\u0417\u0430\u043A\u043B\u0430\u0434\u043A\u0438 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u044B. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043F\u0430\u043D\u0435\u043B\u044C \u0437\u0430\u043D\u043E\u0432\u043E, \u0447\u0442\u043E\u0431\u044B \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0441\u043F\u0438\u0441\u043E\u043A.",
+      markListError: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044C \u0437\u0430\u043A\u043B\u0430\u0434\u043A\u0438. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0444\u0430\u0439\u043B \u0437\u0430\u043A\u043B\u0430\u0434\u043E\u043A \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+      markTarget: "{title} \xB7 {page}",
+      tab: "\u0427\u0442\u0435\u043D\u0438\u0435 \xB7 {path}"
+    }
+  };
+
+  // locale/pt.json
+  var pt_default = {
+    meta: {
+      title: "Ler juntos",
+      description: "Leia PDFs com a IA. Selecione um trecho para cit\xE1-lo, fazer uma pergunta ou traduzi-lo. Adicione marcadores para voltar \xE0s p\xE1ginas de interesse."
+    },
+    reader: {
+      reading: "Leitura",
+      intro: "Traduza e explore PDFs",
+      preview: "Ler PDF",
+      openError: "N\xE3o foi poss\xEDvel abrir. Verifique o arquivo.",
+      retry: "Tentar de novo",
+      returnReading: "Voltar \xE0 leitura",
+      locate: "Ver no PDF",
+      lost: "Trecho n\xE3o encontrado. Verifique o arquivo e a p\xE1gina.",
+      reveal: "Adicionado \xE0 conversa. Recolha o leitor para ver a conversa.",
+      prompt: "Traduza o texto a seguir para o portugu\xEAs:",
+      page: "P\xE1gina {page}",
+      pdfPage: "P\xE1gina {page} do PDF",
+      quote: "Citar",
+      translate: "Traduzir",
+      copy: "Copiar",
+      copied: "Copiado",
+      copyFailed: "N\xE3o foi poss\xEDvel copiar. Use {key} para copiar.",
+      insertFailed: "N\xE3o foi poss\xEDvel adicionar \xE0 conversa. Tente de novo ou copie a sele\xE7\xE3o.",
+      selection: "A\xE7\xF5es da sele\xE7\xE3o",
+      files: "PDFs do espa\xE7o de trabalho",
+      listFailed: "N\xE3o foi poss\xEDvel listar os arquivos do espa\xE7o de trabalho.",
+      searching: "Buscando PDFs\u2026",
+      none: "N\xE3o h\xE1 PDFs neste espa\xE7o de trabalho",
+      partialNone: "N\xE3o h\xE1 PDFs nas pastas acess\xEDveis",
+      hint: "Adicione um PDF ao espa\xE7o de trabalho e atualize a lista.",
+      noMatch: "Nenhum PDF encontrado",
+      clear: "Limpar busca",
+      refresh: "Atualizar lista de PDFs",
+      search: "Buscar arquivo ou pasta",
+      skipped: "Pastas que n\xE3o puderam ser lidas ({count})",
+      root: "Raiz do espa\xE7o de trabalho",
+      limit: "Mais de 64 MiB",
+      current: "Em leitura",
+      opening: "Abrindo\u2026",
+      cancelOpen: "Cancelar abertura",
+      range: "Digite uma p\xE1gina de 1 a {total}",
+      fitWidth: "Ajustar \xE0 largura",
+      fitPage: "P\xE1gina inteira",
+      zoom: "Zoom",
+      out: "Diminuir zoom",
+      into: "Aumentar zoom",
+      percent: "N\xEDvel de zoom",
+      untitled: "Cap\xEDtulo sem t\xEDtulo",
+      children: "Subcap\xEDtulos",
+      loadingOutline: "Carregando sum\xE1rio\u2026",
+      noOutline: "Sem sum\xE1rio incorporado",
+      add: "Adicionar marcador",
+      more: "Mais a\xE7\xF5es do marcador",
+      noMarks: "Sem marcadores",
+      title: "T\xEDtulo",
+      note: "Nota (opcional)",
+      noteLabel: "Nota do marcador",
+      save: "Salvar marcador",
+      edit: "Editar",
+      delete: "Excluir",
+      confirm: "Excluir marcador?",
+      close: "Fechar",
+      cancel: "Cancelar",
+      deleting: "Excluindo\u2026",
+      reader: "Leitor de PDF",
+      toolbar: "Controles de leitura",
+      pager: "Navega\xE7\xE3o por p\xE1ginas",
+      prev: "P\xE1gina anterior",
+      number: "N\xFAmero da p\xE1gina",
+      next: "Pr\xF3xima p\xE1gina",
+      tools: "Ferramentas de leitura",
+      switch: "Trocar PDF",
+      outline: "Sum\xE1rio",
+      marks: "Marcadores",
+      marked: "Esta p\xE1gina tem um marcador",
+      side: "Painel de leitura",
+      editMark: "Editar marcador",
+      closeSide: "Fechar painel",
+      paper: "P\xE1gina de leitura",
+      loading: "Carregando p\xE1gina\u2026",
+      printed: "P\xE1gina impressa {label}",
+      retryRender: "Exibir de novo",
+      retrySync: "Sincronizar de novo",
+      dismiss: "Dispensar",
+      renderError: "N\xE3o foi poss\xEDvel exibir esta p\xE1gina. Tente de novo.",
+      syncError: "A posi\xE7\xE3o de leitura n\xE3o foi sincronizada. Tente de novo.",
+      noText: "N\xE3o h\xE1 texto extra\xEDvel nesta p\xE1gina",
+      failed: "N\xE3o foi poss\xEDvel concluir a a\xE7\xE3o. Tente de novo.",
+      markError: "N\xE3o foi poss\xEDvel salvar as altera\xE7\xF5es. Verifique o arquivo de marcadores e tente de novo.",
+      refreshError: "Marcadores atualizados. Reabra o painel para atualizar a lista.",
+      markListError: "N\xE3o foi poss\xEDvel carregar os marcadores. Verifique o arquivo de marcadores e tente de novo.",
+      markTarget: "{title} \xB7 {page}",
+      tab: "Leitura \xB7 {path}"
     }
   };
 
@@ -26514,6 +27102,7 @@
               if (other.doc !== doc) await dispose(other.doc);
             }
           } else validPage(a.page ?? target.page, s.total);
+          if (!a.title?.trim() && m.t) a = { ...a, title: m.t("page", { page: a.page ?? target.page }), defaultTitle: true };
         }
         const result = await call("bookmark", { args: a, view: target, jobId });
         check();
@@ -27125,6 +27714,7 @@ canvas.hiddenCanvasElement{display:none!important}
 @container(max-width:335px){.rd .rd-bar button{min-width:26px;padding:4px}.rd input.rd-page{width:34px}}
 .rd-selection{position:absolute;z-index:2;visibility:hidden;user-select:none;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--dsw-alias-button-floating-fill,var(--bg));box-shadow:var(--shadow);width:max-content}
 .rd-selection .rd-row{gap:3px;justify-content:center}
+@container(max-width:360px){.rd-selection button{gap:3px;padding-inline:4px}}
 .rd-selection button+button{position:relative}
 .rd-selection button+button::before{content:"";position:absolute;left:-2px;top:50%;transform:translateY(-50%);height:16px;width:1px;background:var(--line)}
 .rd-selection [role=alert]{padding:3px 6px;font-size:12px;overflow-wrap:anywhere}
@@ -27187,7 +27777,7 @@ canvas.hiddenCanvasElement{display:none!important}
           onMouseDown: (e) => e.preventDefault()
         },
         h("div", { className: "rd-row" }, button(t("quote"), actions.quote, "quote"), button(t("translate"), actions.translate, "translate"), button(t("copy"), actions.copy, "copy")),
-        actions.message && h("div", { role: "alert" }, t(actions.message, { key: /Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318C" : "Ctrl+C" }))
+        actions.message && h("div", { role: "alert" }, t(actions.message, { key: "Ctrl+C / \u2318C" }))
       );
     }
     function PDFPicker({ m, path, choose }) {
@@ -27318,7 +27908,7 @@ canvas.hiddenCanvasElement{display:none!important}
     return function Reader({ sessionId }) {
       useLanguage?.();
       const m = model(sessionId), s = useSyncExternalStore(m.subscribe, m.snapshot), root = useRef(), box = useRef(), canvas = useRef(), sheet = useRef(), trigger = useRef(), jump = useRef(), aside = useRef(), menuBox = useRef(), menuTrigger = useRef(), painted = useRef(), zoomAnchor = useRef(null), pendingWheel = useRef(null), zoomHide = useRef(0);
-      const [frame, setFrame] = useState(null), [size, setSize] = useState([0, 0]), [narrow, setNarrow] = useState(false), [title, setTitle] = useState(""), [note, setNote] = useState(""), [editing, setEditing] = useState(null), [error, setError] = useState(""), [busy, setBusy] = useState(false), [menu, setMenu] = useState(null), [deleteTarget, setDeleteTarget] = useState(null), [renderError, setRenderError] = useState(""), [revision, setRevision] = useState(0), [rendering, setRendering] = useState(false), [zoomVisible, setZoomVisible] = useState(false), [zoomControlActive, setZoomControlActive] = useState(false), [zoomPageActive, setZoomPageActive] = useState(false);
+      const [frame, setFrame] = useState(null), [size, setSize] = useState([0, 0]), [narrow, setNarrow] = useState(false), [enteredTitle, setTitle] = useState(""), [note, setNote] = useState(""), [editing, setEditing] = useState(null), [error, setError] = useState(""), [busy, setBusy] = useState(false), [menu, setMenu] = useState(null), [deleteTarget, setDeleteTarget] = useState(null), [renderError, setRenderError] = useState(""), [revision, setRevision] = useState(0), [rendering, setRendering] = useState(false), [zoomVisible, setZoomVisible] = useState(false), [zoomControlActive, setZoomControlActive] = useState(false), [zoomPageActive, setZoomPageActive] = useState(false);
       const deleteInFlight = useRef(false);
       const [invalid, setInvalid] = useState(false), [fold, setFold] = useState(/* @__PURE__ */ new Set()), [toast, setToast] = useState(false);
       const addRef = useRef(), titleRef = useRef(), focusAfter = useRef(), saving = useRef(false);
@@ -27647,9 +28237,10 @@ canvas.hiddenCanvasElement{display:none!important}
       const marks = [...s.bookmarks || []].sort((a, b) => a.page - b.page);
       const marked = marks.some((b) => b.page === s.page);
       const label = (b) => b.defaultTitle ? b.title : t("markTarget", { title: b.title, page: t("page", { page: b.page }) });
+      const title = editing?.defaultTitle && !editing.id ? t("page", { page: editing.page }) : enteredTitle;
       const begin = (b) => {
         setEditing(b ? { ...b, path: s.path } : { page: s.page, path: s.path, defaultTitle: true });
-        setTitle(b ? b.title : t("page", { page: s.page }));
+        setTitle(b?.title || "");
         setNote(b?.note || "");
         setError("");
         dismissMenu(false);
@@ -27955,7 +28546,6 @@ canvas.hiddenCanvasElement{display:none!important}
       if (!Number.isSafeInteger(page) || page < 1 || typeof path !== "string") return false;
       const title = path.replaceAll("\\", "/");
       if (!/\.pdf$/i.test(title) || /^(?:\/|[a-z]:)|[\r\n]/i.test(title) || title.split("/").includes("..")) return false;
-      const prompt = model.t?.("prompt") ?? "\u7FFB\u8BD1\u4EE5\u4E0B\u6587\u5B57\uFF1A";
       const detail = model.t?.("page", { page }) ?? `\u7B2C ${page} \u9875`;
       const label = `${title.split("/").pop()} \xB7 ${detail}`;
       try {
@@ -27972,10 +28562,12 @@ ${text}`;
         };
         if (!translate) return quote();
         if (typeof inputActions?.insertText !== "function" || typeof inputActions.insertQuote !== "function") return false;
+        const { language, prompt } = model.translation?.() ?? {};
+        if (!language || !prompt) return false;
         const before = inputActions.captureInsertion();
         const at = before.end;
         const prefix = at ? "\n" + prompt : prompt;
-        const reuse = translationEnd?.prompt === prompt && sameCaret(translationEnd, before);
+        const reuse = translationEnd?.language === language && translationEnd.prompt === prompt && sameCaret(translationEnd, before);
         if (!reuse && !inputActions.insertText(prefix, { ...before, start: at })) return false;
         let accepted = false;
         try {
@@ -27985,7 +28577,7 @@ ${text}`;
           if (accepted) {
             translationEnd = void 0;
             try {
-              translationEnd = { ...inputActions.captureInsertion(), prompt };
+              translationEnd = { ...inputActions.captureInsertion(), language, prompt };
             } catch {
             }
           } else if (!reuse) {
@@ -28014,7 +28606,8 @@ ${text}`;
   GlobalWorkerOptions.workerSrc = "/ka-reading-worker";
   window.__ModuleLoader__.load({ id: "dsh-reading-together", factory(require2) {
     const { createElement: h, useState, useEffect, useLayoutEffect, useSyncExternalStore } = require2("react"), { ZoomControls, Modal, Button, Menu, Input, Tooltip, formatQuoteText } = require2("@deepseek-ai/dsh-client-ui-primitives/client"), models = /* @__PURE__ */ new Map();
-    let t, host;
+    const dictionaries = { zh: zh_default.reader, en: en_default.reader, ja: ja_default.reader, es: es_default.reader, fr: fr_default.reader, de: de_default.reader, ru: ru_default.reader, pt: pt_default.reader };
+    let t, host, locale;
     function model(sid) {
       if (models.has(sid)) return models.get(sid);
       const request = (action, data = {}, signal) => fetch("/ka-reading", { signal, method: "POST", headers: { "Content-Type": "application/json", "X-KA-Reading": "1" }, body: JSON.stringify({ sessionId: sid, action, ...data }) });
@@ -28059,6 +28652,12 @@ ${text}`;
       m.painted = paint.report;
       m.insertQuote = unavailableQuote;
       m.t = t;
+      m.translation = () => {
+        const language = locale.getSnapshot()?.active;
+        if (typeof language !== "string" || !/^[a-z]{2,8}(-[a-z0-9]{1,8})*$/i.test(language)) return;
+        const prompt = dictionaries[language]?.prompt || `Translate the following text into the language with BCP 47 tag "${language}":`;
+        return { language, prompt };
+      };
       m.sources = [];
       m.onQuoted = ({ raw, path, page, detail }) => {
         const source = { token: formatQuoteText(raw), path, page, detail, ...m.quoteSpot };
@@ -28081,7 +28680,8 @@ ${text}`;
     return { inject: ["locale", "slots", "sidebarRightTabs", "sidebarRight"], apply(ctx) {
       host = ctx.sidebarRight;
       const ns = "readingTogether";
-      ctx.effect(() => ctx.locale.register(ns, { zh: zh_default.reader, en: en_default.reader }));
+      locale = ctx.locale;
+      ctx.effect(() => locale.register(ns, dictionaries));
       t = ctx.locale.bind(ns);
       const useLanguage = () => useSyncExternalStore((fn) => ctx.locale.subscribe(fn), () => ctx.locale.getSnapshot());
       const key = "dsh-reading", kind = "reading", show = (sid) => ctx.sidebarRight.openTabIn(sid, kind), slot = (name, attrs, body) => ctx.effect(() => ctx.slots.inject(name, () => ctx.slots.register({ name, ...attrs }, body)));

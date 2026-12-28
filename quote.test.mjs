@@ -91,7 +91,7 @@ test('overlapping slots release independently and invalid selections never reach
 })
 
 function translationComposer() {
-  const reader = {}, events = []
+  const reader = {translation:()=>({language:'zh',prompt:'请将以下文字翻译成简体中文：'})}, events = []
   let caret = {start:0,end:3,draftRev:4}
   const actions = {
     captureInsertion:()=>({...caret}),
@@ -117,10 +117,10 @@ test('translation adds editable prompt once per unchanged group without replacin
   const {actions,events,translate}=translationComposer()
   assert.ok(translate())
   assert.ok(translate())
-  assert.deepEqual(events,[['\n翻译以下文字：',3,3],...Array(2).fill('甲/逻辑学.pdf · 第 10 页\n'+selection.text)])
+  assert.deepEqual(events,[['\n请将以下文字翻译成简体中文：',3,3],...Array(2).fill('甲/逻辑学.pdf · 第 10 页\n'+selection.text)])
   actions.insertText('补充',actions.captureInsertion())
   assert.ok(translate())
-  assert.equal(events.at(-2)[0],'\n翻译以下文字：')
+  assert.equal(events.at(-2)[0],'\n请将以下文字翻译成简体中文：')
 })
 
 test('translation removes only its own prompt on rejection or exception',()=>{
@@ -128,7 +128,7 @@ test('translation removes only its own prompt on rejection or exception',()=>{
     const {actions,events,translate}=translationComposer()
     actions.insertQuote=reject
     assert.equal(translate(),false)
-    assert.deepEqual(events,[['\n翻译以下文字：',3,3],['',3,3+'\n翻译以下文字：'.length]])
+    assert.deepEqual(events,[['\n请将以下文字翻译成简体中文：',3,3],['',3,3+'\n请将以下文字翻译成简体中文：'.length]])
   }
 })
 

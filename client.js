@@ -1,5 +1,11 @@
 import zh from './locale/zh.json' with {type:'json'}
 import en from './locale/en.json' with {type:'json'}
+import ja from './locale/ja.json' with {type:'json'}
+import es from './locale/es.json' with {type:'json'}
+import fr from './locale/fr.json' with {type:'json'}
+import de from './locale/de.json' with {type:'json'}
+import ru from './locale/ru.json' with {type:'json'}
+import pt from './locale/pt.json' with {type:'json'}
 import * as pdfjs from 'pdfjs-dist';
 import {createReaderModel} from './navigation.mjs';
 import {renderPDFPage,createPaintMonitor} from './page-render.mjs';
@@ -9,7 +15,8 @@ import {bindQuoteInput,unavailableQuote} from './quote.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc='/ka-reading-worker';
 window.__ModuleLoader__.load({id:'dsh-reading-together',factory(require){
  const {createElement:h,useState,useEffect,useLayoutEffect,useSyncExternalStore}=require('react'),{ZoomControls,Modal,Button,Menu,Input,Tooltip,formatQuoteText}=require('@deepseek-ai/dsh-client-ui-primitives/client'),models=new Map();
-let t,host;
+const dictionaries={zh:zh.reader,en:en.reader,ja:ja.reader,es:es.reader,fr:fr.reader,de:de.reader,ru:ru.reader,pt:pt.reader};
+let t,host,locale;
 function model(sid){
  if(models.has(sid))return models.get(sid);
  const request=(action,data={},signal)=>fetch('/ka-reading',{signal,method:'POST',headers:{'Content-Type':'application/json','X-KA-Reading':'1'},body:JSON.stringify({sessionId:sid,action,...data})});
@@ -32,6 +39,13 @@ function model(sid){
  m.painted=paint.report;
  m.insertQuote=unavailableQuote;
  m.t=t;
+ m.translation=()=>{
+  const language=locale.getSnapshot()?.active;
+  if(typeof language!=='string'||!/^[a-z]{2,8}(-[a-z0-9]{1,8})*$/i.test(language))return;
+  // A missing UI dictionary must not change the translation target.
+  const prompt=dictionaries[language]?.prompt||`Translate the following text into the language with BCP 47 tag "${language}":`;
+  return {language,prompt};
+ };
  m.sources=[];
  m.onQuoted=({raw,path,page,detail})=>{
   const source={token:formatQuoteText(raw),path,page,detail,...m.quoteSpot};
@@ -51,7 +65,8 @@ function model(sid){
 return {inject:['locale','slots','sidebarRightTabs','sidebarRight'],apply(ctx){
 host=ctx.sidebarRight;
 const ns='readingTogether';
-ctx.effect(()=>ctx.locale.register(ns,{zh:zh.reader,en:en.reader}));
+locale=ctx.locale;
+ctx.effect(()=>locale.register(ns,dictionaries));
 t=ctx.locale.bind(ns);
 const useLanguage=()=>useSyncExternalStore(fn=>ctx.locale.subscribe(fn),()=>ctx.locale.getSnapshot());
 const key='dsh-reading',kind='reading',show=sid=>ctx.sidebarRight.openTabIn(sid,kind),slot=(name,attrs,body)=>ctx.effect(()=>ctx.slots.inject(name,()=>ctx.slots.register({name,...attrs},body)));

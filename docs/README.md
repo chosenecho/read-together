@@ -10,7 +10,7 @@
 
 根目录的 `index.mjs` 注册服务端工具和上下文，`client.js` 接入阅读面板与对话。排查发言位置、迟到请求和书签存储时，按[架构设计](architecture.md)查找对应模块。选区、引用与翻译的交互见[界面规范](ui-design.md)。
 
-`locale/` 存放中英文文案，`icons/` 存放插件图标。[构建脚本](../build.mjs)生成客户端包，并从 PDF.js 复制 worker、许可和 `cmaps/` 字符映射表。
+`locale/` 存放 DSH 各内置语言的插件名称、介绍、阅读界面文案和翻译指令。语言范围见[产品需求](PRD.md#语言来源与范围)。`icons/` 存放插件图标。[构建脚本](../build.mjs)生成客户端包，并生成[不读取浏览器语言的 worker](architecture.md#语言服务)，从 PDF.js 复制许可和 `cmaps/` 字符映射表。
 
 ## 验证
 

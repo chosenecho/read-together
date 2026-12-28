@@ -39,6 +39,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
 @container(max-width:335px){.rd .rd-bar button{min-width:26px;padding:4px}.rd input.rd-page{width:34px}}
 .rd-selection{position:absolute;z-index:2;visibility:hidden;user-select:none;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--dsw-alias-button-floating-fill,var(--bg));box-shadow:var(--shadow);width:max-content}
 .rd-selection .rd-row{gap:3px;justify-content:center}
+@container(max-width:360px){.rd-selection button{gap:3px;padding-inline:4px}}
 .rd-selection button+button{position:relative}
 .rd-selection button+button::before{content:"";position:absolute;left:-2px;top:50%;transform:translateY(-50%);height:16px;width:1px;background:var(--line)}
 .rd-selection [role=alert]{padding:3px 6px;font-size:12px;overflow-wrap:anywhere}
@@ -95,7 +96,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
   return h('div',{ref:popup,className:'rd-selection',role:'group','aria-label':t('selection'),
    onMouseDown:e=>e.preventDefault()},
    h('div',{className:'rd-row'},button(t('quote'),actions.quote,'quote'),button(t('translate'),actions.translate,'translate'),button(t('copy'),actions.copy,'copy')),
-   actions.message&&h('div',{role:'alert'},t(actions.message,{key:/Mac|iPhone|iPad/.test(navigator.platform)?'⌘C':'Ctrl+C'})))
+   actions.message&&h('div',{role:'alert'},t(actions.message,{key:'Ctrl+C / ⌘C'})))
  }
  function PDFPicker({m,path,choose}){
   const [query,setQuery]=useState(''),[revision,refresh]=useState(0)
@@ -175,7 +176,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
  return function Reader({sessionId}){
   useLanguage?.()
   const m=model(sessionId),s=useSyncExternalStore(m.subscribe,m.snapshot),root=useRef(),box=useRef(),canvas=useRef(),sheet=useRef(),trigger=useRef(),jump=useRef(),aside=useRef(),menuBox=useRef(),menuTrigger=useRef(),painted=useRef(),zoomAnchor=useRef(null),pendingWheel=useRef(null),zoomHide=useRef(0)
-   const [frame,setFrame]=useState(null),[size,setSize]=useState([0,0]),[narrow,setNarrow]=useState(false),[title,setTitle]=useState(''),[note,setNote]=useState(''),[editing,setEditing]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[menu,setMenu]=useState(null),[deleteTarget,setDeleteTarget]=useState(null),[renderError,setRenderError]=useState(''),[revision,setRevision]=useState(0),[rendering,setRendering]=useState(false),[zoomVisible,setZoomVisible]=useState(false),[zoomControlActive,setZoomControlActive]=useState(false),[zoomPageActive,setZoomPageActive]=useState(false)
+   const [frame,setFrame]=useState(null),[size,setSize]=useState([0,0]),[narrow,setNarrow]=useState(false),[enteredTitle,setTitle]=useState(''),[note,setNote]=useState(''),[editing,setEditing]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[menu,setMenu]=useState(null),[deleteTarget,setDeleteTarget]=useState(null),[renderError,setRenderError]=useState(''),[revision,setRevision]=useState(0),[rendering,setRendering]=useState(false),[zoomVisible,setZoomVisible]=useState(false),[zoomControlActive,setZoomControlActive]=useState(false),[zoomPageActive,setZoomPageActive]=useState(false)
    const deleteInFlight=useRef(false)
   const [invalid,setInvalid]=useState(false),[fold,setFold]=useState(new Set()),[toast,setToast]=useState(false)
   const addRef=useRef(),titleRef=useRef(),focusAfter=useRef(),saving=useRef(false)
@@ -317,9 +318,10 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
   const marks=[...(s.bookmarks||[])].sort((a,b)=>a.page-b.page)
   const marked=marks.some(b=>b.page===s.page)
   const label=b=>b.defaultTitle?b.title:t('markTarget',{title:b.title,page:t('page',{page:b.page})})
+  const title=editing?.defaultTitle&&!editing.id?t('page',{page:editing.page}):enteredTitle
   const begin=b=>{
    setEditing(b?{...b,path:s.path}:{page:s.page,path:s.path,defaultTitle:true})
-   setTitle(b?b.title:t('page',{page:s.page}));setNote(b?.note||'');setError('')
+   setTitle(b?.title||'');setNote(b?.note||'');setError('')
    dismissMenu(false);m.set({panel:'save'})
   }
   if(s.panel==='bookmarks')side=h('div',null,

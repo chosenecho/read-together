@@ -405,6 +405,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
       target={path:other.path||a.path,total,version:other.version,page:a.page};
      }finally{if(other.doc!==doc)await dispose(other.doc)}
     }else validPage(a.page??target.page,s.total);
+    if(!a.title?.trim()&&m.t)a={...a,title:m.t('page',{page:a.page??target.page}),defaultTitle:true};
    }
    const result=await call('bookmark',{args:a,view:target,jobId});
    check();

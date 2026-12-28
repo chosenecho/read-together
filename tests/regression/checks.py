@@ -49,11 +49,17 @@ def verify_package(source, installed):
         if rel.parts[0] in ("tests", "testkit", ".github", ".regression") or (
                 rel.parts[0] != "node_modules" and path.name.endswith(".test.mjs")):
             raise ValueError(f"Test files leaked into package: {rel}")
-    zh, en = [catalog(json.loads((installed / f"locale/{lang}.json").read_text(encoding="utf8")))
-              for lang in ("zh", "en")]
-    different = [key for key in zh.keys() | en.keys() if zh.get(key) != en.get(key)]
-    if different or ".meta.title" not in zh or ".meta.description" not in zh:
-        raise ValueError(f"Locale keys or placeholders differ: {sorted(different)}")
+    # DSH 0.4.0-rc.1 built-ins. Check the expected set even if a file is missing from both trees.
+    for lang in ("en", "zh", "ja", "es", "fr", "de", "ru", "pt"):
+        path = f"locale/{lang}.json"
+        if exports.get("./" + path) != "./" + path or path not in pkg["files"]:
+            raise ValueError(f"Missing locale export or file: {path}")
+        keys = catalog(json.loads((installed / path).read_text(encoding="utf8")))
+        if lang == "en":
+            baseline = keys
+        different = [k for k in baseline.keys() | keys.keys() if baseline.get(k) != keys.get(k)]
+        if different or not {".meta.title", ".meta.description", ".reader.prompt"} <= keys.keys():
+            raise ValueError(f"{lang} locale keys or placeholders differ: {sorted(different)}")
     for required in ("LICENSE", "CHANGELOG.md", "pdf.worker.mjs", "PDFJS-LICENSE", "cmaps/LICENSE"):
         if not (installed / required).is_file():
             raise ValueError(f"Missing package file: {required}")
@@ -63,7 +69,13 @@ def verify_package(source, installed):
     if not any(name.endswith(".bcmap") for name in expected):
         raise ValueError("No packed mappings in pdfjs-dist")
     expected["PDFJS-LICENSE"] = hashlib.sha256((dist / "LICENSE").read_bytes()).hexdigest()
-    expected["pdf.worker.mjs"] = hashlib.sha256((dist / "build/pdf.worker.min.mjs").read_bytes()).hexdigest()
+    upstream = (dist / "build/pdf.worker.min.mjs").read_bytes()
+    probe = b'("object"==typeof navigator&&navigator.language||"C")'
+    worker = b"/* Read Together: fixed OpenJPEG locale. */\n" + upstream.replace(probe, b'"C"', 1)
+    expected["pdf.worker.mjs"] = hashlib.sha256(worker).hexdigest()
+    for name in ("bundle.js", "pdf.worker.mjs"):
+        if b"navigator.language" in (installed / name).read_bytes():
+            raise ValueError(f"Browser language lookup in {name}")
     actual = artifacts(installed, ("cmaps", "PDFJS-LICENSE", "pdf.worker.mjs"))
     if actual != expected:
         changed = sorted(k for k in actual.keys() | expected.keys() if actual.get(k) != expected.get(k))

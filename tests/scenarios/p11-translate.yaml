@@ -17,7 +17,7 @@ steps:
     expect:
       focused: true
       no_send: true
-      draft: 翻译以下文字：
+      draft: 请将以下文字翻译成简体中文：
       ui:
         - {text: selection.pdf · 第 1 页}
         - {role: textbox, name: 页码, value: 1}
@@ -32,8 +32,8 @@ steps:
   - send_draft: true
     expect:
       user_counts:
-        '翻译以下文字：': 1
-        '(?s)保留这个问题。\s*翻译以下文字：\s*>\s*selection\.pdf · 第 1 页\s*>\s*ALPHA.*?>\s*selection\.pdf · 第 1 页\s*>\s*BRAVO': 1
+        '请将以下文字翻译成简体中文：': 1
+        '(?s)保留这个问题。\s*请将以下文字翻译成简体中文：\s*>\s*selection\.pdf · 第 1 页\s*>\s*ALPHA.*?>\s*selection\.pdf · 第 1 页\s*>\s*BRAVO': 1
         'DISTANT|DELTA|SECOND|two BRAVO|BRAVO red': 0
       no_tools: true
   - do:
@@ -42,5 +42,5 @@ steps:
     expect:
       focused: true
       no_send: true
-      draft: 翻译以下文字：
+      draft: 请将以下文字翻译成简体中文：
       ui: [{text: selection.pdf · 第 1 页}]

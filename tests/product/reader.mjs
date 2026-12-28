@@ -96,9 +96,9 @@ export async function reader(t) {
   plugin.apply({
     effect:fn => fn(),
     locale:{
-      register(_, values) { strings = values },
-      bind:() => (key,args) => strings[config.language][key].replace(/\{(\w+)\}/g,(_,k) => args[k]),
-      getSnapshot:() => config.language
+      register(_, values) { strings = config.strings = structuredClone(values) },
+      bind:() => (key,args) => (strings[config.language]?.[key] ?? strings.en[key]).replace(/\{(\w+)\}/g,(_,k) => args[k]),
+      getSnapshot:() => ({active:config.language})
     },
     sidebarRightTabs:{register(tab) { config.tab = tab }},
     sidebarRight:{

@@ -13,7 +13,7 @@
     "locate": "Show in PDF",
     "lost": "Could not locate the passage. Check the file and page.",
     "reveal": "Added to chat. Collapse the reader to view it.",
-    "prompt": "Translate the following text:",
+    "prompt": "Translate the following text into English:",
     "page": "Page {page}",
     "pdfPage": "PDF page {page}",
     "quote": "Quote",

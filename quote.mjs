@@ -17,7 +17,6 @@ export function bindQuoteInput(model, inputActions) {
     if (!Number.isSafeInteger(page) || page < 1 || typeof path !== 'string') return false
     const title = path.replaceAll('\\', '/')
     if (!/\.pdf$/i.test(title) || /^(?:\/|[a-z]:)|[\r\n]/i.test(title) || title.split('/').includes('..')) return false
-    const prompt=model.t?.("prompt")??"翻译以下文字："
     const detail = model.t?.("page",{page})??`第 ${page} 页`
     const label = `${title.split('/').pop()} · ${detail}`
     try {
@@ -31,11 +30,13 @@ export function bindQuoteInput(model, inputActions) {
       }
       if (!translate) return quote()
       if (typeof inputActions?.insertText !== 'function' || typeof inputActions.insertQuote !== 'function') return false
+      const {language,prompt} = model.translation?.() ?? {}
+      if (!language || !prompt) return false
       const before = inputActions.captureInsertion()
       // Collapse the span so a selection in an existing draft is never replaced.
       const at = before.end
       const prefix = at ? '\n' + prompt : prompt
-      const reuse = translationEnd?.prompt===prompt && sameCaret(translationEnd,before)
+      const reuse = translationEnd?.language===language && translationEnd.prompt===prompt && sameCaret(translationEnd,before)
       if (!reuse && !inputActions.insertText(prefix, {...before,start:at})) return false
       let accepted = false
       try {
@@ -45,7 +46,7 @@ export function bindQuoteInput(model, inputActions) {
         if (accepted) {
           // A failure to capture the next caret must not invite duplicate insertion.
           translationEnd = undefined
-          try { translationEnd = {...inputActions.captureInsertion(),prompt} } catch {}
+          try { translationEnd = {...inputActions.captureInsertion(),language,prompt} } catch {}
         } else if (!reuse) {
           const end = at + prefix.length
           const written = {start:end,end,draftRev:before.draftRev+1}
