@@ -25,7 +25,7 @@
 
 [让 AI 安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-本仓 `dsh-reading-together` 版本为 [0.7.0](CHANGELOG.md)，仅支持 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1**，需要 Node.js 24 或更高版本。
+本仓 `dsh-reading-together` 版本为 [0.7.1](CHANGELOG.md)，仅支持 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1**，需要 Node.js 24 或更高版本。
 
 升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。升级后恢复启用状态并完整重启 DSH。核对版本，打开原 PDF，点一个已有书签，确认能回到预期页面。
 
