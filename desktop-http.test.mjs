@@ -327,10 +327,16 @@ test('invalid session roots fail before any PDF or bookmark file access', async 
   }
 })
 
-test('document preview keeps the PDF action regardless of host metadata', async t => {
+test('document preview slot mounts only for PDFs and forwards the absolute path unchanged', async t => {
   const r = await reader(t)
   const action = props => r.slot('sidebar.right.tab.document.actions', props).render()
-  const absolutePath = '/work/甲/book.pdf'
-  assert.equal(action({absolutePath}).props.absolutePath, absolutePath)
-  assert.equal(action({absolutePath, hostId: 'remote'}).props.absolutePath, absolutePath)
+  for (const absolutePath of ['/work/甲/book.pdf', '/work/甲/BOOK.PDF', '/work/甲/Book.PdF']) {
+    for (const extra of [{}, {hostId:'remote'}]) {
+      const entry = action({absolutePath, ...extra})
+      assert.ok(entry, absolutePath)
+      assert.equal(entry.props.absolutePath, absolutePath)
+    }
+  }
+  for (const absolutePath of ['/work/notes.txt', '/work/book.pdf.bak', '/work/bookpdf', ''])
+    assert.equal(action({absolutePath}), null, absolutePath)
 })

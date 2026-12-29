@@ -106,6 +106,8 @@ test('duplicate titles require an explicit id and preserve other bookmarks', asy
   const a = await bookmarkAction(ctx, 's', {action: 'bookmark_add', title: 'same'}, view)
   await bookmarkAction(ctx, 's', {action: 'bookmark_add', title: 'same'}, view)
   await assert.rejects(bookmarkAction(ctx, 's', {action: 'bookmark_remove', title: 'same'}, view), /同名/)
+  await assert.rejects(bookmarkAction(ctx, 's', {action: 'bookmark_open', title: 'same'}, view), /同名/)
+  assert.equal((await bookmarkAction(ctx, 's', {action: 'bookmark_open', id: a.bookmark.id}, view)).bookmark.page, 2)
   const untouched = await bookmarkAction(ctx, 's', {action: 'bookmark_remove'}, view)
   assert.equal(untouched.removed, false)
   assert.equal((await bookmarkAction(ctx, 's', {action: 'bookmark_list'}, view)).bookmarks.length, 2)
@@ -280,6 +282,7 @@ for(const pages of [4,1,0])test('same-path bookmark resolves against updated PDF
   await assert.rejects(pending,pages?/页/:/不存在/)
   assert.equal(m.doc(),doc)
   assert.equal(m.frame(),frame)
+  assert.deepEqual(m.frame(),{page:1,version:'pdf-v1'})
   assert.equal(m.snapshot().page,1)
  }
 })
@@ -302,7 +305,75 @@ test('malformed bookmark rows are not silently dropped by a later save',async()=
 })
 
 test('storage refuses additions without matching target bounds',async()=>{
- const {ctx,writes}=fixture({pdfs:['/work/book.pdf','/work/other.pdf']})
- await assert.rejects(bookmarkAction(ctx,'s',{action:'bookmark_add',path:'other.pdf',page:101},{path:'book.pdf',page:2,total:300}),/有效页码/)
- assert.equal(writes.length,0)
+  const {ctx,writes}=fixture({pdfs:['/work/book.pdf','/work/other.pdf']})
+  await assert.rejects(bookmarkAction(ctx,'s',{action:'bookmark_add',path:'other.pdf',page:101},{path:'book.pdf',page:2,total:300}),/有效页码/)
+  assert.equal(writes.length,0)
+})
+
+test('same-title bookmarks in different PDFs stay independent for open and removal',async()=>{
+  const {ctx,files}=fixture({pdfs:['/work/book.pdf','/work/other.pdf']})
+  const view={path:'book.pdf',page:2,total:3,version:'pdf-v1'}
+  const a=await bookmarkAction(ctx,'s',{action:'bookmark_add',title:'同名'},view)
+  const b=await bookmarkAction(ctx,'s',{action:'bookmark_add',path:'other.pdf',page:1,title:'同名'},{path:'other.pdf',total:3,version:'pdf-v1'})
+  assert.notEqual(a.bookmark.id,b.bookmark.id)
+  assert.equal((await bookmarkAction(ctx,'s',{action:'bookmark_open',path:'other.pdf',title:'同名'})).bookmark.id,b.bookmark.id)
+  assert.equal((await bookmarkAction(ctx,'s',{action:'bookmark_open',path:'book.pdf',title:'同名'})).bookmark.id,a.bookmark.id)
+  assert.equal((await bookmarkAction(ctx,'s',{action:'bookmark_remove',path:'book.pdf',title:'同名'})).removed,true)
+  assert.deepEqual((await bookmarkAction(ctx,'s',{action:'bookmark_list',path:'other.pdf'})).bookmarks.map(x=>x.id),[b.bookmark.id])
+  assert.deepEqual((await bookmarkAction(ctx,'s',{action:'bookmark_list',path:'book.pdf'})).bookmarks,[])
+  await assert.rejects(bookmarkAction(ctx,'s',{action:'bookmark_update',path:'book.pdf',id:b.bookmark.id,title:'越界'}),/没有找到/)
+  assert.equal((await bookmarkAction(ctx,'s',{action:'bookmark_list',path:'other.pdf'})).bookmarks[0].title,'同名')
+  assert.deepEqual(JSON.parse(files.get(BOOKMARK_FILE).text).map(x=>[x.path,x.page,x.title]),[['other.pdf',1,'同名']])
+})
+
+test('bookmark storage stays inside each session workspace and does not leak across workspaces',async()=>{
+  const ROOTS={a:'/work-a',b:'/work-b'},pdfs=new Map(),files=new Map(),writes=[]
+  for(const root of Object.values(ROOTS))pdfs.set(root+'/book.pdf',{version:'pdf-v1'})
+  const resolve=async(path,{cwd}={})=>String(path).startsWith('/')?path:(cwd??'')+'/'+path
+  const ctx={
+    workspaceFiles:{scopeOf:async sid=>sid==='a'?localScope(sid,ROOTS.a):sid==='b'?localScope(sid,ROOTS.b):null},
+    sessions:{get:id=>({id})},
+    fs:{
+      resolve,
+      contains:(root,target)=>target===root||target.startsWith(root+'/'),
+      stat:async path=>{
+        if(files.has(path)){const file=files.get(path);return {type:'file',version:file.version,size:Buffer.byteLength(file.text)}}
+        const pdf=pdfs.get(path)
+        return pdf&&{type:'file',version:pdf.version,size:16}
+      },
+      readBytes:async path=>{
+        const file=files.get(path)
+        if(!file)throw Object.assign(Error('not found'),{code:'FS_NOT_FOUND'})
+        return Buffer.from(file.text,'utf8')
+      },
+      writeText:async(path,text,intent)=>{
+        writes.push(path)
+        const old=files.get(path)
+        if(intent.kind==='createIfAbsent'?!!old:old?.version!==intent.version)throw Error('conflict')
+        const version='v'+writes.length
+        files.set(path,{text,version})
+        return {version}
+      },
+    },
+  }
+  const view={path:'book.pdf',page:2,total:3,version:'pdf-v1'}
+  const a=await bookmarkAction(ctx,'a',{action:'bookmark_add',title:'甲的书签'},view)
+  const b=await bookmarkAction(ctx,'b',{action:'bookmark_add',title:'乙的书签'},view)
+  assert.deepEqual([a.path,b.path],['book.pdf','book.pdf'])
+  assert.notEqual(a.bookmark.id,b.bookmark.id)
+  assert.deepEqual([...files.keys()].sort(),[ROOTS.a+'/.dsh-reading-bookmarks.json',ROOTS.b+'/.dsh-reading-bookmarks.json'])
+  assert.deepEqual(JSON.parse(files.get(ROOTS.a+'/.dsh-reading-bookmarks.json').text).map(x=>x.title),['甲的书签'])
+  assert.deepEqual(JSON.parse(files.get(ROOTS.b+'/.dsh-reading-bookmarks.json').text).map(x=>x.title),['乙的书签'])
+  assert.deepEqual((await bookmarkAction(ctx,'a',{action:'bookmark_list'},view)).bookmarks.map(x=>x.title),['甲的书签'])
+  assert.deepEqual((await bookmarkAction(ctx,'b',{action:'bookmark_list'},view)).bookmarks.map(x=>x.title),['乙的书签'])
+  for(const args of [
+    {action:'bookmark_list',path:ROOTS.b+'/book.pdf'},
+    {action:'bookmark_remove',path:ROOTS.b+'/book.pdf',id:b.bookmark.id},
+    {action:'bookmark_update',path:ROOTS.b+'/book.pdf',id:b.bookmark.id,title:'越界'},
+    {action:'bookmark_add',path:ROOTS.b+'/book.pdf',page:1,title:'越界'},
+  ]){
+    await assert.rejects(bookmarkAction(ctx,'a',args,{path:ROOTS.b+'/book.pdf',page:1,total:3,version:'pdf-v1'}),/PDF 必须位于当前工作区/,JSON.stringify(args))
+  }
+  await assert.rejects(bookmarkAction(ctx,'missing',{action:'bookmark_list',path:'book.pdf'}),/PDF/)
+  assert.equal(JSON.parse(files.get(ROOTS.b+'/.dsh-reading-bookmarks.json').text).length,1)
 })

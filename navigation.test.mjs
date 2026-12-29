@@ -181,6 +181,8 @@ test('a page turn publishes only after its render succeeds, and failure keeps th
   assert.equal(m.snapshot().page, 1)
   assert.equal(m.snapshot().pagePending, true)
   assert.equal(m.frame(), firstFrame)
+  assert.equal(m.frame().page, 1)
+  assert.equal(m.frame().marker, 1)
   release()
   await turning
   assert.equal(m.snapshot().page, 2)
@@ -190,6 +192,8 @@ test('a page turn publishes only after its render succeeds, and failure keeps th
   assert.equal(m.snapshot().page, 2)
   assert.equal(m.snapshot().pagePending, false)
   assert.equal(m.frame(), secondFrame)
+  assert.equal(m.frame().page, 2)
+  assert.equal(m.frame().marker, 2)
 })
 
 test('a late render of the old document cannot overwrite a newly opened document', async () => {
@@ -805,9 +809,10 @@ test('sync failure on a document switch retains the old frame and position',asyn
  const {m}=setup({call:async(a,d)=>{if(d.path==='b.pdf')throw Error('offline')},render:async({page})=>({page})})
  await m.open('a.pdf',undefined,3)
  const doc=m.doc(),frame=m.frame()
- await assert.rejects(m.open('b.pdf'),/同步失败/)
- assert.deepEqual([m.snapshot().path,m.snapshot().page,doc.destroyCount],['a.pdf',3,0])
- assert.equal(m.frame(),frame)
+  await assert.rejects(m.open('b.pdf'),/同步失败/)
+  assert.deepEqual([m.snapshot().path,m.snapshot().page,doc.destroyCount],['a.pdf',3,0])
+  assert.equal(m.frame(),frame)
+  assert.deepEqual(m.frame(),{page:3})
 })
 
 test('late AI render cannot replace a manual page or commit after cancellation',async()=>{

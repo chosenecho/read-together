@@ -828,6 +828,113 @@ test('P24 changing panel width closes overlay only on successful outline and boo
   assert.equal(r.writes.length,1)
 })
 
+test('P25 preview action appears only for PDFs, opens the reading tab and retries after failure',async t => {
+  const r = await reader(t)
+  for (const absolutePath of ['/work/notes.txt','/work/book.pdf.bak','/work/bookpdf','']) {
+    const entry = r.slot('sidebar.right.tab.document.actions',{absolutePath}).render()
+    assert.equal(entry,null,absolutePath)
+  }
+  const upper='上/大写.PDF'
+  r.files.set(upper,2)
+  const upperEntry=r.slot('sidebar.right.tab.document.actions',{absolutePath:'/work/'+upper,hostId:'remote'}).render()
+  assert.ok(upperEntry)
+  const upperPreview=mount(t,upperEntry.type,upperEntry.props)
+  await click(upperPreview.button('阅读'))
+  await settle()
+  upperPreview.render()
+  assert.ok(upperPreview.button('阅读'))
+  assert.deepEqual(r.shown,[['main','reading']])
+  assert.deepEqual(position(r.m),visible(upper,1))
+  const missing = '缺/book.pdf'
+  const entry = r.slot('sidebar.right.tab.document.actions',{absolutePath:'/work/'+missing,hostId:'remote'}).render()
+  const preview = mount(t,entry.type,entry.props)
+  await click(preview.button('阅读'))
+  preview.render()
+  assert.deepEqual(r.shown,[['main','reading']])
+  assert.deepEqual(position(r.m),visible(upper,1))
+  assert.equal(preview.named('重试').props.title,'重试')
+  r.files.set(missing,3)
+  await click(preview.named('重试'))
+  await settle()
+  preview.render()
+  assert.ok(preview.button('阅读'))
+  assert.deepEqual(r.shown,[['main','reading'],['main','reading']])
+  assert.deepEqual(position(r.m),visible(missing,1))
+  assert.deepEqual(r.requests.filter(x=>x.action==='load').map(x=>x.path),['/work/'+upper,'/work/'+missing,'/work/'+missing])
+  assert.deepEqual(r.requests.filter(x=>x.action==='view').map(x=>[x.path,x.page]),[[upper,1],[missing,1]])
+})
+
+test('P26 bookmark panel reloads per PDF, keeps marks scoped and updates the active marker on open',async t => {
+  const r = await reader(t)
+  const {m,ui} = r
+  await m.open(A,undefined,5)
+  r.insert('a')()
+  await m.run({action:'bookmark_add',title:'甲书签'},m.snapshot())
+  await m.open(B,undefined,2)
+  assert.equal(ui.named('书签').props['data-marked'],false)
+  click(ui.named('书签'))
+  await settle()
+  assert.match(content(ui.render()),/暂无书签/)
+  assert.deepEqual(ui.all(n=>n.props['data-mark']),[])
+  await m.run({action:'bookmark_add',title:'乙书签'},m.snapshot())
+  assert.deepEqual(ui.all(n=>n.props['data-mark']).map(content),['乙书签 · 第 2 页'])
+  assert.equal(ui.named('书签').props['data-marked'],true)
+  await m.open(A,undefined,10)
+  assert.equal(ui.named('书签').props['data-marked'],false)
+  click(ui.named('书签'))
+  await settle()
+  assert.deepEqual(ui.all(n=>n.props['data-mark']).map(content),['甲书签 · 第 5 页'])
+  assert.equal(ui.named('书签').props['data-marked'],false)
+  await click(ui.named('甲书签 · 第 5 页'))
+  await settle()
+  assert.deepEqual(position(m),visible(A,5))
+  assert.equal(ui.named('书签').props['data-marked'],true)
+  assert.equal(ui.named('甲书签 · 第 5 页').props['aria-current'],'page')
+  assert.equal(m.snapshot().panel,'bookmarks')
+  assert.deepEqual(r.saved().map(x=>[x.path,x.page,x.title]),[[A,5,'甲书签'],[B,2,'乙书签']])
+})
+
+test('R03 pages keeps the painted frame, sync state and message positions on success and extraction failure',async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,10)
+  r.insert('speech')()
+  await r.m.locate(30)
+  const draws=r.draws.length
+  const state=()=>{
+    const s=r.m.snapshot(),f=r.m.frame()
+    return {path:s.path,page:s.page,total:s.total,version:s.version,visible:s.visible,
+      zoom:s.zoom,fit:s.fit,viewRevision:s.viewRevision,
+      framePage:f.page,framePath:f.doc.path,frameDoc:f.doc===r.m.doc()}
+  }
+  const original=state()
+  assert.deepEqual({path:original.path,page:original.page,framePage:original.framePage,framePath:original.framePath},
+    {path:A,page:30,framePage:30,framePath:A})
+  const views=()=>r.requests.filter(x=>x.action==='view').length
+  const syncs=views()
+  for (const [args,page] of [
+    [{action:'pages'},10],[{action:'pages',relative:-1},9],
+    [{action:'pages',page:42},42],[{action:'pages',page:12,messageIndex:1},12],
+  ]) {
+    assert.deepEqual(await r.execute(args),{path:A,page,text:A+'#'+page})
+    assert.deepEqual(state(),original)
+    assert.equal(r.draws.length,draws)
+    assert.equal(views(),syncs)
+    assert.deepEqual(positions(r),[{path:A,page:10}])
+  }
+  r.extract=()=>{throw Error('private extraction failure')}
+  const failed=await r.execute({action:'pages',relative:1})
+  assert.equal(failed.error,'private extraction failure')
+  assert.equal(failed.text,undefined)
+  assert.deepEqual(state(),original)
+  assert.equal(r.draws.length,draws)
+  assert.equal(views(),syncs)
+  assert.deepEqual(positions(r),[{path:A,page:10}])
+  r.extract=undefined
+  assert.deepEqual(await r.execute({action:'pages'}),{path:A,page:10,text:A+'#10'})
+  assert.deepEqual(state(),original)
+  assert.equal(r.m.snapshot().page,30)
+})
+
 // Pause one transport boundary without changing the payload or tool order.
 function holdRequest(action,afterResponse=false) {
   const fetch = globalThis.fetch, held = Promise.withResolvers(), resume = Promise.withResolvers()
