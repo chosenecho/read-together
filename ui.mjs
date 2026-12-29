@@ -2,7 +2,7 @@ import zh from './locale/zh.json' with {type:'json'}
 import {bindSelection,followSelection} from './selection-ui.mjs'
 import {makePanels,layerCSS} from './page-layer.mjs'
 import {renderPDFPage} from './page-render.mjs'
-import {steppedZoom,captureZoomAnchor,restoreZoomAnchor,wheelZoom} from './view-controls.mjs'
+import {steppedZoom,captureZoomAnchor,restoreZoomAnchor,wheelZoom,createWheelTurn} from './view-controls.mjs'
 export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitives={}){
  const {Layer}=makePanels(React,TextLayer)
  const {createElement:h,useEffect,useRef,useState,useSyncExternalStore}=React
@@ -177,6 +177,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
   useLanguage?.()
   const m=model(sessionId),s=useSyncExternalStore(m.subscribe,m.snapshot),root=useRef(),box=useRef(),canvas=useRef(),sheet=useRef(),trigger=useRef(),jump=useRef(),aside=useRef(),menuBox=useRef(),menuTrigger=useRef(),painted=useRef(),zoomAnchor=useRef(null),pendingWheel=useRef(null),zoomHide=useRef(0)
    const [frame,setFrame]=useState(null),[size,setSize]=useState([0,0]),[narrow,setNarrow]=useState(false),[enteredTitle,setTitle]=useState(''),[note,setNote]=useState(''),[editing,setEditing]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[menu,setMenu]=useState(null),[deleteTarget,setDeleteTarget]=useState(null),[renderError,setRenderError]=useState(''),[revision,setRevision]=useState(0),[rendering,setRendering]=useState(false),[zoomVisible,setZoomVisible]=useState(false),[zoomControlActive,setZoomControlActive]=useState(false),[zoomPageActive,setZoomPageActive]=useState(false)
+  const [previewZoom,setPreviewZoom]=useState(null)
    const deleteInFlight=useRef(false)
   const [invalid,setInvalid]=useState(false),[fold,setFold]=useState(new Set()),[toast,setToast]=useState(false)
   const addRef=useRef(),titleRef=useRef(),focusAfter=useRef(),saving=useRef(false)
@@ -265,18 +266,100 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
   },[s.panel,s.bookmarks,deleteTarget])
   useEffect(()=>{if(s.path&&s.visible)void bookmarks().catch(()=>{})},[s.path,s.visible])
   useEffect(()=>{setFold(new Set());setEditing(null);setError('');setMenu(null);setDeleteTarget(null);deleteInFlight.current=false},[s.path])
-  useEffect(()=>{if(!s.total)return;setZoomVisible(true);clearTimeout(zoomHide.current);zoomHide.current=setTimeout(()=>{zoomHide.current=0;setZoomVisible(false)},900);return()=>clearTimeout(zoomHide.current)},[s.path,s.zoom,s.fit])
-  // Paint frames prepared by the navigation model. Zoom and layout changes
-  // use the same renderer without changing the current page.
+  useEffect(()=>{
+   if(!s.total)return
+   setZoomVisible(true)
+   if(previewZoom===null)zoomHide.current=setTimeout(()=>setZoomVisible(false),900)
+   return()=>clearTimeout(zoomHide.current)
+  },[s.path,s.zoom,s.fit,previewZoom])
+  const cancelPreview=()=>{
+   const pending=pendingWheel.current
+   if(!pending)return
+   clearTimeout(pending.timer)
+   pendingWheel.current=null
+   const c=canvas.current,base=painted.current
+   if(c&&base){
+    c.style.width=base.width+'px';c.style.height=base.height+'px'
+    if(box.current)restoreZoomAnchor(box.current,c,pending.anchor)
+   }
+   setPreviewZoom(null)
+  }
+  useEffect(()=>{cancelPreview()},[m,s.viewRevision,s.visible,s.pagePending,s.loading])
+  useEffect(()=>{
+   const el=box.current
+   if(!el)return
+   const turn=createWheelTurn()
+   const wheel=e=>{
+    const now=m.snapshot()
+    if(!e.ctrlKey){
+     const direction=turn(e,el,now)
+     if(direction)void work(()=>locate(now.page+direction,{source:'wheel'}))
+     return
+    }
+    if(!now.visible||!now.total||e.defaultPrevented)return
+    e.preventDefault();e.stopPropagation()
+    const base=painted.current,c=canvas.current
+    if(now.loading||now.pagePending||!c||!base||base.doc!==m.doc()||base.page!==now.page)return
+    const previous=pendingWheel.current
+    const current=previous?.zoom??(now.fit==='actual'?now.zoom:base.scale)
+    const zoom=wheelZoom(current,e.deltaY,e.deltaMode,el.clientHeight||1)
+    const target=captureTarget(e.clientX,e.clientY)
+    if(!target)return
+    clearTimeout(previous?.timer)
+    clearTimeout(zoomHide.current)
+    c.style.width=base.width*zoom/base.scale+'px'
+    c.style.height=base.height*zoom/base.scale+'px'
+    restoreZoomAnchor(el,c,target.anchor)
+    setPreviewZoom(zoom);setZoomVisible(true)
+    const timer=setTimeout(()=>{
+     const latest=m.snapshot()
+     if(latest.viewRevision!==now.viewRevision||latest.pagePending||latest.loading||!latest.visible)return cancelPreview()
+     pendingWheel.current=null
+     zoomAnchor.current=target
+     // Paint and sync already report their own retry states. A superseded
+     // paint also rejects this promise, but needs no additional notification.
+     void m.view({zoom}).catch(()=>{})
+    },150)
+    pendingWheel.current={zoom,timer,anchor:target.anchor}
+   }
+   el.addEventListener('wheel',wheel,{passive:false})
+   return()=>{el.removeEventListener('wheel',wheel);cancelPreview()}
+  },[m])
+  // The old sharp canvas is scaled in place during a zoom gesture. Render only
+  // at the gesture boundary; cancellation must never replace a newer preview.
   useEffect(()=>{const doc=m.doc(),el=box.current,c=canvas.current;if(!s.visible||!doc||!el||!c||!size[0]||!size[1])return
    const before=painted.current,same=before?.doc===doc&&before.page===s.page,anchor={left:el.scrollLeft,top:el.scrollTop,width:before?.width||1,height:before?.height||1}
-   function paint(next){const width=next.viewport.width,height=next.viewport.height;c.width=next.canvas.width;c.height=next.canvas.height;c.style.width=width+'px';c.style.height=height+'px';c.getContext('2d').drawImage(next.canvas,0,0);painted.current={doc,page:next.page,width,height,scale:next.viewport.scale};setFrame({doc,viewRevision:s.viewRevision,page:next.page,view:next.viewport,pdfPage:next.pdfPage});const wanted=zoomAnchor.current;if(same&&wanted?.doc===doc&&wanted.page===next.page){restoreZoomAnchor(el,c,wanted.anchor);zoomAnchor.current=null}else if(same){el.scrollLeft=anchor.left*width/anchor.width;el.scrollTop=anchor.top*height/anchor.height}else{if(wanted)zoomAnchor.current=null;el.scrollLeft=0;el.scrollTop=0}setRendering(false);setRenderError('');m.painted?.(s.viewRevision)}
    const prepared=m.frame?.()
-   if(prepared&&prepared.doc===doc&&prepared.page===s.page&&prepared.zoom===s.zoom&&prepared.fit===s.fit&&prepared.width===size[0]&&prepared.height===size[1]&&prepared.narrow===narrow){try{paint(prepared)}catch(e){setRenderError(e.message);m.painted?.(s.viewRevision,e)}return}
-   if(!size[0])return
+   function paint(next){
+    if(pendingWheel.current||m.snapshot().viewRevision!==s.viewRevision)return
+    const {width,height,scale}=next.viewport
+    c.width=next.canvas.width;c.height=next.canvas.height
+    c.style.width=width+'px';c.style.height=height+'px'
+    c.getContext('2d').drawImage(next.canvas,0,0)
+    painted.current={doc,page:next.page,width,height,scale}
+    setFrame({doc,viewRevision:s.viewRevision,page:next.page,view:next.viewport,pdfPage:next.pdfPage})
+    const wanted=zoomAnchor.current
+    zoomAnchor.current=null
+    if(same&&wanted?.doc===doc&&wanted.page===next.page)restoreZoomAnchor(el,c,wanted.anchor)
+    else if(same){el.scrollLeft=anchor.left*width/anchor.width;el.scrollTop=anchor.top*height/anchor.height}
+    else{
+     el.scrollLeft=0
+     el.scrollTop=prepared?.wheelBottom&&prepared.doc===doc&&prepared.page===next.page?el.scrollHeight:0
+    }
+    setPreviewZoom(null);setRendering(false);setRenderError('');m.painted?.(s.viewRevision)
+   }
+   function failed(error){
+    if(pendingWheel.current||m.snapshot().viewRevision!==s.viewRevision)return
+    zoomAnchor.current=null;setPreviewZoom(null);setRenderError(error.message||String(error));setRendering(false)
+    m.painted?.(s.viewRevision,error)
+   }
+   if(prepared&&prepared.doc===doc&&prepared.page===s.page&&prepared.zoom===s.zoom&&prepared.fit===s.fit&&prepared.width===size[0]&&prepared.height===size[1]&&prepared.narrow===narrow){try{paint(prepared)}catch(e){failed(e)}return}
    const controller=new AbortController()
-   setRendering(true);setRenderError('')
-   void renderPDFPage({doc,page:s.page,zoom:s.zoom,fit:s.fit,width:size[0],height:size[1],narrow,signal:controller.signal}).then(next=>{if(!controller.signal.aborted)paint(next)}).catch(e=>{if(!controller.signal.aborted&&e.name!=='RenderingCancelledException'&&e.name!=='AbortError'){zoomAnchor.current=null;setRenderError(e.message||String(e));setRendering(false);m.painted?.(s.viewRevision,e)}})
+   setRendering(!same)
+   setRenderError('')
+   void renderPDFPage({doc,page:s.page,zoom:s.zoom,fit:s.fit,width:size[0],height:size[1],narrow,signal:controller.signal})
+    .then(next=>{if(!controller.signal.aborted)paint(next)})
+    .catch(e=>{if(!controller.signal.aborted)failed(e)})
    return()=>controller.abort()
   },[s.viewRevision,s.visible,s.path,s.version,s.page,s.zoom,s.fit,m.doc(),size[0],size[1],narrow,revision])
   const resetPage=()=>{jump.current.value=m.snapshot().page;setInvalid(false)}
@@ -286,7 +369,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
    if(!/^\d+$/.test(raw)||n<1||n>s.total){setInvalid(true);jump.current.select();return}
    setInvalid(false);void work(()=>locate(n,{source:'page-input'}))
   }
-  const logicalZoom=s.fit==='actual'?s.zoom:(frame?.view?.scale||1)
+  const logicalZoom=previewZoom??(s.fit==='actual'?s.zoom:(frame?.view?.scale||1))
   const centerPoint=()=>{const r=box.current?.getBoundingClientRect();return r?{clientX:r.left+r.width/2,clientY:r.top+r.height/2}:null}
   const captureTarget=(clientX,clientY)=>{const now=m.snapshot(),el=box.current,page=canvas.current,doc=m.doc();if(!now.total||!el||!page||!doc)return null;return {doc,page:now.page,anchor:captureZoomAnchor(el,page,clientX,clientY)}}
   const changeView=(options,point)=>{setZoomVisible(true);if(point){const target=captureTarget(point.clientX,point.clientY);if(target)zoomAnchor.current=target}return work(()=>m.view(options))}
@@ -296,7 +379,7 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
    h(ZoomControls,{key:'zoom',className:'rd-doc-zoom',zoom:logicalZoom,fit:{label:t('fitWidth'),selected:s.fit==='width',onSelect:()=>void fitView('width')},labels:{controls:t('zoom'),out:t('out'),into:t('into'),menu:t('percent'),value:value=>Math.round(value)+'%'},visible:zoomVisible||zoomControlActive||zoomPageActive,onZoom:value=>void changeZoom(value),onActiveChange:setZoomControlActive}),
    h('button',{key:'page',type:'button',className:'rd-fit-page',title:t('fitPage'),'aria-label':t('fitPage'),'aria-pressed':s.fit==='page','data-visible':zoomVisible||zoomControlActive||zoomPageActive||undefined,disabled:!s.total,onClick:()=>void fitView('page'),onPointerEnter:()=>setZoomPageActive(true),onPointerLeave:e=>{if(document.activeElement!==e.currentTarget)setZoomPageActive(false)},onFocus:()=>setZoomPageActive(true),onBlur:()=>setZoomPageActive(false)},icon('fit')),
   ]:null
-  const selection=frame&&frame.doc===m.doc()&&frame.page===s.page&&frame.viewRevision===s.viewRevision&&
+  const selection=previewZoom===null&&frame&&frame.doc===m.doc()&&frame.page===s.page&&frame.viewRevision===s.viewRevision&&
    s.visible&&!s.loading&&!s.pagePending&&!rendering&&!renderError&&!(overlay&&s.panel)&&
    h(SelectionActions,{key:sessionId,box,m,frame,button,zoomVisible:zoomVisible||zoomControlActive||zoomPageActive})
   const activeChapter=s.panel==='outline'?m.activeChapter():null
@@ -379,7 +462,6 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
    if(zoomIn||zoomOut||reset){e.preventDefault();void (reset?changeZoom(1):changeZoom(steppedZoom(logicalZoom,zoomOut?-1:1)));return}
    if(modifier||e.shiftKey)return
    const actions={ArrowLeft:()=>locate(Math.max(1,s.page-1),{source:'keyboard'}),PageUp:()=>locate(Math.max(1,s.page-1),{source:'keyboard'}),ArrowRight:()=>locate(Math.min(s.total,s.page+1),{source:'keyboard'}),PageDown:()=>locate(Math.min(s.total,s.page+1),{source:'keyboard'}),Home:()=>locate(1,{source:'keyboard'}),End:()=>locate(s.total,{source:'keyboard'})};if(actions[e.key]){e.preventDefault();void work(actions[e.key])}}
-  useEffect(()=>{const el=box.current;if(!el)return;let frame=0;const wheel=e=>{if(!e.ctrlKey)return;const now=m.snapshot();if(!now.visible||!now.total)return;let pending=pendingWheel.current;const current=pending?.zoom??(now.fit==='actual'?now.zoom:painted.current?.scale||1);const point=pending?.point??captureTarget(e.clientX,e.clientY);if(!point)return;e.preventDefault();e.stopPropagation();const zoom=wheelZoom(current,e.deltaY,e.deltaMode,el.clientHeight||1);if(pending){pending.zoom=zoom}else{pending=pendingWheel.current={zoom,point};const anchor=zoomAnchor.current;if(!anchor||anchor.doc!==point.doc||anchor.page!==point.page)zoomAnchor.current=point}setZoomVisible(true);if(!frame)frame=requestAnimationFrame(()=>{frame=0;const next=pendingWheel.current;pendingWheel.current=null;if(next)void changeView({zoom:next.zoom})})};el.addEventListener('wheel',wheel,{passive:false});return()=>{el.removeEventListener('wheel',wheel);if(frame)cancelAnimationFrame(frame);pendingWheel.current=null}},[m])
   const syncFailed=typeof s.syncStatus==='string'?/error|fail|失败|未同步/i.test(s.syncStatus):s.syncStatus?.error||s.syncStatus?.status==='error'
   const deleteModal=deleteTarget&&Modal&&Button?h(Modal,{open:true,title:t('confirm'),closeLabel:t('close'),onClose:closeDeleteConfirm,
    footer:h('div',{style:{display:'flex',gap:8}},
@@ -413,9 +495,12 @@ export function createReaderUI(React,ZoomControls,model,show,TextLayer,primitive
     side&&h('aside',{ref:aside,className:'rd-side','aria-label':t('side'),role:overlay?'dialog':undefined,'aria-modal':overlay||undefined},
      h('header',{className:'rd-row'},h('h3',null,t(({open:'files',outline:'outline',bookmarks:'marks',save:editing?.id?'editMark':'add'})[s.panel])),button(t('closeSide'),hide,'close')),
      error&&!deleteTarget&&h('p',{className:'rd-error',role:'alert'},t(error)),side),
-    h('div',{ref:box,className:'rd-paper',tabIndex:0,'aria-label':t('paper'),'aria-busy':!!s.loading||s.pagePending||rendering,onPointerDown:e=>{if(!e.target.closest('input,textarea,select,button,summary,[contenteditable]:not([contenteditable=false])'))e.currentTarget.focus({preventScroll:true})},onPointerMove:e=>{const r=e.currentTarget.getBoundingClientRect();const near=r.bottom-e.clientY<=128;if(near){clearTimeout(zoomHide.current);setZoomVisible(true)}else setZoomVisible(false)},onPointerLeave:()=>{clearTimeout(zoomHide.current);zoomHide.current=setTimeout(()=>setZoomVisible(false),400)}},s.total?h('div',{ref:sheet,className:'rd-sheet'},
+    h('div',{ref:box,className:'rd-paper',tabIndex:0,'aria-label':t('paper'),'aria-busy':!!s.loading||s.pagePending||rendering,
+     onPointerDown:e=>{if(!e.target.closest('input,textarea,select,button,summary,[contenteditable]:not([contenteditable=false])'))e.currentTarget.focus({preventScroll:true})},
+     onPointerMove:e=>{if(previewZoom!==null||pendingWheel.current)return;const near=e.currentTarget.getBoundingClientRect().bottom-e.clientY<=128;if(near)clearTimeout(zoomHide.current);setZoomVisible(near)},
+     onPointerLeave:()=>{if(previewZoom!==null)return;clearTimeout(zoomHide.current);zoomHide.current=setTimeout(()=>setZoomVisible(false),400)}},s.total?h('div',{ref:sheet,className:'rd-sheet'},
      h('canvas',{ref:canvas,role:'img','aria-label':t('pdfPage',{page:s.page})}),
-     frame&&frame.doc===m.doc()&&frame.page===s.page&&h(Layer,{key:s.path+s.page,m,s,frame}),
+     previewZoom===null&&frame&&frame.doc===m.doc()&&frame.page===s.page&&h(Layer,{key:s.path+s.page,m,s,frame}),
      spots?.map((r,i)=>h('span',{key:s.spot.stamp+'-'+i,className:'rd-spot','aria-hidden':true,style:{left:r.x*100+'%',top:r.y*100+'%',width:r.w*100+'%',height:r.h*100+'%'}}))):
      h('div',{className:'rd-empty'},picker)),
     selection,h('div',{className:'rd-zoom-float'},zoomControls)),

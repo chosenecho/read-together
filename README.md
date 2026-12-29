@@ -25,7 +25,7 @@
 
 [让 AI 安装](https://github.com/ChosenEcho/try-together/blob/main/document/install-ai.md)
 
-本仓 `dsh-reading-together` 版本为 [0.7.1](CHANGELOG.md)，仅支持 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1**，需要 Node.js 24 或更高版本。
+本仓 `dsh-reading-together` 版本为 [0.8.0](CHANGELOG.md)，仅支持 DeepSeek Harness（DSH）Web 和 Desktop **0.4.0-rc.1**，需要 Node.js 24 或更高版本。
 
 升级前备份 DSH 配置、工作区 PDF 和工作区根目录的 `.dsh-reading-bookmarks.json`（如有），记下当前版本和启用状态。若曾安装旧包 `dsh-reading`，请先停用并卸载旧包。升级后恢复启用状态并完整重启 DSH。核对版本，打开原 PDF，点一个已有书签，确认能回到预期页面。
 
@@ -42,6 +42,8 @@
 ### 问一页，或翻到另一页
 
 工具栏可输入页序、翻页或通过内嵌目录跳转。页序从 PDF 的第 1 页算起，可能与书上印的页码不同。可按需缩放、适合宽度或显示整页。
+
+把鼠标放在正文上滚动。整页看得下时，向下滚一格翻到下一页，向上滚一格返回上一页。放大后，滚到页底再往下滚就能接着读下一页，滚到页顶再往上滚会回到上一页末尾。按住 `Ctrl` 向上滚放大，向下滚缩小。
 
 - 停在第 10 页问「上一页讲了什么？页面别动」，AI 可以读取第 9 页，面板仍显示第 10 页。要一起看原文，可以说「翻到第 9 页」。
 - 在第 10 页引用一句话，翻到第 12 页再发「这句话和这一页的论证有什么关系？」引文仍来自第 10 页，「这一页」指发送时的第 12 页。等待回答时继续翻页不会改掉这个位置。

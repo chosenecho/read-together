@@ -156,7 +156,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
   const controller=new AbortController();
   openTask={id,controller,delegated:!!options.isCurrent};
   retryRender=null;
-  set({loading:true,canRetryRender:false,status:'打开中…',syncError:''});
+  set({loading:true,delegatedOpen:openTask.delegated,canRetryRender:false,status:'打开中…',syncError:''});
   let loaded=null,prepared=null,committed=false,rendering=false;
   const current=()=>openTask?.id===id&&!controller.signal.aborted&&(!options.isCurrent||(options.isCurrent()&&position===initialPosition));
   try{
@@ -223,11 +223,12 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
   const before=s,oldFrame=frame;
   pageTask={id,controller};
   retryRender=null;
-  set({canRetryRender:false,pagePending:true,status:''});
+  set({canRetryRender:false,pagePending:true,delegatedPage:!!meta.isCurrent,status:''});
   let prepared
   try{
    prepared=await render({doc:source,page,zoom:s.zoom,fit:s.fit,...layout,signal:controller.signal});
    if(pageTask?.id!==id||epoch!==began||controller.signal.aborted||(meta.isCurrent&&!meta.isCurrent()))throw stale();
+   if(meta.source==='wheel'&&page===s.page-1&&prepared)prepared={...prepared,wheelBottom:true};
    pageTask=null;frame=prepared;position++;
    set({page,...(meta.reveal?{visible:true}:{}),pagePending:false,viewRevision:s.viewRevision+1,locationNotice:meta.notice||meta.title||'已定位到第 '+page+' 页',status:''});
   }catch(e){

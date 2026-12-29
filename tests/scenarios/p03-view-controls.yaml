@@ -26,6 +26,22 @@ steps:
         - {role: img, name: PDF 第 3 页}
         - {role: textbox, name: 页码, value: 3}
   - do:
+      - {hover: {label: 阅读页面, position: {x: 300, y: 300}}}
+      - {wheel: {delta_y: -120}}
+    expect:
+      zoom: fit_page
+      ui:
+        - {role: img, name: PDF 第 2 页}
+        - {role: textbox, name: 页码, value: 2}
+  - do:
+      - {hover: {label: 阅读页面, position: {x: 300, y: 300}}}
+      - {wheel: {delta_y: 120}}
+    expect:
+      zoom: fit_page
+      ui:
+        - {role: img, name: PDF 第 3 页}
+        - {role: textbox, name: 页码, value: 3}
+  - do:
       - {hover: {label: 阅读页面, position: {x: 500, y: 700}}}
     expect:
       ui:

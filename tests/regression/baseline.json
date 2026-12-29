@@ -326,6 +326,21 @@
       "resolveView accepts fit or bounded zoom",
       "wheel zoom follows continuous deltaMode scaling and clamps",
       "zoom anchor preserves the same page point"
+    ],
+    "wheel-turn.test.mjs": [
+      "a reverse gesture resets the coast; repeated deliberate notches still advance",
+      "a wheel turn takes priority over delegated navigation and document opens",
+      "page edges turn one page; the body keeps native scrolling; pending turns do not queue",
+      "three smaller mouse notches still advance three whole pages",
+      "trackpad coast after a peak cannot turn twice, even if the first page renders before the tail",
+      "wheel-up marks only the successful new frame for bottom placement; render errors preserve state",
+      "whole visible pages turn per notch without a fit or delta-size gate",
+      "zoom shortcuts, editable targets, overlays and sideways wheels stay outside the reader"
+    ],
+    "wheel-zoom.test.mjs": [
+      "Ctrl wheel previews at once, keeps controls stable and paints once after the last event",
+      "a sync failure after a successful wheel zoom only offers sync retry",
+      "page navigation supersedes a queued wheel preview without a late zoom or error"
     ]
   },
   "testSources": {
@@ -354,6 +369,8 @@
     "tests/regression/tool-shim.mjs": "1ba858b9805e116495e61dbbae8f4795d0ee4173afbd1530011b061aaae879ad",
     "tests/test_regressions.py": "c3d0dc17c94589d2c3f2d9887f3113c0c057b7b9dc0e38da3c245e0e25ab3854",
     "tests/workspace.mjs": "d84c21b58fa4d9499726cabd5ae865e55afe650bdd63643c18fe30068f62f61d",
-    "view-controls.test.mjs": "407d7053f927b10808985e1ef07e72a10da2ad569b50aa9db6f5e38684947474"
+    "view-controls.test.mjs": "407d7053f927b10808985e1ef07e72a10da2ad569b50aa9db6f5e38684947474",
+    "wheel-turn.test.mjs": "708f192881988af212f82cce75559a00170819b1cd91f147aebad56312bd4b81",
+    "wheel-zoom.test.mjs": "a7284f2e223fd938454290cefdb969b912ce2c2984d4fda22d0c42ff203246dd"
   }
 }
