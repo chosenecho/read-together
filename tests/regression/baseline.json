@@ -365,7 +365,7 @@
     "tests/product/draft.mjs": "7540d014950a2e79db05759c7fe70b1cd748f7ae1d2b6ede4da5d214f3e407b0",
     "tests/product/reader.mjs": "3a73fac5f80c67b986a7288618c2ee9ec58d6c9f920eb665733274f58ab118f9",
     "tests/regression/checks.py": "2fdb1656bd7a2d004fd63816c733d89d085f60593809953d255e1af9a21a10e3",
-    "tests/regression/client.mjs": "f37387c85f03f34f0e4675e331c8869808b617c3b2a83beb5cb528a18fb42ee7",
+    "tests/regression/client.mjs": "749eb6a83fde979eabd6eb889d41fab7aab2b2432d4857fe3a162aadf4e7fead",
     "tests/regression/tool-shim.mjs": "1ba858b9805e116495e61dbbae8f4795d0ee4173afbd1530011b061aaae879ad",
     "tests/test_regressions.py": "c3d0dc17c94589d2c3f2d9887f3113c0c057b7b9dc0e38da3c245e0e25ab3854",
     "tests/workspace.mjs": "d84c21b58fa4d9499726cabd5ae865e55afe650bdd63643c18fe30068f62f61d",
