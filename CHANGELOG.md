@@ -1,5 +1,9 @@
 # 一起阅读 · 变更记录
 
+## [0.8.1](https://github.com/ChosenEcho/read-together/compare/v0.8.0...v0.8.1) - 2026-12-29
+
+- 新增对 DSH `0.4.0-rc.2` 的支持，继续支持 `0.4.0-rc.1`。
+
 ## [0.8.0] - 2026-12-29
 
 ### Added

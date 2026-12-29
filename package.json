@@ -2,7 +2,7 @@
   "icon": "./icons/icon.png",
   "name": "dsh-reading-together",
   "description": "Read PDFs with AI. Select a passage to quote it, ask a question, or translate it. Bookmark pages to revisit later.",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "type": "module",
   "private": false,
   "license": "SEE LICENSE IN LICENSE",
@@ -50,7 +50,7 @@
   },
   "engines": {
     "node": ">=24",
-    "dsh": "0.4.0-rc.1"
+    "dsh": ">=0.4.0-rc.1 <=0.4.0-rc.2"
   },
   "repository": "github:ChosenEcho/read-together",
   "homepage": "https://github.com/ChosenEcho/read-together",
@@ -90,6 +90,6 @@
     "docs/coverage.md"
   ],
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": "0.4.0-rc.1"
+    "@deepseek-ai/dsh-tools": ">=0.4.0-rc.1 <=0.4.0-rc.2"
   }
 }
