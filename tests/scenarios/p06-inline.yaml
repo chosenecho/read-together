@@ -36,3 +36,12 @@ steps:
     expect:
       no_send: true
       ui: [{role: textbox, name: 页码, value: 1}]
+  - do:
+      - {click: {text: SHORT line}}
+      - {hover: {label: 阅读页面, position: {x: 300, y: 200}}}
+      - {wheel: {delta_y: 30, ctrl: true}}
+      - {wait: 300}
+      - select_pdf: {<<: *middle, scale: larger}
+    expect:
+      no_send: true
+      ui: [{role: textbox, name: 页码, value: 1}]

@@ -90,3 +90,33 @@ export function restoreZoomAnchor(viewport, page, anchor) {
   viewport.scrollTop = pageOffset(viewport, page, 'y', viewportRect) + anchor.pageY * height - top
   return viewport
 }
+
+// WheelEvent does not identify the device. Group uninterrupted pixel deltas
+// into one gesture, except for repeated, equal mouse-sized notches.
+export function createWheelTurn() {
+  let previous
+  return (event, el, state) => {
+    const {deltaMode, deltaX, deltaY, timeStamp} = event
+    if (!state.visible || !state.total || event.defaultPrevented || event.ctrlKey ||
+        event.metaKey || event.altKey || event.shiftKey || event.isComposing ||
+        !deltaY || Math.abs(deltaX) >= Math.abs(deltaY) || event.target?.isContentEditable ||
+        !el.contains(event.target)) return 0
+
+    const direction = Math.sign(deltaY)
+    const gap = timeStamp - previous?.timeStamp
+    // A continuous gesture stays continuous even when its tail rounds to equal pixels.
+    const notch = !previous?.continuous && deltaY === previous?.deltaY &&
+      (gap >= 45 || Math.abs(deltaY) >= 80)
+    const continuous = deltaMode === 0 && previous?.deltaMode === 0 &&
+      previous.path === state.path && direction === previous.direction && gap < 120 && !notch
+    const atEdge = direction > 0 ? el.scrollHeight - el.clientHeight - el.scrollTop <= 1 : el.scrollTop <= 1
+    previous = {direction, timeStamp, deltaY, deltaMode, continuous, path: state.path}
+    if (!atEdge) return 0 // the browser owns scrolling within a page
+    if (event.cancelable !== false) event.preventDefault()
+    // As with toolbar navigation, the reader can take over a delegated move.
+    if (continuous || (state.loading && !state.delegatedOpen) ||
+        (state.pagePending && !state.delegatedPage)) return 0
+    const page = state.page + direction
+    return page >= 1 && page <= state.total ? direction : 0
+  }
+}

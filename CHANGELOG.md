@@ -1,5 +1,15 @@
 # 一起阅读 · 变更记录
 
+## [0.8.0] - 2026-12-29
+
+### Added
+
+- 在 PDF 正文上滚动鼠标滚轮即可翻页。整页可见时滚一格翻一页。放大后先在页内滚动，到页底再下滚进入下一页顶部，到页顶再上滚回到上一页末尾。
+
+### Fixed
+
+- 修复按住 `Ctrl` 连续滚动缩放时页面和底部缩放条闪动的问题。缩放时保留鼠标指向的阅读位置，停止滚动后再绘制清晰页面。
+
 ## [0.7.1] - 2026-12-29
 
 ### Changed
@@ -43,4 +53,5 @@
 
 从 0.4.x 升级沿用包名 `dsh-reading-together` 和工作区书签文件。仍在使用 `dsh-reading` 的用户请先按 [安装与升级](README.md#安装与升级) 迁移。
 
+[0.8.0]: https://github.com/ChosenEcho/read-together/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/ChosenEcho/read-together/compare/v0.7.0...v0.7.1
