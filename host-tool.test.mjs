@@ -176,6 +176,17 @@ test('successful capture updates only its message; read-only, close and failures
   assert.deepEqual(returned,result)
   assert.deepEqual(positions(host,session),[{path:nextView.path,page:4}],action)
  }
+ {
+  const host=createToolHost(),session={id:'s'}
+  await view(host,'s',{path:'a.pdf',page:2,viewRevision:2})
+  say(host,session,'m',1)
+  const {returned}=await driveTool(host,session,{action:'navigate',relative:1},{result:{error:'这一页不存在'}})
+  assert.deepEqual(returned,{error:'这一页不存在'})
+  assert.deepEqual(positions(host,session),[{path:'a.pdf',page:2}])
+  const moved=await driveTool(host,session,{action:'navigate',relative:1},{result:{path:'a.pdf',page:4}})
+  assert.match(moved.returned.error,/阅读位置已变化/)
+  assert.deepEqual(positions(host,session),[{path:'a.pdf',page:2}])
+ }
  for(const action of ['pages','bookmark_add','bookmark_list','bookmark_remove','bookmark_update']){
   const host=createToolHost(),session={id:'s'}
   await view(host,'s',{path:'a.pdf',page:2,viewRevision:2})
@@ -265,4 +276,48 @@ test('explicit bookmark update works without an open reader',async()=>{
  const args={action:'bookmark_update',path:'a.pdf',id:'bookmark-1',note:'x'}
  const {job}=await driveTool(host,session,args,{result:{path:'a.pdf',bookmark:{id:args.id,note:'x'}}})
  assert.deepEqual(job.args,args)
+})
+
+test('non-user inbox events never record positions and new turns retire old message slots',async()=>{
+ const host=createToolHost(),session={id:'s'}
+ await view(host,'s',{path:'a.pdf',page:3,viewRevision:2})
+ for(const message of [
+  {id:'assistant',source:{kind:'assistant'}},
+  {id:'tool',source:{kind:'tool'}},
+  {id:'anonymous',source:{}},
+  {id:'missing'},
+ ]){
+  host.emit('agent/inbox/inserted',{agent:{session},message})
+  host.emit('agent/inbox/claimed',{agent:{session},message,turn:1})
+ }
+ assert.deepEqual(positions(host,session),[])
+ say(host,session,'one',1)
+ assert.deepEqual(positions(host,session),[{path:'a.pdf',page:3}])
+ await view(host,'s',{path:'a.pdf',page:4,viewRevision:3})
+ say(host,session,'two',2)
+ assert.deepEqual(positions(host,session),[{path:'a.pdf',page:4}])
+ for(const messageIndex of [0,-1,1.5,'1',2]){
+  assert.deepEqual(await host.tool.execute({action:'pages',messageIndex},{agent:{session}}),{error:'指定消息没有有效的阅读位置。'},String(messageIndex))
+  assert.deepEqual(await host.tool.execute({action:'bookmark_add',messageIndex,title:'不应写入'},{agent:{session}}),{error:'指定消息没有有效的阅读位置。'},String(messageIndex))
+ }
+ const {returned}=await driveTool(host,session,{action:'pages',messageIndex:1},{result:{path:'a.pdf',page:4,text:'four'}})
+ assert.deepEqual(returned,{path:'a.pdf',page:4,text:'four'})
+ assert.deepEqual(positions(host,session),[{path:'a.pdf',page:4}])
+})
+
+test('messages sent while collapsed keep no page and retain their slot in the batch',async()=>{
+ const host=createToolHost(),session={id:'s'}
+ await view(host,'s',{path:'a.pdf',page:9,viewRevision:1})
+ await view(host,'s',{path:'a.pdf',page:9,visible:false,collapsed:true,viewRevision:2})
+ say(host,session,'hidden',1)
+ assert.equal(host.contextText(session),'')
+ await view(host,'s',{path:'a.pdf',page:9,visible:true,viewRevision:3})
+ assert.equal(host.contextText(session),'')
+ await view(host,'s',{path:'a.pdf',page:10,viewRevision:4})
+ say(host,session,'visible',1)
+ assert.deepEqual(positions(host,session),[null,{path:'a.pdf',page:10}])
+ assert.deepEqual(await host.tool.execute({action:'pages',messageIndex:1},{agent:{session}}),{error:'指定消息没有有效的阅读位置。'})
+ const {returned}=await driveTool(host,session,{action:'pages',messageIndex:2},{result:{path:'a.pdf',page:10,text:'ten'}})
+ assert.deepEqual(returned,{path:'a.pdf',page:10,text:'ten'})
+ assert.deepEqual(positions(host,session),[null,{path:'a.pdf',page:10}])
 })

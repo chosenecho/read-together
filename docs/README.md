@@ -14,7 +14,7 @@
 
 ## 验证
 
-按[产品断言覆盖](coverage.md)从需求找到用例，再按[测试与验收](testing.md)运行。根目录的测试覆盖各模块与产品流程，`tests/product/` 提供夹具，`tests/regression/` 负责完整回归和基线比较。选做宿主或模型验证时，用[本仓测试工具](../testkit/README.md)运行 `tests/scenarios/` 中的场景。
+按[产品断言覆盖](coverage.md)从需求找到用例，再按[测试与验收](testing.md)运行。日常和提交前执行工程回归 `npm run regression`；用户要求或改动可能影响用户体验时，按测试规范中的操作清单做产品体验，不默认执行。根目录的测试覆盖各模块与产品流程，`tests/product/` 提供夹具，`tests/regression/` 负责完整回归和基线比较。产品体验需要宿主或模型验证时，用[本仓测试工具](../testkit/README.md)运行 `tests/scenarios/` 中的场景。
 
 ## 发版
 

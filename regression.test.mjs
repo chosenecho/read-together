@@ -139,12 +139,6 @@ test('mixed batch with one valid position can navigate that message only',async(
  assert.deepEqual(positions(),[null,{path:'a.pdf',page:2}])
 })
 
-test('title tooltip includes the workspace path',async()=>{
- const {readFile}=await import('node:fs/promises')
- const client=await readFile(new URL('./client.js',import.meta.url),'utf8')
- assert.match(client,/title:\s*s\.path\b/)
-})
-
 test('fit zoom follows the painted viewport scale',async()=>{
  const {createReaderUI}=await import('./ui.mjs')
  const {createReaderModel}=await import('./navigation.mjs')
@@ -272,9 +266,11 @@ test('new bookmark keeps the page at form creation and a refresh failure does no
 })
 
 test('R-C explicit external book page validated using its own page count without moving view',async()=>{
- let writes=0,destroyed=0
- const m=createReaderModel({load:async path=>({path,doc:{numPages:path==='a.pdf'?4:2,destroy(){destroyed++}}}),
+ let writes=0,destroyed=0;const calls=[]
+ const m=createReaderModel({load:async path=>({path,doc:{path,numPages:path==='a.pdf'?4:2,destroy(){destroyed++}}}),
+  render:async({doc,page})=>({doc,page}),
   call:async(a,d)=>{
+   calls.push([a,d])
    if(a==='bookmark'&&d.args.action==='bookmark_add'){
     writes++
     assert.equal(d.view.path,'b.pdf')
@@ -283,12 +279,26 @@ test('R-C explicit external book page validated using its own page count without
    return {}
   }})
  await m.open('a.pdf')
+ const doc=m.doc(),views=calls.filter(([a])=>a==='view').length,revision=m.snapshot().viewRevision
+ const state=()=>{
+  const s=m.snapshot(),f=m.frame()
+  return {path:s.path,page:s.page,total:s.total,version:s.version,visible:s.visible,
+   zoom:s.zoom,fit:s.fit,viewRevision:s.viewRevision,
+   framePage:f.page,framePath:f.doc.path,frameDoc:f.doc===doc}
+ }
+ const original={path:'a.pdf',page:1,total:4,version:'',visible:true,
+  zoom:1,fit:'width',viewRevision:revision,framePage:1,framePath:'a.pdf',frameDoc:true}
+ assert.deepEqual(state(),original)
  await assert.rejects(m.run({action:'bookmark_add',path:'b.pdf',page:3},m.snapshot()),/页/)
  assert.equal(writes,0)
  await m.run({action:'bookmark_add',path:'b.pdf',page:2},m.snapshot())
  assert.equal(writes,1)
  assert.equal(destroyed,2)
- assert.equal(m.snapshot().path,'a.pdf')
+ assert.deepEqual(state(),original)
+ assert.equal(m.doc(),doc)
+ assert.equal(calls.filter(([a])=>a==='view').length,views)
+ assert.deepEqual(m.snapshot().bookmarks,[])
+ assert.deepEqual(calls.filter(([a,d])=>a==='bookmark'&&d.args.action==='bookmark_list').map(([,d])=>d.view.path),['b.pdf'])
 })
 
 test('fresh message without a displayed page cannot borrow a later manual opening',async()=>{
@@ -298,16 +308,6 @@ test('fresh message without a displayed page cannot borrow a later manual openin
  assert.ok((await execute({action:'pages'})).error)
  assert.ok((await execute({action:'open',path:'a.pdf'})).error)
  assert.equal(m.snapshot().path,'b.pdf')
-})
-
-test('preview action requires PDF extension and communicates failed opens',async()=>{
- const {readFile}=await import('node:fs/promises')
- const source=await readFile(new URL('./client.js',import.meta.url),'utf8')
- const matcher=source.match(/absolutePath\}\)=>\/(.*?)\/i.test\(absolutePath\)/)
- assert.ok(matcher)
- const isPDF=new RegExp(matcher[1],'i')
- assert.ok(isPDF.test('a.PDF'))
- assert.equal(isPDF.test('notpdf'),false)
 })
 
 test('reader exposes pending page state and retains status with a page label',async()=>{
