@@ -145,7 +145,7 @@ class Session:
         sc = self.scenario
         result = {'id': sc['id'], 'title': sc.get('title'), 'covers': sc.get('covers', []), 'level': self.level,
                   'mocked': self.mode == 'scripted', 'status': 'pass', 'reason': None, 'steps': [], 'pageerrors': []}
-        result.update(host='DSH Web', dsh=self.cfg['runtime']['dsh'], preset=sc.get('preset', 'default'))
+        result.update(host='DSH Web', dsh=self.cfg['runtime']['dsh'], preset=self.cfg.get('preset', 'ptc'))
         if self.out.exists():
             # Retain previous runs and never reuse their profile or evidence.
             self.out = self.out.with_name(f'{self.out.name}-{time.time_ns()}')
@@ -153,7 +153,8 @@ class Session:
         result['evidence'] = str(self.out)
         result['scenario_sha256'] = digest(sc['file'])
         model = ModelServer(self.cfg, self.mode)
-        model.allowed_tools = set(sc['allowed_tools']) if self.mode == 'scripted' and 'allowed_tools' in sc else None
+        if self.mode == 'scripted' and 'allowed_tools' in sc and self.cfg.get('preset') == 'standard':
+            model.allowed_tools = set(sc['allowed_tools'])
         host = Host(self.cfg, self.out / 'host', sc['plugins'], model.base_url, sc.get('fixtures', []))
         try:
             host.prepare()
@@ -226,7 +227,7 @@ class Session:
     def _select_preset(self, page):
         preset = self.scenario.get('preset')
         if preset:
-            page.get_by_role('button', name='标准模式').first.click()
+            page.get_by_role('button', name='传统模式').first.click()
             page.get_by_role('menuitem', name=re.compile(re.escape(preset))).first.click()
             expect(page.get_by_role('button', name=re.compile(re.escape(preset.split(' · ')[0])))).to_be_visible(timeout=5000)
 
@@ -561,7 +562,16 @@ class Session:
             if missing:
                 seen = [(c['name'], c['args']) for c in calls]
                 raise StepFailed(f'expected tool evidence {missing}; saw {seen}')
-        missing = set(want.get('offered', [])) - model.offered.get(model.turn, set())
+        expected = set(want.get('offered', []))
+        if self.level == 'L3' and getattr(self, 'cfg', {}).get('preset', 'ptc') == 'ptc':
+            if expected or calls:
+                actual = model.offered.get(model.turn, set())
+                if actual != {'run_code'}:
+                    raise StepFailed(f'expected only run_code on default host, got {sorted(actual)}')
+                expected = {'run_code'}
+            if any(c['name'] not in self.scenario['allowed_tools'] for c in calls if 'allowed_tools' in self.scenario):
+                raise StepFailed('unexpected inner tool')
+        missing = expected - model.offered.get(model.turn, set())
         if missing:
             raise StepFailed(f'tools not offered to the model: {sorted(missing)}')
         if want.get('no_tools') and calls:

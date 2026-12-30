@@ -45,7 +45,9 @@ export async function reader(t) {
         if (config.files.has(file.slice(6))) return {type:'file', version:'v1', size:32}
       },
       readBytes:file => Buffer.from(file === storage ? saved : '%PDF-' + file.slice(6)),
-      writeText(file, text) {
+      writeText(file, text, {createMode,expected}) {
+        assert.equal(createMode,0o644)
+        assert.deepEqual(expected,saved?{kind:'replaceIfVersion',version:String(config.writes.length)}:{kind:'createIfAbsent'})
         config.writes.push(file)
         assert.equal(file, storage)
         if (config.deny) throw Error('write denied')
@@ -90,10 +92,12 @@ export async function reader(t) {
     return {promise:Promise.resolve(doc)}
   })
   const slots = new Map()
+  const bindings=new Map()
   let strings
   const plugin = (await client(t))(name => name === 'react' ? react :
     {Button:'button', Input:'input', Modal:'modal', Menu:'menu', ZoomControls:'zoom',formatQuoteText})
   plugin.apply({
+    sessions:{binding:id=>bindings.get(id)},
     effect:fn => fn(),
     locale:{
       register(_, values) { strings = config.strings = structuredClone(values) },
@@ -111,6 +115,17 @@ export async function reader(t) {
     slots:{inject:(_,fn) => fn(),register:({name},body) => slots.set(name,body)}
   })
   function session(sessionId) {
+    let nextId,callbacks
+    const face={beginSubmission(input){
+      callbacks=input
+      return {requestId:nextId,abandon(){input.onRetire?.({reason:'failed'})}}
+    }}
+    bindings.set(sessionId,{session:face})
+    function begin(id){
+      nextId=id
+      const handle=face.beginSubmission({text:'private draft text',attachments:[{}],onAccept(){}})
+      return {...handle,accept:callbacks.onAccept}
+    }
     const agent = {session:{id:sessionId}}
     const slot = (name, props, effects) => mount(t,slots.get(name),{sessionId,...props},effects)
     const ui = slot('sidebar.right.pane.tab')
@@ -139,7 +154,7 @@ export async function reader(t) {
       return pending
     }
     return {
-      m, ui, slot, insert, execute, context:() => host.contextText(agent.session),
+      m, ui, slot, begin, insert, execute, context:() => host.contextText(agent.session),
       picker() {
         const node = picker()
         return mount(t,node.type,node.props,['passive'])

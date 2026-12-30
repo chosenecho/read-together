@@ -21,6 +21,18 @@ MODEL_ID = 'tt-model'
 FINAL_TEXT = '好的，已完成。'
 
 
+def program_result(text):
+    # Only the first JSON value is our envelope. DSH may append a policy notice.
+    try:
+        envelope, _ = json.JSONDecoder().raw_decode(text.lstrip())
+        if isinstance(envelope, dict) and envelope.get('ok') is True and envelope.get('value') is not None:
+            value = envelope['value']
+            return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+    except ValueError:
+        pass
+    return 'Error: missing or failed nested tool result: ' + text[:240]
+
+
 class ModelServer:
     def __init__(self, cfg, mode):
         if mode not in ('scripted', 'relay'):
@@ -90,8 +102,12 @@ class ModelServer:
                 content = m.get('content')
                 if isinstance(content, list):
                     content = ' '.join(p.get('text', '[' + p.get('type', '?') + ']') for p in content if isinstance(p, dict))
-                by_id[m['tool_call_id']]['result'] = str(content) if content is not None else ''
-                self.context_calls.append(by_id[m['tool_call_id']])
+                call = by_id[m['tool_call_id']]
+                call['result'] = str(content) if content is not None else ''
+                if call.get('transport') == 'run_code':
+                    call['program_result'] = call['result']
+                    call['result'] = program_result(call['result'])
+                self.context_calls.append(call)
 
     def _handle(self, h):
         if urlsplit(h.path).path != '/v1/chat/completions':
@@ -184,16 +200,23 @@ class ModelServer:
                         self.pending.pop(0)
         if step and step.get('_tries', 1) > 1:
             time.sleep(step.get('interval_ms', 1000) / 1000)
-        if step and step['tool'] not in body['_offered']:
+        ptc = self.cfg.get('preset', 'ptc') == 'ptc'
+        if step and ('run_code' if ptc else step['tool']) not in body['_offered']:
             self.errors.append(f'scripted tool {step["tool"]} not offered by host')
             step = None
         if step:
             call = {'turn': turn, 'id': 'call_' + uuid.uuid4().hex[:12], 'name': step['tool'],
                     'args': self._resolve(step.get('args', {})), 'result': None}
             self.calls.append(call)
+            name, args = call['name'], call['args']
+            if ptc:
+                call['transport'] = name = 'run_code'
+                invoke = 'tools[' + json.dumps(call['name']) + '](' + json.dumps(args, ensure_ascii=False) + ')'
+                args = {'description': 'Verify the requested reading operation',
+                        'code': 'inspect(JSON.stringify({ok:true,value:await ' + invoke + '}))'}
             delta = {'role': 'assistant', 'content': None, 'tool_calls': [{
                 'index': 0, 'id': call['id'], 'type': 'function',
-                'function': {'name': call['name'], 'arguments': json.dumps(call['args'], ensure_ascii=False)}}]}
+                'function': {'name': name, 'arguments': json.dumps(args, ensure_ascii=False)}}]}
             finish = 'tool_calls'
         else:
             delta, finish = {'role': 'assistant', 'content': FINAL_TEXT}, 'stop'

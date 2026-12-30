@@ -12,6 +12,7 @@ import {renderPDFPage,createPaintMonitor} from './page-render.mjs';
 import {createReaderUI} from './ui.mjs';
 import {pollReader} from './delivery.mjs';
 import {bindQuoteInput,unavailableQuote} from './quote.mjs';
+import {createSubmissionObserver} from './submission-positions.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc='/ka-reading-worker';
 window.__ModuleLoader__.load({id:'dsh-reading-together',factory(require){
  const {createElement:h,useState,useEffect,useLayoutEffect,useSyncExternalStore}=require('react'),{ZoomControls,Modal,Button,Menu,Input,Tooltip,formatQuoteText}=require('@deepseek-ai/dsh-client-ui-primitives/client'),models=new Map();
@@ -62,30 +63,24 @@ function model(sid){
  m.subscribe(()=>paint.invalidate(m.snapshot().viewRevision));
  models.set(sid,m);return m;
 }
-return {inject:['locale','slots','sidebarRightTabs','sidebarRight'],apply(ctx){
+return {inject:['locale','slots','sidebarRightTabs','sidebarRight','sessions'],apply(ctx){
 host=ctx.sidebarRight;
 const ns='readingTogether';
 locale=ctx.locale;
+const observeSubmission=createSubmissionObserver(sid=>ctx.sessions.binding(sid));
 ctx.effect(()=>locale.register(ns,dictionaries));
 t=ctx.locale.bind(ns);
 const useLanguage=()=>useSyncExternalStore(fn=>ctx.locale.subscribe(fn),()=>ctx.locale.getSnapshot());
 const key='dsh-reading',kind='reading',show=sid=>ctx.sidebarRight.openTabIn(sid,kind),slot=(name,attrs,body)=>ctx.effect(()=>ctx.slots.inject(name,()=>ctx.slots.register({name,...attrs},body)));
 const icon=({size=22,className})=>h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.7,strokeLinecap:'round',strokeLinejoin:'round',className,'aria-hidden':true},h('path',{d:'M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1m0-14c2-2 5-2 9-1v14c-4-1-7-1-9 1m0-14v14'}));
 ctx.effect(()=>ctx.sidebarRightTabs.register({id:key,kind,title:()=>t('reading'),keepMounted:true,guide:[{id:'reading',order:41,title:()=>t('reading'),description:()=>t('intro'),icon}]}));ctx.effect(()=>ctx.sidebarRight.registerCloseHandler(kind,sid=>{models.get(sid)?.set({returnTo:null});void models.get(sid)?.close().catch(()=>{})}));
-// RC.1 publishes only accepted local submissions, with their original send time.
-function SubmissionPositions({sessionId,useSession}){
- const pending=useSession(state=>state.pendingSubmissions);
- const seen=require('react').useRef(new Set());
- useLayoutEffect(()=>{
-  for(const {requestId,time} of pending){
-   if(!seen.current.has(requestId))model(sessionId).syncSubmission(requestId,time);
-  }
-  seen.current=new Set(pending.map(item=>item.requestId));
- },[sessionId,pending]);
- return null;
-}
-function Entry({sessionId,inputActions,useSession}){
+function Entry({sessionId,inputActions}){
+ const face=ctx.sessions.binding(sessionId)?.session;
  useLayoutEffect(()=>bindQuoteInput(model(sessionId),inputActions),[sessionId,inputActions]);
+ useLayoutEffect(()=>{
+  const m=model(sessionId);
+  return observeSubmission(sessionId,face,m.captureSubmission,m.syncSubmission);
+ },[sessionId,face]);
  useEffect(()=>{
  const m=model(sessionId);let stopped=false,timer;const active=()=>!stopped;
  const reveal=()=>{if(!stopped)return show(sessionId)};
@@ -105,7 +100,7 @@ function Entry({sessionId,inputActions,useSession}){
   return result;
  })}catch{}finally{if(!stopped)timer=setTimeout(poll,650)}}
  void poll();return()=>{stopped=true;clearTimeout(timer);m.cancelOpen()};
-},[sessionId]);return h(SubmissionPositions,{key:sessionId,sessionId,useSession})}
+ },[sessionId]);return null}
 
 // rc.4's native QuotePreview is display-only. Keep removal and editing native.
 // Scope source commands to exact quote projections still present in this draft.

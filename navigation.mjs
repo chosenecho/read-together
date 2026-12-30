@@ -79,31 +79,24 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
  const current=(id,guard)=>{if(id!==epoch||(guard&&!guard()))throw stale()};
  const dispose=async value=>{if(!value)return;try{await value.destroy?.()}catch{}};
 
- // RC.1 has one native send in flight per composer. Keep its confirmed frame
- // until the accepted echo, independently of the ordinary view write.
+ // Each local attempt keeps a reference to its own last confirmed paint.
  const syncing=new Set();
- let painted,sending,corrected;
+ let painted,corrected;
  async function publish(action,view){
   const reply=await call(action,view);
   // A response for a finished job can arrive after the current correction.
   if(reply?.jobId&&(!corrected||reply.order>corrected.order))corrected=reply;
  }
+ function captureSubmission(){
+  return painted?.viewRevision===s.viewRevision&&(painted.visible||painted.collapsed)?painted:undefined;
+ }
  function syncOnSend(){
-  sending=painted?.viewRevision===s.viewRevision&&(painted.visible||painted.collapsed)
-   ?{view:painted,until:Infinity}:undefined;
-  // RC.1 enters sending before inbox insertion. Re-send only an outstanding
+  // The composer enters sending before inbox insertion. Re-send only an outstanding
   // snapshot without waiting for the view queue or delaying the message.
   for(const view of syncing)if(view.viewRevision===s.viewRevision)void publish('view',view).catch(()=>{});
  }
- function syncSubmission(requestId,time){
-  // The echo can arrive after another manual turn. Locate the last paint at
-  // submission time, including intermediate paints queued behind a slow write.
-  const sent=sending&&sending.view.displayedAt<=time&&time<sending.until;
-  const view=sent?sending.view:[...syncing].findLast(v=>v.displayedAt<=time);
-  if(sent){
-   sending=undefined;
-   if(view.viewRevision===s.viewRevision&&s.syncStatus==='saved')return;
-  }else if(!view||view.path!==s.path||view.version!==s.version||(view.visible?!s.visible:!view.collapsed))return;
+ function syncSubmission(requestId,time,view){
+  if(!view||view.displayedAt>time)return;
   const {path,page,version,viewRevision,displayedAt}=view;
   const position=view.visible?{page}:{visible:false,collapsed:true};
   void publish('submission',{requestId,time,path,version,viewRevision,displayedAt,...position}).catch(()=>{});
@@ -114,8 +107,6 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
   const revision=++syncRevision;
   const view={displayedAt:s.displayedAt,path:s.path,page:s.page,total:s.total,version:s.version,visible:s.visible,viewRevision:s.viewRevision};
   if(!s.visible&&s.collapsed)view.collapsed=true;
-  if(sending&&view.viewRevision!==sending.view.viewRevision)
-   sending.until=Math.min(sending.until,view.displayedAt);
   painted=view;
   syncing.add(view);
   set({syncStatus:'saving',syncError:''});
@@ -454,6 +445,6 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
   walk(s.outline);
   return best;
  }
- const m={retryRender:()=>retryRender?.(),panelVisibility,activeChapter,set,call,open,run,outline,locate,view,reveal,close,cancelOpen,sync,syncOnSend,syncSubmission,retrySync:()=>sync(),setLayout:next=>{layout={...layout,...next}},snapshot:()=>s,subscribe:f=>{listeners.add(f);return()=>listeners.delete(f)},doc:()=>doc,frame:()=>frame,page:page=>locate(page)};
+ const m={retryRender:()=>retryRender?.(),panelVisibility,activeChapter,set,call,open,run,outline,locate,view,reveal,close,cancelOpen,sync,syncOnSend,captureSubmission,syncSubmission,retrySync:()=>sync(),setLayout:next=>{layout={...layout,...next}},snapshot:()=>s,subscribe:f=>{listeners.add(f);return()=>listeners.delete(f)},doc:()=>doc,frame:()=>frame,page:page=>locate(page)};
  return m;
 }
