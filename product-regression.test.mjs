@@ -1249,3 +1249,146 @@ test('R1/R2 send discards a failed attempt and excludes a stale echo from a late
   assert.deepEqual(r.requests.filter(d => d.action === 'submission').map(d => [d.requestId,d.page]),[['new',14]])
   assert.deepEqual(position(r.m),visible(A,20))
 })
+
+test('P27 page bounds reject invalid reads and explicit jumps while relative navigation clamps at both ends',async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,10)
+  r.insert('at10')()
+  const viewCount = () => r.requests.filter(x => x.action === 'view').length
+  const viewState = () => ({
+    position: position(r.m), frame: r.m.frame(), revision: r.m.snapshot().viewRevision,
+    draws: r.draws.length, views: viewCount(), positions: positions(r)
+  })
+  const read = args => r.execute({action:'pages',...args})
+  const jump = args => r.execute({action:'navigate',...args})
+  const initial = viewState()
+  for (const [args,page] of [
+    [{},10],[{page:1},1],[{page:100},100],[{relative:-9},1],[{relative:90},100]
+  ]) {
+    const reads = r.reads.length
+    assert.deepEqual(await read(args),{path:A,page,text:A+'#'+page},JSON.stringify(args))
+    assert.equal(r.reads.length,reads+1)
+    assert.deepEqual(viewState(),initial,JSON.stringify(args))
+  }
+  const readsBeforeErrors = r.reads.length
+  for (const [args,error] of [
+    [{relative:-10},'前面没有更多页了。'],[{relative:91},'后面没有更多页了。'],
+    [{page:0},'这一页不存在。'],[{page:101},'这一页不存在。'],
+    [{page:1.5},'请指定有效的文件页序。'],[{relative:0.5},'relative 必须是整数。'],
+    [{page:1,relative:1},'page 和 relative 不能同时指定。']
+  ]) {
+    assert.deepEqual(await read(args),{error},JSON.stringify(args))
+    assert.deepEqual(viewState(),initial,JSON.stringify(args))
+  }
+  for (const [args,error] of [
+    [{},'请指定要前往的文件页序。'],[{page:0},'这一页不存在。'],[{page:101},'这一页不存在。'],
+    [{page:2.5},'请指定有效的文件页序。'],[{page:1,relative:1},'page 和 relative 不能同时指定。']
+  ]) {
+    assert.deepEqual(await jump(args),{error},JSON.stringify(args))
+    assert.deepEqual(viewState(),initial,JSON.stringify(args))
+  }
+  assert.equal(r.reads.length,readsBeforeErrors)
+  assert.deepEqual(await jump({relative:91}),{path:A,page:100})
+  assert.deepEqual(position(r.m),visible(A,100))
+  assert.equal(r.m.frame().page,100)
+  assert.ok(r.m.snapshot().viewRevision > initial.revision)
+  assert.equal(viewCount(),initial.views+1)
+  assert.equal(r.reads.length,readsBeforeErrors)
+  assert.deepEqual(positions(r),[{path:A,page:100}])
+  assert.deepEqual(r.draws.at(-1),[A,100])
+  r.insert('at100')()
+  const at100 = viewState()
+  assert.deepEqual(positions(r),[{path:A,page:100},{path:A,page:100}])
+  for (const [args,page] of [
+    [{messageIndex:1,page:1},1],[{messageIndex:2,page:100},100],
+    [{messageIndex:2,relative:0},100],[{messageIndex:2},100]
+  ]) {
+    const reads = r.reads.length
+    assert.deepEqual(await read(args),{path:A,page,text:A+'#'+page},JSON.stringify(args))
+    assert.equal(r.reads.length,reads+1)
+    assert.deepEqual(viewState(),at100,JSON.stringify(args))
+  }
+  const readsAtEnd = r.reads.length
+  for (const [args,error] of [
+    [{messageIndex:2,relative:1},'后面没有更多页了。'],
+    [{messageIndex:1,relative:91},'后面没有更多页了。'],
+    [{messageIndex:2,page:101},'这一页不存在。'],
+    [{messageIndex:2,page:0},'这一页不存在。']
+  ]) {
+    assert.deepEqual(await read(args),{error},JSON.stringify(args))
+    assert.deepEqual(viewState(),at100,JSON.stringify(args))
+  }
+  assert.equal(r.reads.length,readsAtEnd)
+  assert.deepEqual(await jump({messageIndex:2,relative:1}),{path:A,page:100})
+  assert.deepEqual(position(r.m),visible(A,100))
+  assert.equal(r.m.frame().page,100)
+  assert.ok(r.m.snapshot().viewRevision > at100.revision)
+  const end = viewState()
+  assert.equal(end.views,at100.views+1)
+  assert.equal(end.draws,at100.draws+1)
+  assert.deepEqual(end.positions,[{path:A,page:100},{path:A,page:100}])
+  assert.deepEqual(await jump({messageIndex:2,page:3}),{path:A,page:3})
+  assert.deepEqual(position(r.m),visible(A,3))
+  assert.deepEqual(positions(r),[{path:A,page:100},{path:A,page:3}])
+  r.insert('at3')()
+  const at3 = viewState()
+  assert.deepEqual(positions(r),[{path:A,page:100},{path:A,page:3},{path:A,page:3}])
+  assert.deepEqual(await read({messageIndex:3,relative:-5}),{error:'前面没有更多页了。'})
+  assert.deepEqual(viewState(),at3)
+  assert.deepEqual(await jump({messageIndex:3,relative:-5}),{path:A,page:1})
+  assert.deepEqual(position(r.m),visible(A,1))
+  assert.deepEqual(positions(r),[{path:A,page:100},{path:A,page:3},{path:A,page:1}])
+  const first = viewState()
+  assert.equal(first.views,at3.views+1)
+  assert.equal(first.draws,at3.draws+1)
+  const readsAtFirst = r.reads.length
+  assert.deepEqual(await read({messageIndex:3,relative:-1}),{error:'前面没有更多页了。'})
+  assert.deepEqual(await read({messageIndex:3,page:101}),{error:'这一页不存在。'})
+  assert.deepEqual(await read({messageIndex:3,page:100}),{path:A,page:100,text:A+'#100'})
+  assert.deepEqual(viewState(),first)
+  assert.equal(r.reads.length,readsAtFirst+1)
+  assert.deepEqual(await jump({messageIndex:3,page:0}),{error:'这一页不存在。'})
+  assert.deepEqual(await jump({messageIndex:3,relative:-1}),{path:A,page:1})
+  assert.deepEqual(position(r.m),visible(A,1))
+  assert.deepEqual(positions(r),[{path:A,page:100},{path:A,page:3},{path:A,page:1}])
+  const repeated = viewState()
+  assert.equal(repeated.views,first.views+1)
+  assert.equal(repeated.draws,first.draws+1)
+})
+
+test('P28 stale extraction after a manual turn returns its original turn page while keeping the current view',async t => {
+  const r = await reader(t)
+  await r.m.open(A,undefined,10)
+  r.insert('first')()
+  assert.deepEqual(await r.execute({action:'pages',page:7}),{path:A,page:7,text:A+'#7'})
+  assert.deepEqual(position(r.m),visible(A,10))
+  await r.m.locate(20)
+  r.insert('second')()
+  assert.deepEqual(await r.execute({action:'pages',messageIndex:2}),{path:A,page:20,text:A+'#20'})
+  assert.deepEqual(await r.execute({action:'pages',messageIndex:1}),{path:A,page:10,text:A+'#10'})
+  assert.deepEqual(position(r.m),visible(A,20))
+  assert.deepEqual(positions(r),[{path:A,page:10},{path:A,page:20}])
+  const gate = Promise.withResolvers()
+  r.extract = () => gate.promise
+  const pending = r.execute({action:'pages',page:5,messageIndex:2})
+  await settle()
+  assert.deepEqual(r.reads,[[A,7],[A,20],[A,10],[A,5]])
+  await r.m.locate(30)
+  r.insert('third')()
+  const state = () => ({
+    position: position(r.m), frame: r.m.frame(), revision: r.m.snapshot().viewRevision,
+    draws: r.draws.length, views: r.requests.filter(x => x.action === 'view').length,
+    reads: r.reads.length, positions: positions(r)
+  })
+  const view = state()
+  assert.deepEqual(view.position,visible(A,30))
+  gate.resolve()
+  assert.deepEqual(await pending,{path:A,page:5,text:A+'#5'})
+  assert.deepEqual(state(),view)
+  r.extract = undefined
+  assert.deepEqual(await r.execute({action:'pages',messageIndex:1}),{path:A,page:10,text:A+'#10'})
+  assert.deepEqual(await r.execute({action:'pages',messageIndex:2}),{path:A,page:20,text:A+'#20'})
+  assert.deepEqual(await r.execute({action:'pages',messageIndex:3}),{path:A,page:30,text:A+'#30'})
+  assert.deepEqual(position(r.m),visible(A,30))
+  assert.deepEqual(positions(r),[{path:A,page:10},{path:A,page:20},{path:A,page:30}])
+})

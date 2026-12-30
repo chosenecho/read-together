@@ -29,11 +29,27 @@ npm run regression
 | --- | --- |
 | L0 | 执行 `npm run check`，核对声明、导出和文件，并比对清单与锁文件顶层、根包的包名和版本。锁定安装依赖后重建前端、worker、许可和完整 CMap，逐文件对照原产物。 |
 | L1、L2 | 按 `npm test` 的文件范围执行 Node 用例，以结构化事件记录文件、名称、状态与跳过原因。实际调用产品模块的集成用例与单元测试一并统计。 |
-| L2 安装包 | 实际执行 `npm pack`，比对打包结果、解包清单与源码的包名和版本，核对摘要、导出、资源、所有内置语言的 JSON 文件、非空文案、键与具名占位符、补丁。检查变更记录和许可，逐文件比对包内 worker、PDF.js 许可及整个 `cmaps/`（含 Adobe 许可）与锁定依赖。worker 只允许[解码器语言调整](architecture.md#语言服务)，另核对客户端和 worker 均无设备语言读取。解包后检查 `docs/` 仅含需求、架构、界面、测试规范与覆盖清单，排除旧设计、开发计划和验收记录。解包后执行客户端注册，核对 ID、工厂与注入声明。客户端只替代注册所需的 DOMMatrix。服务端在模拟宿主中检查真实工具、路由和消息处理器，仅替代 DSH 的 defineTool 构造器。 |
+| L2 安装包 | 实际执行 `npm pack --json`；解析同时接受 npm 11 的单项数组和 npm 12 按包名索引的单项对象，仍要求恰好一条记录并核对真实包名与版本。比对打包结果、解包清单与源码的包名和版本，核对摘要、导出、资源、所有内置语言的 JSON 文件、非空文案、键与具名占位符、补丁。检查变更记录和许可，逐文件比对包内 worker、PDF.js 许可及整个 `cmaps/`（含 Adobe 许可）与锁定依赖。worker 只允许[解码器语言调整](architecture.md#语言服务)，另核对客户端和 worker 均无设备语言读取。解包后检查 `docs/` 仅含需求、架构、界面、测试规范与覆盖清单，排除旧设计、开发计划和验收记录。解包后执行客户端注册，核对 ID、工厂与注入声明。客户端只替代注册所需的 DOMMatrix。服务端在模拟宿主中检查真实工具、路由和消息处理器，仅替代 DSH 的 defineTool 构造器。 |
 | 工具自检 | 独立运行基线比较的反例和 `tests/test_regressions.py`。后者只验证场景执行器，不代表运行了真实宿主。 |
 
 单独验证面板和对话流程可运行 `node --test product-regression.test.mjs`。另可用 `python -B testkit/tt.py contract` 在锁定的 DSH 依赖下复核服务端契约。该命令首次运行会准备依赖，无需启动 DSH。
 CI 的 push 到 main 和 PR 使用相同的完整命令，失败返回非零退出码。控制台列出差异，GitHub 作业摘要显示数量。完整本地结果在 `.regression/report.json`，包含实际执行的步骤、环境、用例、差异、包摘要或失败原因。此文件不进 Git，每次运行覆盖。
+
+### 属性与变异专项
+
+`npm run test:property` 与 `npm run test:mutation` 在临时副本中运行，不替代受影响用例和 `npm run regression`。
+
+- 属性测试：只运行 `navigation.test.mjs` 中以 `Property ` 开头的顶层行为用例。默认种子 `20261230`，可用 `TEST_SEED` 覆盖为十进制 uint32（0–4294967295），不合法取值使测试失败。用例按种子生成页数、起始页、操作序列与迟到时序，核对独立预期（页序、正文、边界错误）和不应变化的内容（画幅、视图修订号、视图同步、消息位置、取页次数）；失败信息包含种子与样本。它们也属于常规用例，`npm test` 与完整回归按默认种子执行；结果写入 `.regression/property.json`。
+- 变异样本：`tests/regression/mutations.json` 为非空 UTF-8 LF JSON 数组，每项仅有六个字符串字段：`id`（简短英文且唯一）、`file`（产品源相对路径）、`before`（源内唯一原文，按 LF 归一化）、`after`（错误替换；允许空串，表示删除 `before` 匹配处）、`test`（测试文件相对路径）、`name`（测试文件内单个完整顶层 Node 用例名，精确匹配）；除 `after` 外均须非空，且 `before` 与 `after` 不得相同。`npm run test:mutation` 先核对正常对照，再逐项只替换这一处并只运行指定用例；必须以断言失败（`ERR_ASSERTION`）拦截，未检出、对照失败、跳过、锚点失效、无关异常或执行错误均返回非零。结果写入 `.regression/mutation.json`。当前样本均作用于 `navigation.mjs`，无需重建：
+
+| id | 错误替换 | 拦截场景及其断言 |
+| --- | --- | --- |
+| `pages-past-end-clamps` | 越界取文夹到边界页并返回末页正文 | 100 页样本两端有效取文；两端越界和非法参数报错且不取页、不移动视图 |
+| `pages-base-current-view` | 无显式页码时以当前视图页为基准 | 视图移到 20、30 或 31 页后，第 10、20 页的旧发言仍读原页，视图不动 |
+| `pages-stale-read-pass` | 去掉取文提取后的失效检查 | 关闭时仍在提取的页面不返回正文，关闭后的视图状态不变 |
+| `navigate-relative-no-end-clamp` | 相对翻页缺少末页上限 | 第 10 页相对 +91 停在第 100 页并同步目标页，而非报错 |
+
+CI 在 PR 和 main 推送上，于 `npm run regression` 之后运行 `npm run test:mutation`。
 
 ### 比较与变更
 

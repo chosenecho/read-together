@@ -1,0 +1,34 @@
+[
+  {
+    "id": "pages-past-end-clamps",
+    "file": "navigation.mjs",
+    "before": "   if(target>s.total)throw Error(relative?'后面没有更多页了。':'这一页不存在。');",
+    "after": "   target=Math.max(1,Math.min(target,s.total));",
+    "test": "navigation.test.mjs",
+    "name": "pages rejects out-of-range targets at both ends without moving the view"
+  },
+  {
+    "id": "pages-base-current-view",
+    "file": "navigation.mjs",
+    "before": "   const base=turn.path===s.path&&hasTurnPage?turn.page:s.page;\n   const relative=a.relative!==undefined;\n   let target;\n   if(a.page!==undefined){if(!Number.isInteger(a.page))throw Error('请指定有效的文件页序。');target=a.page}\n   else if(relative){if(!Number.isInteger(a.relative))throw Error('relative 必须是整数。');target=base+a.relative}\n   else target=base;",
+    "after": "   const base=s.page;\n   const relative=a.relative!==undefined;\n   let target;\n   if(a.page!==undefined){if(!Number.isInteger(a.page))throw Error('请指定有效的文件页序。');target=a.page}\n   else if(relative){if(!Number.isInteger(a.relative))throw Error('relative 必须是整数。');target=base+a.relative}\n   else target=base;",
+    "test": "navigation.test.mjs",
+    "name": "pages reads the speaking page after the view moves and leaves that view untouched"
+  },
+  {
+    "id": "pages-stale-read-pass",
+    "file": "navigation.mjs",
+    "before": "   const path=s.path,source=doc;\n   const {text,truncated}=await readPageText(source,target);\n   check();\n   return truncated?{path,page:target,text,truncated:true}:{path,page:target,text};",
+    "after": "   const path=s.path,source=doc;\n   const {text,truncated}=await readPageText(source,target);\n   return truncated?{path,page:target,text,truncated:true}:{path,page:target,text};",
+    "test": "navigation.test.mjs",
+    "name": "delegated page snapshots validate their page and close invalidates pending reads"
+  },
+  {
+    "id": "navigate-relative-no-end-clamp",
+    "file": "navigation.mjs",
+    "before": "   if(relative)target=Math.max(1,Math.min(target,s.total));",
+    "after": "   if(relative)target=Math.max(1,target);",
+    "test": "navigation.test.mjs",
+    "name": "navigate clamps relative targets to both ends while explicit out-of-range pages leave the view untouched"
+  }
+]
