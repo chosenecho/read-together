@@ -905,3 +905,363 @@ test('late bookmark lookup cannot cancel a manual page being prepared',async()=>
  const [turn]=await Promise.allSettled([paging])
  assert.deepEqual([result.status,turn.status,m.snapshot().page],['rejected','fulfilled',4])
 })
+
+// —— TST-02: seeded property checks and boundary regressions for reading turns ——
+const DEFAULT_PROPERTY_SEED=20261230
+
+function propertySeed(){
+ const raw=process.env.TEST_SEED
+ if(raw===undefined)return DEFAULT_PROPERTY_SEED
+ if(!/^[0-9]+$/.test(raw)||Number(raw)>0xffffffff)throw Error('TEST_SEED 必须是十进制 uint32（0–4294967295）：'+raw)
+ return Number(raw)
+}
+
+function seededRandom(seed){
+ let state=seed>>>0
+ const next=()=>{
+  state=(state+0x6d2b79f5)>>>0
+  let t=state
+  t=Math.imul(t^(t>>>15),t|1)
+  t^=t+Math.imul(t^(t>>>7),t|61)
+  return ((t^(t>>>14))>>>0)/4294967296
+ }
+ return {
+  next,
+  int:(lo,hi)=>lo+Math.floor(next()*(hi-lo+1)),
+  pick:list=>list[Math.floor(next()*list.length)]
+ }
+}
+
+async function captured(promise){
+ try{return {value:await promise}}
+ catch(error){return {error:error?.message??String(error)}}
+}
+
+async function inSample(seed,sample,check){
+ try{await check()}
+ catch(error){
+  if(error&&typeof error.message==='string')error.message='seed='+seed+' sample='+JSON.stringify(sample)+'\n'+error.message
+  throw error
+ }
+}
+
+// Independent boundary expectations, deliberately not reusing navigation.mjs helpers.
+function expectedPagesRead(total,turnPage,args){
+ if(args.page!==undefined&&args.relative!==undefined)return {error:'page 和 relative 不能同时指定。'}
+ let target
+ if(args.page!==undefined){
+  if(!Number.isInteger(args.page))return {error:'请指定有效的文件页序。'}
+  target=args.page
+ }else if(args.relative!==undefined){
+  if(!Number.isInteger(args.relative))return {error:'relative 必须是整数。'}
+  target=turnPage+args.relative
+ }else target=turnPage
+ if(target<1)return {error:args.relative!==undefined?'前面没有更多页了。':'这一页不存在。'}
+ if(target>total)return {error:args.relative!==undefined?'后面没有更多页了。':'这一页不存在。'}
+ return {page:target,text:'Page '+target+' text'}
+}
+
+function expectedNavigateTarget(total,turnPage,args){
+ if(args.page===undefined&&args.relative===undefined)return {error:'请指定要前往的文件页序。'}
+ if(args.page!==undefined&&args.relative!==undefined)return {error:'page 和 relative 不能同时指定。'}
+ if(args.page!==undefined){
+  if(!Number.isInteger(args.page))return {error:'请指定有效的文件页序。'}
+  if(args.page<1||args.page>total)return {error:'这一页不存在。'}
+  return {page:args.page}
+ }
+ if(!Number.isInteger(args.relative))return {error:'relative 必须是整数。'}
+ return {page:Math.max(1,Math.min(turnPage+args.relative,total))}
+}
+
+test('pages rejects out-of-range targets at both ends without moving the view',async()=>{
+ const doc=makeDoc(100)
+ let extractions=0
+ const original=doc.getPage.bind(doc)
+ doc.getPage=async n=>{extractions++;return original(n)}
+ const {m,calls}=setup({docs:{'a.pdf':doc},render:async({doc,page})=>({doc,page})})
+ await m.open('a.pdf',undefined,10)
+ const turn={...m.snapshot()},frame=m.frame(),revision=turn.viewRevision,syncs=views(calls).length
+ const read=args=>captured(m.run({action:'pages',...args},turn))
+ assert.deepEqual(await read({}),{value:{path:'a.pdf',page:10,text:'Page 10 text'}})
+ assert.deepEqual(await read({page:1}),{value:{path:'a.pdf',page:1,text:'Page 1 text'}})
+ assert.deepEqual(await read({page:100}),{value:{path:'a.pdf',page:100,text:'Page 100 text'}})
+ assert.deepEqual(await read({relative:-9}),{value:{path:'a.pdf',page:1,text:'Page 1 text'}})
+ assert.deepEqual(await read({relative:90}),{value:{path:'a.pdf',page:100,text:'Page 100 text'}})
+ assert.equal(extractions,5)
+ for(const [args,message] of [
+  [{relative:-10},'前面没有更多页了。'],[{relative:91},'后面没有更多页了。'],
+  [{page:0},'这一页不存在。'],[{page:101},'这一页不存在。'],
+  [{page:1.5},'请指定有效的文件页序。'],[{relative:0.5},'relative 必须是整数。'],
+  [{page:1,relative:1},'page 和 relative 不能同时指定。']
+ ]){
+  assert.deepEqual(await read(args),{error:message},JSON.stringify(args))
+ }
+ assert.equal(extractions,5)
+ assert.equal(m.snapshot().page,10)
+ assert.equal(m.snapshot().visible,true)
+ assert.equal(m.frame(),frame)
+ assert.equal(m.frame().page,10)
+ assert.equal(m.snapshot().viewRevision,revision)
+ assert.equal(views(calls).length,syncs)
+})
+
+test('pages reads the speaking page after the view moves and leaves that view untouched',async()=>{
+ const {m,calls}=setup({docs:{'a.pdf':makeDoc(100)},render:async({doc,page})=>({doc,page})})
+ await m.open('a.pdf',undefined,10)
+ const at10={...m.snapshot()}
+ await m.locate(20)
+ const at20={...m.snapshot()}
+ await m.locate(30)
+ const state30={...m.snapshot()},frame30=m.frame(),syncs30=views(calls).length
+ const read=(turn,args={})=>captured(m.run({action:'pages',...args},turn))
+ assert.deepEqual(await read(at10),{value:{path:'a.pdf',page:10,text:'Page 10 text'}})
+ assert.deepEqual(await read(at10,{relative:1}),{value:{path:'a.pdf',page:11,text:'Page 11 text'}})
+ assert.deepEqual(await read(at10,{relative:-1}),{value:{path:'a.pdf',page:9,text:'Page 9 text'}})
+ assert.deepEqual(await read(at20),{value:{path:'a.pdf',page:20,text:'Page 20 text'}})
+ assert.deepEqual(await read(at20,{relative:1}),{value:{path:'a.pdf',page:21,text:'Page 21 text'}})
+ assert.deepEqual(await read(at10,{page:5}),{value:{path:'a.pdf',page:5,text:'Page 5 text'}})
+ assert.equal(m.snapshot().page,30)
+ assert.equal(m.frame(),frame30)
+ assert.equal(m.frame().page,30)
+ assert.equal(m.snapshot().viewRevision,state30.viewRevision)
+ assert.equal(views(calls).length,syncs30)
+ assert.deepEqual(await captured(m.run({action:'navigate',relative:1},{...m.snapshot()},undefined,()=>true,'job-speak')),{value:{path:'a.pdf',page:31}})
+ const state31={...m.snapshot()},frame31=m.frame(),syncs31=views(calls).length
+ assert.equal(state31.page,31)
+ assert.equal(frame31.page,31)
+ assert.deepEqual(await read(at10),{value:{path:'a.pdf',page:10,text:'Page 10 text'}})
+ assert.deepEqual(await read(at10,{relative:2}),{value:{path:'a.pdf',page:12,text:'Page 12 text'}})
+ assert.deepEqual(await read(at20),{value:{path:'a.pdf',page:20,text:'Page 20 text'}})
+ assert.equal(m.snapshot().page,31)
+ assert.equal(m.frame(),frame31)
+ assert.equal(m.snapshot().viewRevision,state31.viewRevision)
+ assert.equal(views(calls).length,syncs31)
+})
+
+test('navigate clamps relative targets to both ends while explicit out-of-range pages leave the view untouched',async()=>{
+ const {m,calls}=setup({docs:{'a.pdf':makeDoc(100)},render:async({doc,page})=>({doc,page})})
+ await m.open('a.pdf',undefined,10)
+ const go=(args,job)=>captured(m.run({action:'navigate',...args},{...m.snapshot()},undefined,()=>true,job))
+ let state={...m.snapshot()},frame=m.frame(),syncs=views(calls).length
+ for(const [args,message] of [
+  [{},'请指定要前往的文件页序。'],
+  [{page:0},'这一页不存在。'],[{page:101},'这一页不存在。'],
+  [{page:2.5},'请指定有效的文件页序。'],
+  [{page:1,relative:1},'page 和 relative 不能同时指定。']
+ ]){
+  assert.deepEqual(await go(args,'job-reject-'+JSON.stringify(args)),{error:message},JSON.stringify(args))
+  assert.equal(m.snapshot().page,10)
+  assert.equal(m.frame(),frame)
+  assert.equal(m.snapshot().viewRevision,state.viewRevision)
+  assert.equal(views(calls).length,syncs)
+ }
+ assert.deepEqual(await go({relative:91},'job-end'),{value:{path:'a.pdf',page:100}})
+ assert.equal(m.snapshot().page,100)
+ assert.equal(m.frame().page,100)
+ assert.ok(m.snapshot().viewRevision>state.viewRevision)
+ assert.equal(views(calls).length,syncs+1)
+ assert.equal(views(calls).at(-1).page,100)
+ state={...m.snapshot()};frame=m.frame();syncs=views(calls).length
+ assert.deepEqual(await go({relative:1},'job-end-again'),{value:{path:'a.pdf',page:100}})
+ assert.equal(m.snapshot().page,100)
+ assert.equal(m.frame().page,100)
+ assert.ok(m.snapshot().viewRevision>state.viewRevision)
+ assert.equal(views(calls).length,syncs+1)
+ assert.equal(views(calls).at(-1).page,100)
+ state={...m.snapshot()};frame=m.frame();syncs=views(calls).length
+ assert.deepEqual(await go({relative:-5},'job-middle'),{value:{path:'a.pdf',page:95}})
+ assert.equal(m.snapshot().page,95)
+ assert.equal(m.frame().page,95)
+ assert.equal(views(calls).length,syncs+1)
+ state={...m.snapshot()};frame=m.frame();syncs=views(calls).length
+ assert.deepEqual(await go({relative:-200},'job-start'),{value:{path:'a.pdf',page:1}})
+ assert.equal(m.snapshot().page,1)
+ assert.equal(m.frame().page,1)
+ assert.equal(views(calls).length,syncs+1)
+ state={...m.snapshot()};frame=m.frame();syncs=views(calls).length
+ assert.deepEqual(await go({relative:-1},'job-start-again'),{value:{path:'a.pdf',page:1}})
+ assert.equal(m.snapshot().page,1)
+ assert.equal(m.frame().page,1)
+ assert.ok(m.snapshot().viewRevision>state.viewRevision)
+ assert.equal(views(calls).length,syncs+1)
+ assert.equal(views(calls).at(-1).page,1)
+})
+
+test('Property 随机页序取文与导航遵守边界且取文不移动视图',async()=>{
+ const seed=propertySeed()
+ const random=seededRandom(seed)
+ for(let sample=0;sample<6;sample++){
+  const total=random.int(1,120)
+  const start=random.next()<0.3?random.pick([1,total]):random.int(1,total)
+  const doc=makeDoc(total)
+  let extractions=0
+  const original=doc.getPage.bind(doc)
+  doc.getPage=async n=>{extractions++;return original(n)}
+  const {m,calls}=setup({docs:{'a.pdf':doc},render:async({doc,page})=>({doc,page})})
+  await m.open('a.pdf',undefined,start)
+  const turns=[]
+  for(let step=0;step<32;step++){
+   turns.push({...m.snapshot()})
+   const baseSample={sample,step,total,start}
+   if(random.next()<0.55){
+    let index=random.int(0,turns.length-1)
+    if(turns.length>2&&random.next()<0.6)index=random.int(0,turns.length-2)
+    const turn=turns[index],args={}
+    switch(random.int(0,6)){
+     case 0:args.page=random.int(1,total);break
+     case 1:args.page=random.pick([0,total+1,total+5]);break
+     case 2:args.page=random.int(-3,total+3);break
+     case 3:args.relative=random.int(-5,5);break
+     case 4:args.relative=random.pick([-1,1])*random.int(Math.max(1,total),total+4);break
+     case 5:args.page=random.int(1,total);args.relative=random.pick([-1,1]);break
+     case 6:break
+    }
+    const expected=expectedPagesRead(total,turn.page,args)
+    const before={snapshot:{...m.snapshot()},frame:m.frame(),syncs:views(calls).length,extractions}
+    const outcome=await captured(m.run({action:'pages',...args},turn,undefined,()=>true,'job-'+sample+'-'+step))
+    await inSample(seed,{...baseSample,turnPage:turn.page,args},async()=>{
+     if('error' in expected){
+      assert.deepEqual(outcome,{error:expected.error})
+      assert.equal(extractions,before.extractions)
+     }else{
+      assert.deepEqual(outcome,{value:{path:'a.pdf',page:expected.page,text:expected.text}})
+      assert.equal(extractions,before.extractions+1)
+     }
+     assert.equal(m.snapshot().path,before.snapshot.path)
+     assert.equal(m.snapshot().page,before.snapshot.page)
+     assert.equal(m.snapshot().visible,before.snapshot.visible)
+     assert.equal(m.snapshot().viewRevision,before.snapshot.viewRevision)
+     assert.equal(m.frame(),before.frame)
+     assert.equal(views(calls).length,before.syncs)
+    })
+   }else{
+    const turn={...m.snapshot()},args={}
+    switch(random.int(0,5)){
+     case 0:args.page=random.int(1,total);break
+     case 1:args.page=random.int(-2,total+2);break
+     case 2:args.relative=random.int(-Math.min(total,6),Math.min(total,6));break
+     case 3:args.relative=random.pick([-1,1])*random.int(Math.max(1,total-1),total+4);break
+     case 4:args.page=random.int(1,total);args.relative=random.pick([-1,1]);break
+     case 5:break
+    }
+    const expected=expectedNavigateTarget(total,turn.page,args)
+    const before={snapshot:{...m.snapshot()},frame:m.frame(),syncs:views(calls).length}
+    const outcome=await captured(m.run({action:'navigate',...args},turn,undefined,()=>true,'job-'+sample+'-'+step))
+    await inSample(seed,{...baseSample,turnPage:turn.page,args},async()=>{
+     if('error' in expected){
+      assert.deepEqual(outcome,{error:expected.error})
+      assert.equal(m.snapshot().path,before.snapshot.path)
+      assert.equal(m.snapshot().page,before.snapshot.page)
+      assert.equal(m.snapshot().viewRevision,before.snapshot.viewRevision)
+      assert.equal(m.frame(),before.frame)
+      assert.equal(views(calls).length,before.syncs)
+     }else{
+      assert.deepEqual(outcome,{value:{path:'a.pdf',page:expected.page}})
+      assert.equal(m.snapshot().path,'a.pdf')
+      assert.equal(m.snapshot().page,expected.page)
+      assert.equal(m.frame().page,expected.page)
+      assert.equal(m.frame().doc,doc)
+      assert.ok(m.snapshot().viewRevision>before.snapshot.viewRevision)
+      assert.equal(views(calls).length,before.syncs+1)
+      assert.equal(views(calls).at(-1).page,expected.page)
+     }
+    })
+   }
+  }
+ }
+})
+
+test('Property 随机迟到取文与导航在接手后失效且不污染当前视图',async()=>{
+ const seed=propertySeed()
+ const random=seededRandom(seed)
+ for(let trial=0;trial<24;trial++){
+  const kind=random.pick(['pages-manual','pages-switch','pages-close','navigate-manual','navigate-switch','navigate-close'])
+  const totalA=random.int(8,100),startA=random.int(1,totalA),totalB=random.int(2,40)
+  const sample={trial,kind,totalA,startA,totalB}
+  if(kind.startsWith('pages')){
+   let readPage=random.int(1,totalA)
+   while(readPage===startA)readPage=random.int(1,totalA)
+   let takeoverPage=random.int(1,totalA)
+   while(takeoverPage===startA)takeoverPage=random.int(1,totalA)
+   const bPage=random.int(1,totalB)
+   const docA=makeDoc(totalA),docB=makeDoc(totalB)
+   let release,startedResolve
+   const started=new Promise(resolve=>{startedResolve=resolve})
+   const original=docA.getPage.bind(docA)
+   let hold=false
+   docA.getPage=async n=>{
+    if(hold){hold=false;startedResolve();await new Promise(resolve=>{release=resolve})}
+    return original(n)
+   }
+   const {m,calls}=setup({docs:{'a.pdf':docA,'b.pdf':docB},render:async({doc,page})=>({doc,page})})
+   await m.open('a.pdf',undefined,startA)
+   hold=true
+   const turn={...m.snapshot()}
+   const pending=m.run({action:'pages',page:readPage},turn)
+   await started
+   if(kind==='pages-manual')await m.locate(takeoverPage)
+   else if(kind==='pages-switch')await m.open('b.pdf',undefined,bPage)
+   else await m.close()
+   const after={...m.snapshot()},frame=m.frame(),syncs=views(calls).length
+   release()
+   const outcome=await captured(pending)
+   await inSample(seed,{...sample,readPage,takeoverPage,bPage},async()=>{
+    if(kind==='pages-manual'){
+     assert.deepEqual(outcome,{value:{path:'a.pdf',page:readPage,text:'Page '+readPage+' text'}})
+     assert.deepEqual([after.path,after.page],['a.pdf',takeoverPage])
+    }else{
+     assert.deepEqual(outcome,{error:'阅读任务已取消或目标已切换，请重试。'})
+     if(kind==='pages-switch')assert.deepEqual([after.path,after.page],['b.pdf',bPage])
+    }
+    assert.equal(m.snapshot().path,after.path)
+    assert.equal(m.snapshot().page,after.page)
+    assert.equal(m.snapshot().visible,after.visible)
+    assert.equal(m.snapshot().viewRevision,after.viewRevision)
+    assert.equal(m.frame(),frame)
+    assert.equal(views(calls).length,syncs)
+    if(kind==='pages-close'){
+     await m.reveal()
+     assert.deepEqual([m.snapshot().path,m.snapshot().page,m.snapshot().visible],['a.pdf',startA,true])
+    }
+   })
+  }else{
+   const delta=(random.next()<0.5?-1:1)*random.int(1,Math.max(1,totalA-1))
+   const target=Math.max(1,Math.min(startA+delta,totalA))
+   let takeoverPage=random.int(1,totalA)
+   while(takeoverPage===target||takeoverPage===startA)takeoverPage=random.int(1,totalA)
+   const bPage=random.int(1,totalB)
+   const docA=makeDoc(totalA),docB=makeDoc(totalB)
+   let release,startedResolve
+   const started=new Promise(resolve=>{startedResolve=resolve})
+   let hold=false
+   const render=async({doc,page})=>{
+    if(hold&&doc===docA&&page===target){hold=false;startedResolve();await new Promise(resolve=>{release=resolve})}
+    return {doc,page}
+   }
+   const {m,calls}=setup({docs:{'a.pdf':docA,'b.pdf':docB},render})
+   await m.open('a.pdf',undefined,startA)
+   hold=true
+   const turn={...m.snapshot()}
+   const pending=m.run({action:'navigate',relative:delta},turn,undefined,()=>true,'job-late')
+   await started
+   if(kind==='navigate-manual')await m.locate(takeoverPage)
+   else if(kind==='navigate-switch')await m.open('b.pdf',undefined,bPage)
+   else await m.close()
+   const after={...m.snapshot()},frame=m.frame(),syncs=views(calls).length
+   release()
+   const outcome=await captured(pending)
+   await inSample(seed,{...sample,delta,target,takeoverPage,bPage},async()=>{
+    assert.deepEqual(outcome,{error:'阅读任务已取消或目标已切换，请重试。'})
+    assert.equal(m.snapshot().path,after.path)
+    assert.equal(m.snapshot().page,after.page)
+    assert.equal(m.snapshot().visible,after.visible)
+    assert.equal(m.snapshot().viewRevision,after.viewRevision)
+    assert.equal(m.frame(),frame)
+    assert.equal(views(calls).length,syncs)
+    if(kind==='navigate-manual')assert.deepEqual([m.snapshot().path,m.snapshot().page],['a.pdf',takeoverPage])
+    if(kind==='navigate-switch')assert.deepEqual([m.snapshot().path,m.snapshot().page],['b.pdf',bPage])
+    if(kind==='navigate-close')assert.equal(m.snapshot().visible,false)
+   })
+  }
+ }
+})
