@@ -582,7 +582,7 @@ async function verifyDelivery(stage,action,prior=false){
   const sent=performance.timeOrigin+performance.now()
   insert('prior',1)
   const old=host.tool.execute({action:'pages'},{agent})
-  m.syncSubmission('prior',sent)
+   m.syncSubmission('prior',sent,m.captureSubmission())
   await answered.promise // The host already corrected this job. Delay only the response.
   await pollReader(call,()=>true,j=>m.run(j.args,j.turn,()=>{},()=>true,j.id))
   assert.equal((await old).page,10)
@@ -597,12 +597,13 @@ async function verifyDelivery(stage,action,prior=false){
  await settle()
  assert.deepEqual([m.snapshot().visible,m.frame().page],[!hidden,hidden?9:12])
  const time=performance.timeOrigin+performance.now()
- m.syncOnSend()
- insert('own',2)
+  m.syncOnSend()
+  const frame=m.captureSubmission()
+  insert('own',2)
  const args=hidden?{action,path:'b.pdf',page:5}:action==='navigate'?{action,relative:1}:{action}
  const ctl=new AbortController(),job=host.tool.execute(args,{agent,signal:ctl.signal})
  async function correct(){
-  m.syncSubmission('own',time)
+   m.syncSubmission('own',time,frame)
   await bound.promise
   await settle()
   const manual=hidden?null:m.locate(20)
@@ -711,7 +712,7 @@ async function speechRace({action,late=true,takeover='turn',stage,holdView,faile
  const event={agent,turn:1,message:{id:'message',source:{kind:'user',rpcId:'accepted'}}}
  const insert=()=>host.emit('agent/inbox/inserted',event)
  const echo=async()=>{
-  m.syncSubmission('accepted',time)
+  m.syncSubmission('accepted',time,frame)
   await new Promise(setImmediate)
  }
  await m.open('a.pdf',undefined,hidden?9:failedView?10:12)
@@ -723,6 +724,7 @@ async function speechRace({action,late=true,takeover='turn',stage,holdView,faile
  assert.equal(m.snapshot().syncStatus,failedView?'error':'saved')
  const time=performance.timeOrigin+performance.now()
  m.syncOnSend()
+ const frame=m.captureSubmission()
  if(!late)insert()
  holding=holdView
  const changes=[]

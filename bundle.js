@@ -26773,23 +26773,20 @@
       }
     };
     const syncing = /* @__PURE__ */ new Set();
-    let painted, sending, corrected;
+    let painted, corrected;
     async function publish(action, view2) {
       const reply = await call(action, view2);
       if (reply?.jobId && (!corrected || reply.order > corrected.order)) corrected = reply;
     }
+    function captureSubmission() {
+      return painted?.viewRevision === s.viewRevision && (painted.visible || painted.collapsed) ? painted : void 0;
+    }
     function syncOnSend() {
-      sending = painted?.viewRevision === s.viewRevision && (painted.visible || painted.collapsed) ? { view: painted, until: Infinity } : void 0;
       for (const view2 of syncing) if (view2.viewRevision === s.viewRevision) void publish("view", view2).catch(() => {
       });
     }
-    function syncSubmission(requestId, time) {
-      const sent = sending && sending.view.displayedAt <= time && time < sending.until;
-      const view2 = sent ? sending.view : [...syncing].findLast((v) => v.displayedAt <= time);
-      if (sent) {
-        sending = void 0;
-        if (view2.viewRevision === s.viewRevision && s.syncStatus === "saved") return;
-      } else if (!view2 || view2.path !== s.path || view2.version !== s.version || (view2.visible ? !s.visible : !view2.collapsed)) return;
+    function syncSubmission(requestId, time, view2) {
+      if (!view2 || view2.displayedAt > time) return;
       const { path, page, version: version2, viewRevision, displayedAt } = view2;
       const position2 = view2.visible ? { page } : { visible: false, collapsed: true };
       void publish("submission", { requestId, time, path, version: version2, viewRevision, displayedAt, ...position2 }).catch(() => {
@@ -26799,8 +26796,6 @@
       const revision = ++syncRevision;
       const view2 = { displayedAt: s.displayedAt, path: s.path, page: s.page, total: s.total, version: s.version, visible: s.visible, viewRevision: s.viewRevision };
       if (!s.visible && s.collapsed) view2.collapsed = true;
-      if (sending && view2.viewRevision !== sending.view.viewRevision)
-        sending.until = Math.min(sending.until, view2.displayedAt);
       painted = view2;
       syncing.add(view2);
       set({ syncStatus: "saving", syncError: "" });
@@ -27171,7 +27166,7 @@
       walk(s.outline);
       return best;
     }
-    const m = { retryRender: () => retryRender?.(), panelVisibility, activeChapter, set, call, open, run, outline, locate, view, reveal, close, cancelOpen, sync, syncOnSend, syncSubmission, retrySync: () => sync(), setLayout: (next) => {
+    const m = { retryRender: () => retryRender?.(), panelVisibility, activeChapter, set, call, open, run, outline, locate, view, reveal, close, cancelOpen, sync, syncOnSend, captureSubmission, syncSubmission, retrySync: () => sync(), setLayout: (next) => {
       layout = { ...layout, ...next };
     }, snapshot: () => s, subscribe: (f) => {
       listeners.add(f);
@@ -28650,6 +28645,76 @@ ${text}`;
     };
   }
 
+  // submission-positions.mjs
+  function createSubmissionObserver(binding) {
+    const records = /* @__PURE__ */ new WeakMap(), inactive = /* @__PURE__ */ new WeakMap();
+    return function observe(sid, face, capture, publish) {
+      if (typeof face?.beginSubmission !== "function") return;
+      let record = records.get(face);
+      if (!record) {
+        let restore = function(target = face) {
+          if (target !== face || observers.size) return false;
+          try {
+            if (Object.getOwnPropertyDescriptor(face, "beginSubmission")?.value !== begin) return false;
+            if (own) Object.defineProperty(face, "beginSubmission", own);
+            else delete face.beginSubmission;
+            return true;
+          } catch {
+            return false;
+          }
+        }, begin = function(input) {
+          if (!observers.size) {
+            restore();
+            return original.call(this, input);
+          }
+          const observer2 = Array.from(observers).at(-1);
+          if (this !== face) return original.call(this, input);
+          let frame, time, handle, accepted = false;
+          try {
+            time = performance.timeOrigin + performance.now();
+            frame = observer2.capture();
+          } catch {
+          }
+          if (!frame) return original.call(this, input);
+          const wrapped = Object.create(input, { onAccept: { value: function(...args) {
+            try {
+              return input.onAccept?.apply(this, args);
+            } finally {
+              if (!accepted) {
+                accepted = true;
+                try {
+                  if (handle?.requestId && binding(observer2.sid)?.session === face)
+                    observer2.publish(handle.requestId, time, frame);
+                } catch {
+                }
+              }
+            }
+          } } });
+          handle = original.call(this, wrapped);
+          return handle;
+        };
+        inactive.get(face.beginSubmission)?.(face);
+        const original = face.beginSubmission, own = Object.getOwnPropertyDescriptor(face, "beginSubmission");
+        const observers = /* @__PURE__ */ new Set();
+        record = { observers, begin, restore };
+        try {
+          Object.defineProperty(face, "beginSubmission", { value: begin, configurable: true, writable: true, enumerable: own?.enumerable ?? false });
+        } catch {
+          return;
+        }
+        records.set(face, record);
+      }
+      const observer = { sid, capture, publish };
+      record.observers.add(observer);
+      return () => {
+        if (!record.observers.delete(observer) || record.observers.size) return;
+        records.delete(face);
+        inactive.set(record.begin, record.restore);
+        if (!record.restore()) queueMicrotask(record.restore);
+      };
+    };
+  }
+
   // client.js
   GlobalWorkerOptions.workerSrc = "/ka-reading-worker";
   window.__ModuleLoader__.load({ id: "dsh-reading-together", factory(require2) {
@@ -28725,10 +28790,11 @@ ${text}`;
       models.set(sid, m);
       return m;
     }
-    return { inject: ["locale", "slots", "sidebarRightTabs", "sidebarRight"], apply(ctx) {
+    return { inject: ["locale", "slots", "sidebarRightTabs", "sidebarRight", "sessions"], apply(ctx) {
       host = ctx.sidebarRight;
       const ns = "readingTogether";
       locale = ctx.locale;
+      const observeSubmission = createSubmissionObserver((sid) => ctx.sessions.binding(sid));
       ctx.effect(() => locale.register(ns, dictionaries));
       t = ctx.locale.bind(ns);
       const useLanguage = () => useSyncExternalStore((fn) => ctx.locale.subscribe(fn), () => ctx.locale.getSnapshot());
@@ -28740,19 +28806,13 @@ ${text}`;
         void models.get(sid)?.close().catch(() => {
         });
       }));
-      function SubmissionPositions({ sessionId, useSession }) {
-        const pending = useSession((state) => state.pendingSubmissions);
-        const seen = require2("react").useRef(/* @__PURE__ */ new Set());
-        useLayoutEffect(() => {
-          for (const { requestId, time } of pending) {
-            if (!seen.current.has(requestId)) model(sessionId).syncSubmission(requestId, time);
-          }
-          seen.current = new Set(pending.map((item) => item.requestId));
-        }, [sessionId, pending]);
-        return null;
-      }
-      function Entry({ sessionId, inputActions, useSession }) {
+      function Entry({ sessionId, inputActions }) {
+        const face = ctx.sessions.binding(sessionId)?.session;
         useLayoutEffect(() => bindQuoteInput(model(sessionId), inputActions), [sessionId, inputActions]);
+        useLayoutEffect(() => {
+          const m = model(sessionId);
+          return observeSubmission(sessionId, face, m.captureSubmission, m.syncSubmission);
+        }, [sessionId, face]);
         useEffect(() => {
           const m = model(sessionId);
           let stopped = false, timer;
@@ -28802,7 +28862,7 @@ ${text}`;
             m.cancelOpen();
           };
         }, [sessionId]);
-        return h(SubmissionPositions, { key: sessionId, sessionId, useSession });
+        return null;
       }
       function SourceActions({ sessionId, useInput }) {
         useLanguage();
