@@ -60,3 +60,58 @@ test('native exceptions propagate even when the observer cannot report',()=>{
  observe('same',face,()=>1,()=>{})
  assert.throws(()=>face.beginSubmission({}),e=>e===error)
 })
+
+function wrap(face){
+ const inner=face.beginSubmission
+ face.beginSubmission=function(input){return inner.call(this,input)}
+ return ()=>{face.beginSubmission=inner}
+}
+
+test('ten interleaved unmounts restore inherited and own methods in either order',async()=>{
+ for(const inherited of [true,false])for(const outerFirst of [true,false]){
+  const native=()=>{},face=inherited?Object.create({beginSubmission:native}):{}
+  if(!inherited)Object.defineProperty(face,'beginSubmission',{value:native,configurable:true})
+  const original=Object.getOwnPropertyDescriptor(face,'beginSubmission')
+  const observe=createSubmissionObserver(()=>({session:face}))
+  for(let i=0;i<10;i++){
+   const off=observe('s',face,()=>1,()=>{}),release=wrap(face)
+   if(outerFirst){release();off()}else{off();release()}
+   await Promise.resolve()
+   assert.equal(face.beginSubmission,native)
+   assert.deepEqual(Object.getOwnPropertyDescriptor(face,'beginSubmission'),original)
+  }
+ }
+})
+
+test('late release and remount preserve the outer layer, new observer and pending receipt',async()=>{
+ for(const timing of ['send','remount','immediate']){
+  const {face,mount,attempts,reports,move}=windowFixture(),native=face.beginSubmission
+  const off=mount(),release=wrap(face),outer=face.beginSubmission
+  let calls=0
+  face.beginSubmission({onAccept(){calls++}})
+  off();move(18)
+  if(timing!=='immediate')await Promise.resolve()
+  assert.equal(face.beginSubmission,outer)
+  release()
+  let stop
+  if(timing==='send'){
+   const input={}
+   assert.equal(face.beginSubmission(input),attempts[1].handle)
+   assert.equal(attempts[1].input,input)
+  }else{
+   stop=mount()
+   const current=face.beginSubmission
+   await Promise.resolve()
+   assert.equal(face.beginSubmission,current)
+   face.beginSubmission({});move(24)
+   attempts[1].input.onAccept()
+   if(timing==='remount')stop()
+  }
+  attempts[0].input.onAccept()
+  assert.equal(calls,1)
+  assert.equal(attempts.length,2)
+  assert.deepEqual(reports,timing==='send'?[['1',12]]:[['2',18],['1',12]])
+  if(timing==='immediate')stop()
+  assert.equal(face.beginSubmission,native)
+ }
+})

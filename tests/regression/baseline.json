@@ -299,8 +299,10 @@
     ],
     "submission-positions.test.mjs": [
       "duplicate mounts, nested layers and native callbacks preserve the handle and receiver",
+      "late release and remount preserve the outer layer, new observer and pending receipt",
       "native exceptions propagate even when the observer cannot report",
-      "same-text senders keep independent frames through queue, retry and reverse acceptance"
+      "same-text senders keep independent frames through queue, retry and reverse acceptance",
+      "ten interleaved unmounts restore inherited and own methods in either order"
     ],
     "tests/phase2-host.test.mjs": [
       "a successful navigation updates the captured message only",
@@ -364,7 +366,7 @@
     "quote.test.mjs": "646f5d344b4187569f4778c74b02890676fe72b92f56936412cf94d27729ee25",
     "regression.test.mjs": "4c307987f3a64ffd1fc93bab2b7aa17aef383736f9355ad0145ccf3ed2b81c2d",
     "selection-ui.test.mjs": "f4923c89aa313fd1aa91be6720d870c17d923e46783ab38b4f02635422b81c9a",
-    "submission-positions.test.mjs": "3a15852ce128a4c59b968b22d5e0531dd759445371ee5bd005281d7ac8a9300e",
+    "submission-positions.test.mjs": "c96542acb2f135e2c3c48ca992dad414ab524f22161d040da112daccb7229b46",
     "tests/host-fixture.mjs": "19d136484eb0fcee5dfbb8d19841c1ff8f3a55523ffa674be06b97d53544df40",
     "tests/phase2-host.test.mjs": "9f7fa962d559916e73f1cbcb3c60c07aa190f545246061c357f3815d1b0d5fbe",
     "tests/phase3-host.test.mjs": "9d4046eec4c0d251c333c36f49577f33a72b3359c25eaad3122c15245d8156fc",

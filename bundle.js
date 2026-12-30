@@ -28647,14 +28647,28 @@ ${text}`;
 
   // submission-positions.mjs
   function createSubmissionObserver(binding) {
-    const records = /* @__PURE__ */ new WeakMap();
+    const records = /* @__PURE__ */ new WeakMap(), inactive = /* @__PURE__ */ new WeakMap();
     return function observe(sid, face, capture, publish) {
       if (typeof face?.beginSubmission !== "function") return;
       let record = records.get(face);
       if (!record) {
-        let begin = function(input) {
+        let restore = function(target = face) {
+          if (target !== face || observers.size) return false;
+          try {
+            if (Object.getOwnPropertyDescriptor(face, "beginSubmission")?.value !== begin) return false;
+            if (own) Object.defineProperty(face, "beginSubmission", own);
+            else delete face.beginSubmission;
+            return true;
+          } catch {
+            return false;
+          }
+        }, begin = function(input) {
+          if (!observers.size) {
+            restore();
+            return original.call(this, input);
+          }
           const observer2 = Array.from(observers).at(-1);
-          if (!observer2 || this !== face) return original.call(this, input);
+          if (this !== face) return original.call(this, input);
           let frame, time, handle, accepted = false;
           try {
             time = performance.timeOrigin + performance.now();
@@ -28679,14 +28693,15 @@ ${text}`;
           handle = original.call(this, wrapped);
           return handle;
         };
+        inactive.get(face.beginSubmission)?.(face);
         const original = face.beginSubmission, own = Object.getOwnPropertyDescriptor(face, "beginSubmission");
         const observers = /* @__PURE__ */ new Set();
+        record = { observers, begin, restore };
         try {
           Object.defineProperty(face, "beginSubmission", { value: begin, configurable: true, writable: true, enumerable: own?.enumerable ?? false });
         } catch {
           return;
         }
-        record = { observers, begin, own };
         records.set(face, record);
       }
       const observer = { sid, capture, publish };
@@ -28694,9 +28709,8 @@ ${text}`;
       return () => {
         if (!record.observers.delete(observer) || record.observers.size) return;
         records.delete(face);
-        if (face.beginSubmission !== record.begin) return;
-        if (record.own) Object.defineProperty(face, "beginSubmission", record.own);
-        else delete face.beginSubmission;
+        inactive.set(record.begin, record.restore);
+        if (!record.restore()) queueMicrotask(record.restore);
       };
     };
   }
