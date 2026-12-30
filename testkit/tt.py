@@ -39,6 +39,7 @@ def contract(_args):
 
 def test(args):
     cfg = config.load()
+    cfg['preset'] = args.preset
     import scenario
     scenarios = sorted((config.ROOT / "tests" / "scenarios").glob("*.yaml"))
     if args.case:
@@ -72,6 +73,7 @@ sub.add_parser("contract")
 test_parser = sub.add_parser("test")
 test_parser.add_argument("--level", default="L3")
 test_parser.add_argument("--case")
+test_parser.add_argument("--preset", choices=['ptc', 'standard'], default='ptc')
 test_parser.add_argument("--out", type=Path)
 args = parser.parse_args()
 result = {"check": check, "contract": contract, "test": test}[args.command](args)

@@ -40,7 +40,8 @@ def pack(cfg, repo, dest):
     out.mkdir(exist_ok=True)
     done = subprocess.run([str(runtime.npm_bin(cfg)), 'pack', '--json', '--ignore-scripts', '--pack-destination', str(out)],
                           cwd=repo, capture_output=True, text=True, env=runtime.node_env(cfg), check=True)
-    info = json.loads(done.stdout)[0]
+    result = json.loads(done.stdout)
+    info = result[0] if isinstance(result, list) else result[dest.name]
     archive = out / info['filename']
     digest = base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode('ascii')
     if info['integrity'] != 'sha512-' + digest:
@@ -105,7 +106,12 @@ class Host:
             {'name': 'tt-profile', 'private': True, 'dsh': {'profile': {'bundles': bundles}}, 'dependencies': deps},
             indent=2), encoding='utf8')
         m = self.cfg['model']
-        (self.profile / 'cordis.patch.yml').write_text(f'''- id: agent-default-model
+        legacy = '''- id: agent-preset-registry
+  config:
+    default: standard
+    legacyEnabled: true
+''' if self.cfg.get('preset') == 'standard' else ''
+        (self.profile / 'cordis.patch.yml').write_text(legacy + f'''- id: agent-default-model
   config:
     provider: tt
     model: tt-model
@@ -121,6 +127,9 @@ class Host:
             contextWindow: {m["context_window"]}
             maxTokens: {m["max_tokens"]}
             input: [text, image]
+- id: working-directory
+  config:
+    defaultDirectory: {json.dumps(str(self.work))}
 - id: working-directory-context
   disabled: true
 - id: session-title-llm
@@ -140,7 +149,7 @@ class Host:
                    DSH_HOME=str(self.home / '.dsh'), TT_MODEL_KEY='tt-local', DSH_TELEMETRY_MODE='DISABLED',
                    NO_PROXY='*', PYTHONDONTWRITEBYTECODE='1')
         command = [str(runtime.node_bin(self.cfg)), '--require', str(KIT / 'loopback.cjs'), str(runtime.dsh_bin(self.cfg)),
-                   'web', '--no-open', '--host', '127.0.0.1', '--port', str(port)]
+                   '--profile', 'web', '--no-open', '--host', '127.0.0.1', '--port', str(port)]
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if platform.system() == 'Windows' else 0
         self.log_handle = self.log.open('w', encoding='utf8')
         self.proc = subprocess.Popen(command, cwd=self.work, env=env, stdout=self.log_handle,

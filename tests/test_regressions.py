@@ -14,6 +14,13 @@ CASES = ROOT / 'tests' / 'scenarios'
 
 
 class ScenarioTests(unittest.TestCase):
+    def test_ptc_result_requires_the_nested_value(self):
+        from model import program_result
+        for raw in ['done', '{}', '{"ok":false}', '{"ok":true,"value":null}']:
+            self.assertTrue(program_result(raw).startswith('Error:'), raw)
+        self.assertEqual(program_result('{"ok":true,"value":{"success":false}}\nHost notice'), '{"success":false}')
+        self.assertEqual(program_result('{"ok":true,"value":"page two"}'), 'page two')
+
     def test_previous_page_evidence_only_counts_while_in_context(self):
         call = dict(id='previous', name='reading_document', args={'action': 'pages'})
         server = SimpleNamespace(calls=[call])

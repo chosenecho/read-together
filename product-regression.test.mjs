@@ -1086,14 +1086,12 @@ test('R1 submission echo picks the painted page at send across two quick turns a
   const second = r.m.locate(14)
   await settle()
   assert.deepEqual(position(r.m),visible(A,14))
-  const time = r.m.snapshot().displayedAt
+  draft(r)
+  const attempt=r.begin('at14')
   const third = r.m.locate(20)
   await settle()
   assert.deepEqual(position(r.m),visible(A,20))
-  const pendingSubmissions = [{requestId:'at14',time,text:'private',attachments:[{}]}]
-  const entry = r.slot('conversation.session.header.actions',{useSession:select => select({pendingSubmissions})})
-  const observer = entry.render()
-  if (observer) mount(t,observer.type,observer.props,['layout'])
+  attempt.accept()
   await settle()
   const snapshots = r.requests.filter(d => d.action === 'submission')
   sync.release()
@@ -1175,15 +1173,13 @@ test('R2 a second collapse before tool creation supersedes a queued hidden open'
 
 test('R2 submission reports an outstanding collapse without a page, never a closed tab', async t => {
   const r = await reader(t)
+  draft(r)
   await r.m.open(A,undefined,9)
   for (const collapsed of [true,false]) {
     const gate = holdRequest('view')
     const hiding = collapsed ? r.m.panelVisibility(false) : r.m.close()
     const view = await gate.held
-    const pendingSubmissions = [{requestId:collapsed ? 'hidden' : 'closed',time:view.displayedAt}]
-    const entry = r.slot('conversation.session.header.actions',{useSession:select => select({pendingSubmissions})})
-    const observer = entry.render()
-    mount(t,observer.type,observer.props,['layout'])
+    r.begin(collapsed ? 'hidden' : 'closed').accept()
     await settle()
     const snapshots = r.requests.filter(d => d.action === 'submission')
     gate.release()
@@ -1216,19 +1212,20 @@ test('R1/R2 send retains the confirmed '+state+' frame until the accepted echo',
   const time = performance.timeOrigin+performance.now()
   input.phase = 'sending'
   input.actions.render()
+  const attempt=r.begin('speech'),until=performance.timeOrigin+performance.now()
   r.offline = false
   if (hidden) await r.m.panelVisibility(true)
   await r.m.locate(20)
   input.phase = 'plain'
   input.actions.render()
-  const pendingSubmissions = [{requestId:'speech',time,text:'draft text',attachments:[{}]}]
-  const observer = r.slot('conversation.session.header.actions',{useSession:select => select({pendingSubmissions})}).render()
-  const echo = mount(t,observer.type,observer.props,['layout'])
-  echo.render()
+  attempt.accept()
+  input.input.render()
+  attempt.accept()
   await settle()
   const snapshots = r.requests.filter(d => d.action === 'submission')
-  assert.deepEqual(snapshots.map(d => [d.requestId,d.time,d.path,d.viewRevision,d.page,d.collapsed]),
-    [['speech',time,A,sent.viewRevision,hidden ? undefined : 12,hidden ? true : undefined]])
+  assert.ok(snapshots[0].time>=time&&snapshots[0].time<=until)
+  assert.deepEqual(snapshots.map(d => [d.requestId,d.path,d.viewRevision,d.page,d.collapsed]),
+    [['speech',A,sent.viewRevision,hidden ? undefined : 12,hidden ? true : undefined]])
   assert.doesNotMatch(JSON.stringify(snapshots),/draft text|attachments|total/)
   assert.deepEqual(position(r.m),visible(A,20))
   assert.deepEqual(input.sent,[])
@@ -1237,19 +1234,17 @@ test('R1/R2 send retains the confirmed '+state+' frame until the accepted echo',
 test('R1/R2 send discards a failed attempt and excludes a stale echo from a later paint',async t => {
   const r = await reader(t), input = draft(r)
   await r.m.open(A,undefined,12)
-  const missed = performance.timeOrigin+performance.now()
   input.phase = 'sending'
   input.actions.render()
+  r.begin('old').abandon()
   input.phase = 'plain'
   input.actions.render()
   await r.m.locate(14)
-  const time = performance.timeOrigin+performance.now()
   input.phase = 'sending'
   input.actions.render()
+  const attempt=r.begin('new')
   await r.m.locate(20)
-  const pendingSubmissions = [{requestId:'old',time:missed},{requestId:'new',time}]
-  const observer = r.slot('conversation.session.header.actions',{useSession:select => select({pendingSubmissions})}).render()
-  mount(t,observer.type,observer.props,['layout'])
+  attempt.accept()
   await settle()
   assert.deepEqual(r.requests.filter(d => d.action === 'submission').map(d => [d.requestId,d.page]),[['new',14]])
   assert.deepEqual(position(r.m),visible(A,20))

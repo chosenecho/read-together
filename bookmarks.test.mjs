@@ -47,7 +47,9 @@ function fixture({pdfs = ['/work/book.pdf'], bookmarks, policy, conflictOnWrite 
         await hooks.afterBookmarkRead?.()
         return bytes
       },
-      writeText: async (path, text, intent, _encoding, boundPolicy) => {
+      writeText: async (path, text, {createMode, expected:intent}, signal, boundPolicy) => {
+        assert.equal(createMode,0o644)
+        assert.equal(signal,undefined)
         writes.push({path, text, intent, policy: boundPolicy})
         if (conflictOnWrite) throw Error('conflict')
         const old = files.get(path)
@@ -346,7 +348,8 @@ test('bookmark storage stays inside each session workspace and does not leak acr
         if(!file)throw Object.assign(Error('not found'),{code:'FS_NOT_FOUND'})
         return Buffer.from(file.text,'utf8')
       },
-      writeText:async(path,text,intent)=>{
+      writeText:async(path,text,{createMode,expected:intent})=>{
+        assert.equal(createMode,0o644)
         writes.push(path)
         const old=files.get(path)
         if(intent.kind==='createIfAbsent'?!!old:old?.version!==intent.version)throw Error('conflict')
