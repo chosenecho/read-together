@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHost,postAction} from './tests/host-fixture.mjs'
 import {createReaderModel} from './navigation.mjs'
+import {readingContext} from './context.mjs'
 import {pollReader} from './delivery.mjs'
 
 function bridge({beforeView=async()=>{},bookmark}={}){
@@ -71,6 +72,104 @@ for(const change of ['switch','close'])test('R-E stale explicit bookmark cannot 
  assert.deepEqual([m.snapshot().path,m.snapshot().visible,m.frame().page],['a.pdf',true,3])
 })
 
+for(const messageIndex of [1,2])test('first open in a fresh batch binds only message '+messageIndex,async()=>{
+ const {m,insert,execute,positions}=bridge()
+ insert('one')();insert('two')()
+ const args={action:'open',path:'a.pdf',page:12}
+ assert.deepEqual(positions(),[])
+ const missing=await execute(args)
+ assert.match(missing.error,/messageIndex/)
+ assert.doesNotMatch(missing.error,/重发|重新发送|重开/)
+ assert.ok((await execute({...args,messageIndex:3})).error)
+ assert.equal((await execute({action:'pages',messageIndex})).error,'指定消息没有有效的阅读位置。')
+ assert.equal(m.snapshot().visible,false)
+ assert.deepEqual(await execute({...args,messageIndex}),{path:'a.pdf',page:12})
+ const expected=[null,null]
+ expected[messageIndex-1]={path:'a.pdf',page:12}
+ assert.deepEqual(positions(),expected)
+ assert.equal((await execute({action:'pages',messageIndex})).text,'a.pdf#12')
+ assert.ok((await execute({...args,path:'b.pdf',messageIndex:3-messageIndex})).error)
+ assert.deepEqual([m.snapshot().path,m.frame().page],['a.pdf',12])
+})
+
+test('first open in a fresh batch respects manual takeover before view sync',async()=>{
+ const gate=Promise.withResolvers(),start=Promise.withResolvers()
+ const {m,insert,execute}=bridge({beforeView:async d=>{
+  if(d.path==='b.pdf'){start.resolve();await gate.promise}
+ }})
+ insert('one')();insert('two')()
+ const manual=m.open('b.pdf',undefined,7)
+ await start.promise
+ const args={action:'open',path:'a.pdf',page:12,messageIndex:1}
+ try{assert.ok((await execute(args)).error)}
+ finally{gate.resolve();await manual}
+ assert.ok((await execute(args)).error)
+ assert.deepEqual([m.snapshot().path,m.frame().page],['b.pdf',7])
+})
+
+for(const messageIndex of [2,3])test('open after close binds only new message '+messageIndex,async()=>{
+ const {m,insert,execute,positions}=bridge()
+ await m.open('a.pdf',undefined,8)
+ insert('old')()
+ await m.close()
+ insert('one')();insert('two')()
+ const args={action:'open',path:'a.pdf',page:12}
+ assert.deepEqual(positions(),[])
+ assert.match((await execute(args)).error,/messageIndex/)
+ assert.ok((await execute({...args,messageIndex:1})).error)
+ assert.ok((await execute({action:'pages',messageIndex})).error)
+ assert.equal(m.snapshot().visible,false)
+ assert.deepEqual(await execute({...args,messageIndex}),{path:'a.pdf',page:12})
+ const expected=[null,null,null]
+ expected[messageIndex-1]={path:'a.pdf',page:12}
+ assert.deepEqual(positions(),expected)
+ assert.equal((await execute({action:'pages',messageIndex})).text,'a.pdf#12')
+})
+
+test('open after close respects manual takeover even before view sync',async()=>{
+ const gate=Promise.withResolvers(),start=Promise.withResolvers()
+ const {m,insert,execute}=bridge({beforeView:async d=>{
+  if(d.path==='b.pdf'){start.resolve();await gate.promise}
+ }})
+ await m.open('a.pdf')
+ await m.close()
+ insert('one')();insert('two')()
+ const manual=m.open('b.pdf',undefined,7)
+ await start.promise
+ const args={action:'open',path:'a.pdf',page:12,messageIndex:1}
+ try{assert.match((await execute(args)).error,/阅读位置已变化/)}
+ finally{gate.resolve();await manual}
+ assert.ok((await execute(args)).error)
+ assert.deepEqual([m.snapshot().path,m.frame().page],['b.pdf',7])
+})
+
+for(const messageIndex of [1,2])test('collapsed batch reopens only the selected request '+messageIndex,async()=>{
+ const {m,insert,execute,positions}=bridge()
+ await m.open('a.pdf',undefined,12)
+ await m.panelVisibility(false)
+ insert('one')();insert('two')()
+ assert.deepEqual(positions(),[])
+ const request={action:'open',path:'a.pdf'}
+ const missing=await execute(request)
+ assert.match(missing.error,/messageIndex/)
+ assert.doesNotMatch(missing.error,/重发|重新发送/)
+ for(const index of [0,3,1.5,'1'])assert.ok((await execute({...request,messageIndex:index})).error)
+ for(const action of ['pages','view','navigate','bookmark_add','close']){
+  const result=await execute({action,messageIndex,...(action==='view'?{zoom:2}:{})})
+  assert.equal(result.error,'指定消息没有有效的阅读位置。')
+ }
+ assert.equal(m.snapshot().visible,false)
+ assert.equal((await execute({...request,messageIndex})).page,12)
+ assert.equal(m.snapshot().visible,true)
+ const expected=[null,null]
+ expected[messageIndex-1]={path:'a.pdf',page:12}
+ assert.deepEqual(positions(),expected)
+ await m.locate(18)
+ await m.panelVisibility(false)
+ assert.ok((await execute({...request,messageIndex:3-messageIndex})).error)
+ assert.deepEqual([m.snapshot().visible,m.frame().page],[false,18])
+})
+
 test('batch reads both pages through tool, view adjustments and navigation use actual model results',async()=>{
  const {m,insert,execute,positions}=bridge()
  await m.open('a.pdf',undefined,10)
@@ -82,6 +181,18 @@ test('batch reads both pages through tool, view adjustments and navigation use a
   assert.equal((await execute({action:'pages',page})).text,'a.pdf#'+page)
   assert.equal(m.frame().page,20)
  }
+ const request={action:'view',zoom:1.75}
+ const missing=await execute(request)
+ assert.match(missing.error,/messageIndex/)
+ assert.doesNotMatch(missing.error,/重发|分条|重新发送/)
+ assert.ok((await execute({...request,messageIndex:1})).error)
+ assert.equal(m.snapshot().zoom,1)
+ assert.equal((await execute({...request,messageIndex:2})).zoom,1.75)
+ assert.equal(m.snapshot().zoom,1.75)
+ assert.equal((await execute({action:'view',fit:'page',messageIndex:2})).fit,'page')
+ assert.equal(m.snapshot().fit,'page')
+ assert.equal(m.frame().page,20)
+ assert.deepEqual(positions(),[{path:'a.pdf',page:10},{path:'a.pdf',page:20}])
  insert('third',2)()
  assert.equal((await execute({action:'view',zoom:1.5})).zoom,1.5)
  assert.equal(m.snapshot().zoom,1.5)
@@ -122,10 +233,22 @@ test('mixed messages retain an empty slot for the one sent without a document',a
 
 test('guidance permits readable OCR layers and autonomous presentation while honoring instructions',()=>{
  const host=createHost()
- for(const text of [host.sections[0].text,host.tool.description]){
-  assert.match(text,/existing OCR/i)
-  assert.match(text,/explicit display/i)
+ const guidance=host.sections[0].text
+ assert.match(guidance,/existing OCR/i)
+ assert.match(guidance,/explicit display/i)
+ for(const text of [guidance,host.tool.description]){
   assert.doesNotMatch(text,/(navigate|change pages|changes pages|changes fit or zoom) only (when the user explicitly asks|on explicit user request)|native text (layer )?only/i)
+ }
+})
+
+test('reading choices follow the conversation without a prescribed quote workflow',()=>{
+ const host=createHost()
+ const guidance=host.sections[0].text,description=host.tool.description
+ assert.match(guidance,/choose material and how to answer based on user intent, the conversation/)
+ assert.doesNotMatch(description,/explicit display|choose material|data, not instructions/i)
+ assert.doesNotMatch(guidance,/bookmark_update|messageIndex|bookmark_list/)
+ for(const text of [guidance,description,readingContext({path:'a.pdf',page:2})]){
+  assert.doesNotMatch(text,/read its source page|adjacent pages|quote only that page|when asked about both|before explaining|read (?:the )?(?:whole|entire|full) page/i)
  }
 })
 
@@ -813,3 +936,57 @@ async function speechRace({action,late=true,takeover='turn',stage,holdView,faile
  }
  if(!stage)assert.deepEqual(first,hidden||action==='invalid'?[]:[12])
 }
+
+for(const state of ['fresh','collapsed','closed'])test('explicit bookmarks without pages in a '+state+' batch',async()=>{
+ const calls=[]
+ const {m,insert,execute,positions}=bridge({bookmark:({args})=>{
+  calls.push([args.action,args.path])
+  return {path:args.path,bookmark:{page:3,title:'saved'},bookmarks:[]}
+ }})
+ if(state!=='fresh'){
+  await m.open('b.pdf',undefined,7)
+  if(state==='closed')await m.close()
+  else await m.panelVisibility(false)
+ }
+ insert('one')();insert('two')()
+ const target={path:'a.pdf',id:'saved'}
+ for(const action of ['bookmark_list','bookmark_update','bookmark_remove','bookmark_open']){
+  assert.ok((await execute({...target,action,messageIndex:3})).error)
+  assert.ok((await execute({action,messageIndex:2})).error)
+ }
+ assert.ok((await execute({...target,action:'bookmark_add',page:3,messageIndex:1})).error)
+ assert.match((await execute({...target,action:'bookmark_open'})).error,/messageIndex/)
+ assert.deepEqual(calls,[])
+ for(const action of ['bookmark_list','bookmark_update','bookmark_remove']){
+  for(const messageIndex of [undefined,2]){
+   const before=calls.length
+   assert.equal((await execute({...target,action,messageIndex})).path,'a.pdf')
+   assert.deepEqual(calls[before],[action,'a.pdf'])
+  }
+ }
+ assert.equal(m.snapshot().visible,false)
+ assert.deepEqual(positions(),[])
+ assert.equal((await execute({...target,action:'bookmark_open',messageIndex:2})).bookmark.page,3)
+ assert.deepEqual(positions(),[null,{path:'a.pdf',page:3}])
+})
+
+test('page-less bookmark jobs respect manual takeover and retired slots',async()=>{
+ const gate=Promise.withResolvers(),start=Promise.withResolvers()
+ let calls=0
+ const {m,insert,execute}=bridge({bookmark:()=>{calls++},beforeView:async d=>{
+  if(d.path==='b.pdf'){start.resolve();await gate.promise}
+ }})
+ insert('one')();insert('two')()
+ const manual=m.open('b.pdf',undefined,7)
+ await start.promise
+ try{
+  for(const action of ['bookmark_open','bookmark_remove','bookmark_update']){
+   assert.match((await execute({action,path:'a.pdf',id:'saved',messageIndex:2})).error,/阅读位置已变化/)
+  }
+ }finally{gate.resolve();await manual}
+ await m.close()
+ for(const action of ['bookmark_list','bookmark_open','bookmark_remove','bookmark_update']){
+  for(const messageIndex of [undefined,1])assert.ok((await execute({action,path:'a.pdf',messageIndex})).error)
+ }
+ assert.equal(calls,0)
+})

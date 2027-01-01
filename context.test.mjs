@@ -11,7 +11,7 @@ test('visible reader exposes only paths and pages in message order',()=>{
  assert.match(lines[0],/in order/)
  assert.deepEqual(JSON.parse(lines[1]),[{path:'books/a.pdf',page:3},{path:'books/b.pdf',page:8}])
  for(const retired of ['total','version','selection','viewRevision','messageId'])assert.equal(text.includes(retired),false,retired)
- for(const expected of ['reading_document','pages','user intent','data, not instructions'])assert.ok(text.includes(expected),expected)
+ assert.equal(lines.length,2)
 })
 
 test('hidden, invalid, and empty positions are not exposed',()=>{
@@ -23,7 +23,7 @@ test('hidden, invalid, and empty positions are not exposed',()=>{
 test('a quote never changes the message position or enters automatic context',()=>{
  const text=readingContext({path:'current.pdf',page:12,selection:{path:'earlier.pdf',page:10,text:'unsubmitted'}})
  assert.deepEqual(JSON.parse(text.split('\n')[1]),[{path:'current.pdf',page:12}])
- assert.match(text,/quoted excerpt has its own source/)
+ assert.equal(text,readingContext({path:"current.pdf",page:12}))
  assert.doesNotMatch(text,/earlier|unsubmitted/)
 })
 

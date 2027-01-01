@@ -8,9 +8,11 @@ function positionOf(view) {
  return view?.visible!==false&&typeof view?.path==='string'&&view.path&&Number.isInteger(view.page)&&view.page>0
   ?{path:view.path,page:view.page,...(typeof view.version==='string'?{version:view.version}:{}),...(Number.isInteger(view.viewRevision)?{viewRevision:view.viewRevision}:{})}:null
 }
-// A collapsed sidebar has no reading position. Keep only its revision for a pending open.
+// Pin a page-less open to the view at insertion. Only a collapse permits
+// a delayed reveal to supply a page via bindSubmission.
 function capture(view) {
  return {position:positionOf(view),displayedAt:view?.displayedAt,viewRevision:view?.viewRevision,
+  openRevision:view==null?0:view.visible===false?view.viewRevision:undefined,
   collapsedRevision:view?.visible===false&&view.collapsed===true?view.viewRevision:undefined}
 }
 function viewKey(view) {
@@ -149,7 +151,10 @@ export function createMessagePositions() {
   const entry=id!=null?valid.find(item=>item.id===id):valid.length===1?valid[0]:located.length===1?located[0]:undefined
   if(!entry||(requestId!==undefined&&entry.rpcId!==requestId))return null
   const result={messageId:entry.id,...(entry.position??{})}
-  if(!entry.position)Object.defineProperty(result,'collapsedRevision',{value:entry.collapsedRevision})
+  if(!entry.position)Object.defineProperties(result,{
+   openRevision:{value:entry.openRevision},
+   collapsedRevision:{value:entry.collapsedRevision}
+  })
   Object.defineProperty(result,'insertedAt',{value:entry.insertedAt,enumerable:false})
   Object.defineProperty(result,'sessionId',{value:sid,enumerable:false})
   return result
