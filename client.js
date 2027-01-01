@@ -10,7 +10,7 @@ import * as pdfjs from 'pdfjs-dist';
 import {createReaderModel} from './navigation.mjs';
 import {renderPDFPage,createPaintMonitor} from './page-render.mjs';
 import {createReaderUI} from './ui.mjs';
-import {pollReader} from './delivery.mjs';
+import {pollReader,runReaderJob} from './delivery.mjs';
 import {bindQuoteInput,unavailableQuote} from './quote.mjs';
 import {createSubmissionObserver} from './submission-positions.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc='/ka-reading-worker';
@@ -82,14 +82,11 @@ function Entry({sessionId,inputActions}){
   return observeSubmission(sessionId,face,m.captureSubmission,m.syncSubmission);
  },[sessionId,face]);
  useEffect(()=>{
- const m=model(sessionId);let stopped=false,timer;const active=()=>!stopped;
+ const m=model(sessionId),session=new AbortController();let stopped=false,timer;const active=()=>!stopped;
  const reveal=()=>{if(!stopped)return show(sessionId)};
  async function poll(){try{await pollReader(m.call,active,async j=>{
   if(stopped)throw Error('会话已切换');
-  let live=true
-  const verify=setInterval(async()=>{try{if(!(await m.call('active',{jobId:j.id})).active)live=false}catch{live=false}},1000)
-  let result
-  try{result=await m.run(j.args,j.turn,reveal,()=>active()&&live&&Date.now()<j.deadline,j.id)}finally{clearInterval(verify)}
+  const result=await runReaderJob(m,j,active,reveal,session.signal)
   if(stopped)throw Error('会话已切换');
   if(j.args.action==='close'){
    const tabs=ctx.sidebarRight.tabsIn(sessionId).filter(t=>t.kind===kind);
@@ -99,7 +96,7 @@ function Entry({sessionId,inputActions}){
   }
   return result;
  })}catch{}finally{if(!stopped)timer=setTimeout(poll,650)}}
- void poll();return()=>{stopped=true;clearTimeout(timer);m.cancelOpen()};
+ void poll();return()=>{stopped=true;session.abort();clearTimeout(timer);m.cancelOpen()};
  },[sessionId]);return null}
 
 // rc.4's native QuotePreview is display-only. Keep removal and editing native.

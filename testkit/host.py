@@ -106,12 +106,11 @@ class Host:
             {'name': 'tt-profile', 'private': True, 'dsh': {'profile': {'bundles': bundles}}, 'dependencies': deps},
             indent=2), encoding='utf8')
         m = self.cfg['model']
-        legacy = '''- id: agent-preset-registry
+        preset = '''- id: agent-preset-registry
   config:
-    default: standard
-    legacyEnabled: true
-''' if self.cfg.get('preset') == 'standard' else ''
-        (self.profile / 'cordis.patch.yml').write_text(legacy + f'''- id: agent-default-model
+    default: ptc
+''' if self.cfg.get('preset') == 'ptc' else ''
+        (self.profile / 'cordis.patch.yml').write_text(preset + f'''- id: agent-default-model
   config:
     provider: tt
     model: tt-model
@@ -149,7 +148,7 @@ class Host:
                    DSH_HOME=str(self.home / '.dsh'), TT_MODEL_KEY='tt-local', DSH_TELEMETRY_MODE='DISABLED',
                    NO_PROXY='*', PYTHONDONTWRITEBYTECODE='1')
         command = [str(runtime.node_bin(self.cfg)), '--require', str(KIT / 'loopback.cjs'), str(runtime.dsh_bin(self.cfg)),
-                   '--profile', 'web', '--no-open', '--host', '127.0.0.1', '--port', str(port)]
+                   'web', '--no-open', '--host', '127.0.0.1', '--port', str(port)]
         flags = subprocess.CREATE_NEW_PROCESS_GROUP if platform.system() == 'Windows' else 0
         self.log_handle = self.log.open('w', encoding='utf8')
         self.proc = subprocess.Popen(command, cwd=self.work, env=env, stdout=self.log_handle,

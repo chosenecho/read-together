@@ -45,8 +45,7 @@ export async function reader(t) {
         if (config.files.has(file.slice(6))) return {type:'file', version:'v1', size:32}
       },
       readBytes:file => Buffer.from(file === storage ? saved : '%PDF-' + file.slice(6)),
-      writeText(file, text, {createMode,expected}) {
-        assert.equal(createMode,0o644)
+      writeText(file, text, expected) {
         assert.deepEqual(expected,saved?{kind:'replaceIfVersion',version:String(config.writes.length)}:{kind:'createIfAbsent'})
         config.writes.push(file)
         assert.equal(file, storage)

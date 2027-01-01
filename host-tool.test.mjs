@@ -3,6 +3,8 @@ import {localScope} from './tests/workspace.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHost, postAction} from './tests/host-fixture.mjs'
+import {createReaderModel} from './navigation.mjs'
+import {pollReader,runReaderJob} from './delivery.mjs'
 
 const createToolHost = () => createHost({workspaceFiles: {scopeOf: async sid => localScope(sid)}})
 const positions = (host, session) => {
@@ -29,6 +31,63 @@ async function driveTool(host, session, args, {view: nextView, result}={}) {
     return {job, returned:await pending}
   } finally {controller.abort()}
 }
+
+for(const manual of [[],[5],[5,3]])test('delegated navigation before ack, manual pages '+(manual.join('/')||'none'),async()=>{
+ const host=createToolHost(),session={id:'s'}
+ const call=async(action,data)=>(await postAction(host.handler,session.id,action,data)).json
+ const doc={numPages:6,getPage:async page=>({getTextContent:async()=>({items:[{str:'page '+page}]})})}
+ const reader=createReaderModel({call,load:async path=>({path,version:'v1',doc}),present:async()=>performance.timeOrigin+performance.now()})
+ await reader.open('a.pdf',undefined,2)
+ say(host,session,'m',1)
+ async function execute(args,beforeAck){
+  const controller=new AbortController()
+  try{
+   const pending=host.tool.execute(args,{agent:{session},signal:controller.signal})
+   await pollReader(async(action,data)=>{
+    if(action==='ack')await beforeAck?.()
+    return call(action,data)
+   },()=>true,j=>reader.run(j.args,j.turn,undefined,()=>true,j.id))
+   return await pending
+  }finally{controller.abort()}
+ }
+ const next={action:'navigate',relative:1}
+ const result=await execute(next,async()=>{
+  assert.equal(reader.snapshot().page,3)
+  for(const page of manual)await reader.page(page)
+  await reader.sync()
+ })
+ if(manual.length){
+  assert.match(result.error??'',/阅读位置已变化/)
+  assert.deepEqual(positions(host,session),[{path:'a.pdf',page:2}])
+  assert.deepEqual(await execute({action:'pages'}),{path:'a.pdf',page:2,text:'page 2'})
+  assert.ok((await execute(next)).error)
+  assert.equal(reader.snapshot().page,manual.at(-1))
+ }else{
+  assert.deepEqual(result,{path:'a.pdf',page:3})
+  assert.deepEqual(await execute(next),{path:'a.pdf',page:4})
+ }
+})
+
+test('a repeated claim keeps the actual displayed revision even across a revision gap',async t=>{
+ const host=createToolHost(),session={id:'s'},controller=new AbortController()
+ t.after(()=>controller.abort())
+ const call=async(action,data)=>(await postAction(host.handler,session.id,action,data)).json
+ await seed(host,'s')
+ say(host,session,'m',1)
+ const next=()=>host.tool.execute({action:'navigate',relative:1},{agent:{session},signal:controller.signal})
+ const pending=next()
+ const claim={id:(await call('poll')).id,token:'one'}
+ assert.deepEqual(await call('claim',claim),{claimed:true})
+ const result={path:'a.pdf',page:2}
+ await view(host,'s',{...result,viewRevision:8})
+ assert.deepEqual(await call('claim',claim),{claimed:true})
+ await call('ack',{...claim,result})
+ assert.deepEqual(await pending,result)
+ const followup=next()
+ assert.equal((await call('poll')).turn.viewRevision,8)
+ controller.abort()
+ await followup
+})
 
 test('tool schema and prompt wiring use the minimal English loop', () => {
  const host=createHost(),tool=host.tool
@@ -321,3 +380,81 @@ test('messages sent while collapsed keep no page and retain their slot in the ba
  assert.deepEqual(returned,{path:'a.pdf',page:10,text:'ten'})
  assert.deepEqual(positions(host,session),[null,{path:'a.pdf',page:10}])
 })
+
+for(const args of [{action:'navigate',relative:1},{action:'open',path:'b.pdf',page:4},
+ {action:'bookmark_open',path:'a.pdf',id:'x'},{action:'bookmark_open',path:'b.pdf',id:'x'}]){
+ test('host abort during render '+args.action+' '+(args.path??'a.pdf'),async t=>{
+  t.mock.timers.enable({apis:['setInterval']})
+  const host=createToolHost(),session={id:'s'},controller=new AbortController()
+  t.after(()=>controller.abort())
+  const started=Promise.withResolvers(),release=Promise.withResolvers()
+  const post=async(action,data)=>(await postAction(host.handler,'s',action,data)).json
+  const views=[],checks=[]
+  const call=async(action,data)=>{
+   if(action==='bookmark')return {path:args.path,bookmark:{page:4}}
+   if(action==='view')views.push(data.page)
+   const reply=await post(action,data)
+   if(action==='active')checks.push([data.jobId,reply.active])
+   return reply
+  }
+  const reader=createReaderModel({call,load:async path=>({path,version:'v1',doc:{numPages:6}}),
+   render:async({page})=>{
+    if(page!==2){started.resolve();await release.promise}
+    return {page}
+   }})
+  await reader.open('a.pdf',undefined,2)
+  const doc=reader.doc(),frame=reader.frame()
+  say(host,session,'m',1)
+  const pending=host.tool.execute(args,{agent:{session},signal:controller.signal})
+  let jobId
+  const delivery=pollReader(call,()=>true,j=>{
+   jobId=j.id
+   return runReaderJob(reader,j,()=>true)
+  })
+  await Promise.race([started.promise,delivery.then(()=>{throw Error('render never started')})])
+  assert.deepEqual(await post('active',{jobId}),{active:true})
+  controller.abort()
+  assert.deepEqual(await pending,{error:'请求已取消'})
+  assert.deepEqual(await post('active',{jobId}),{active:false})
+  release.resolve()
+  await delivery
+  assert.equal(reader.snapshot().page,2)
+  assert.equal(reader.doc(),doc)
+  assert.equal(reader.frame(),frame)
+  assert.deepEqual(views,[2])
+  assert.deepEqual(checks,[[jobId,false]])
+ })
+}
+
+for(const mode of ['offline','manual','session','timer','normal']){
+ test('browser confirmation before display: '+mode,async t=>{
+  t.mock.timers.enable({apis:['setInterval']})
+  let active=true,checks=0
+  const doc={numPages:6,getPage:async()=>({getTextContent:async()=>({items:[{str:'text'}]})})}
+  const reader=createReaderModel({load:async path=>({path,doc}),call:async action=>{
+   if(action!=='active')return {}
+   checks++
+   if(mode==='offline')throw Error('offline')
+   if(mode==='manual')await reader.page(5)
+   if(mode==='session')active=false
+   if(mode==='timer'){
+    if(checks===2)return {active:false}
+    t.mock.timers.tick(1000)
+    await Promise.resolve()
+   }
+   return {active:true}
+  }})
+  await reader.open('a.pdf')
+  await reader.page(2)
+  const run=args=>runReaderJob(reader,{args,id:'job',turn:reader.snapshot(),deadline:Date.now()+45000},()=>active)
+  assert.equal((await run({action:'pages'})).text,'text')
+  assert.equal(checks,0)
+  const pending=run({action:'navigate',relative:1})
+  if(mode==='normal')assert.deepEqual(await pending,{path:'a.pdf',page:3})
+  else await assert.rejects(pending,/取消/)
+  assert.equal(reader.snapshot().page,mode==='manual'?5:mode==='normal'?3:2)
+  assert.equal(reader.snapshot().pagePending,false)
+  t.mock.timers.tick(1000)
+  assert.equal(checks,mode==='timer'?2:1)
+ })
+}

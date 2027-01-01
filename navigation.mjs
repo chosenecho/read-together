@@ -170,6 +170,10 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
    prepared=await render({doc:source,page:target,zoom:s.zoom,fit:s.fit,...layout,signal:controller.signal});
    if(!current())throw stale();
    rendering=false;
+   if(options.verify){
+    await options.verify(controller.signal,current);
+    if(!current())throw stale();
+   }
    const old=doc,oldFrame=frame,oldState=s;
    pageTask?.controller.abort(stale());pageTask=null;pageGeneration++;
    doc=source;frame=prepared;epoch++;committed=true;position++;lastSyncError='';openTask=null;
@@ -196,7 +200,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
    if(!committed)await dispose(loaded?.doc);
    if(openTask?.id===id){
     openTask=null;
-    if(rendering&&!controller.signal.aborted)retryRender=()=>open(path,show,page,{...options,isCurrent:undefined});
+    if(rendering&&!controller.signal.aborted)retryRender=()=>open(path,show,page,{...options,isCurrent:undefined,verify:undefined});
     set({canRetryRender:!!retryRender,loading:false,status:controller.signal.aborted?'':e?.message||String(e)});
    }
    throw controller.signal.aborted?stale():e;
@@ -211,21 +215,27 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
   if(!meta.isCurrent&&openTask?.delegated)cancelOpen();
   pageTask?.controller.abort(stale());
   const id=++pageGeneration,source=doc,began=epoch,controller=new AbortController();
-  const before=s,oldFrame=frame;
+  const before=s,oldFrame=frame,initialPosition=position,initialOpen=openGeneration;
   pageTask={id,controller};
   retryRender=null;
   set({canRetryRender:false,pagePending:true,delegatedPage:!!meta.isCurrent,status:''});
-  let prepared
+  let prepared,rendering=true
   try{
    prepared=await render({doc:source,page,zoom:s.zoom,fit:s.fit,...layout,signal:controller.signal});
    if(pageTask?.id!==id||epoch!==began||controller.signal.aborted||(meta.isCurrent&&!meta.isCurrent()))throw stale();
+   rendering=false;
+   if(meta.verify){
+    const current=()=>pageTask?.id===id&&epoch===began&&position===initialPosition&&openGeneration===initialOpen&&meta.isCurrent();
+    await meta.verify(controller.signal,current);
+    if(!current())throw stale();
+   }
    if(meta.source==='wheel'&&page===s.page-1&&prepared)prepared={...prepared,wheelBottom:true};
    pageTask=null;frame=prepared;position++;
    set({page,...(meta.reveal?{visible:true}:{}),pagePending:false,viewRevision:s.viewRevision+1,locationNotice:meta.notice||meta.title||'已定位到第 '+page+' 页',status:''});
   }catch(e){
    if(pageTask?.id===id){
     pageTask=null;
-    if(!controller.signal.aborted&&(!meta.isCurrent||meta.isCurrent()))retryRender=()=>locate(page,{...meta,isCurrent:undefined});
+    if(rendering&&!controller.signal.aborted&&(!meta.isCurrent||meta.isCurrent()))retryRender=()=>locate(page,{...meta,isCurrent:undefined,verify:undefined});
     set({canRetryRender:!!retryRender,pagePending:false,status:controller.signal.aborted?'':e?.message||String(e)});
    }
    throw controller.signal.aborted?stale():e;
@@ -288,7 +298,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
  }
  const close=()=>hide(false);
 
- async function run(a={},turn={},show=()=>{},isCurrent=()=>true,jobId){
+ async function run(a={},turn={},show=()=>{},isCurrent=()=>true,jobId,verify){
   if(!isCurrent())throw stale();
   if(a.action==='open'&&a.relative!==undefined)throw Error('打开 PDF 请使用指定页序，不能使用 relative。');
   // A later correction may restore an earlier revision after a manual turn.
@@ -309,7 +319,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
    throw moved();
   }
   if(a.action==='open'){
-   const opened=await open(a.path,show,a.page,{isCurrent,strictPage:true});
+   const opened=await open(a.path,show,a.page,{isCurrent,verify,strictPage:true});
    return {path:opened.path,page:opened.page};
   }
   if(a.action==='close'){
@@ -317,7 +327,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
    if(!isCurrent())throw stale();
    return {visible:false};
   }
-  const began=epoch,at=position,initialPageGeneration=pageGeneration;
+  const began=epoch,at=position,initialPageGeneration=pageGeneration,initialOpen=openGeneration;
   const check=()=>current(began,isCurrent);
 
   if(a.action==='pages'){
@@ -364,7 +374,7 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
    if(jobId&&turn.viewRevision!=null&&turn.viewRevision!==s.viewRevision)throw moved();
    const path=s.path;
    check();
-   await locate(target,{isCurrent,notice:'AI 已定位到第 '+target+' 页'});
+   await locate(target,{isCurrent,verify,notice:'AI 已定位到第 '+target+' 页'});
    check();
    if(position!==at+1)throw stale();
    return {path,page:target};
@@ -412,15 +422,15 @@ export function createReaderModel({call,load,render=async()=>null,present}) {
     }
    }
    if(a.action==='bookmark_open'&&result?.bookmark){
-    if(at!==position||initialPageGeneration!==pageGeneration)throw stale();
+    if(at!==position||initialPageGeneration!==pageGeneration||initialOpen!==openGeneration)throw stale();
     check();
     const bookmark=result.bookmark,notice='已定位到书签 '+(bookmark.title||'');
     if(result.path===s.path&&!result.reload){
-     await locate(bookmark.page,{notice,isCurrent,reveal:!s.visible,show});
+     await locate(bookmark.page,{notice,isCurrent,verify,reveal:!s.visible,show});
      check();
      if(position!==at+1)throw stale();
     }else{
-     await open(result.path,show,bookmark.page,{isCurrent,strictPage:true,notice});
+     await open(result.path,show,bookmark.page,{isCurrent,verify,strictPage:true,notice});
      if(position!==at+1)throw stale();
     }
    }

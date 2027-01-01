@@ -384,6 +384,36 @@ function samplePDF(lines){
  return new TextEncoder().encode(pdf)
 }
 
+test('packed PDF.js keeps page bounds local across a cancelled switch and concurrent readers',async t=>{
+ // Use the built client and its worker. Legacy initialization supplies Node's DOM classes.
+ await import('pdfjs-dist/legacy/build/pdf.mjs')
+ const {readFile}=await import('node:fs/promises')
+ const bundle=await readFile(new URL('./bundle.js',import.meta.url),'utf8')
+ const capture={__ModuleLoader__:{load(){}}}
+ const mount='window.__ModuleLoader__.load('
+ // Capture only the local copy in this test. No test hook in the installed plugin.
+ Function('window',bundle.replace(mount,'window.pdf={getDocument,GlobalWorkerOptions};'+mount))(capture)
+ const {getDocument,GlobalWorkerOptions}=capture.pdf
+ GlobalWorkerOptions.workerSrc=new URL('./pdf.worker.mjs',import.meta.url).href
+ const {readPageText}=await import('./navigation.mjs')
+ const load=lines=>getDocument({data:samplePDF(lines),isEvalSupported:false,verbosity:0}).promise
+ const long=await load(['one','two','three','four','five'])
+ t.after(()=>long.destroy())
+ assert.equal((await readPageText(long,4)).text,'four')
+ const cancelled=await load(['temporary'])
+ await cancelled.destroy()
+ assert.equal((await readPageText(long,4)).text,'four')
+ assert.equal((await readPageText(long,5)).text,'five')
+ const short=await load(['single'])
+ t.after(()=>short.destroy())
+ const other=await load(['a','b','c'])
+ t.after(()=>other.destroy())
+ const readings=await Promise.all([readPageText(long,5),readPageText(short,1),readPageText(other,2)])
+ assert.deepEqual(readings.map(v=>v.text),['five','single','b'])
+ for(const n of [0,1.5,2])await assert.rejects(short.getPage(n),/Invalid page request/)
+ await assert.rejects(long.getPage(6),/Invalid page request/)
+})
+
 test('PDF.js extracts real limit pages and resolves replaced book bytes at the same path',async()=>{
  const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs')
  const {createReaderModel,readPageText}=await import('./navigation.mjs')

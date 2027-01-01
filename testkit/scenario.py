@@ -145,7 +145,7 @@ class Session:
         sc = self.scenario
         result = {'id': sc['id'], 'title': sc.get('title'), 'covers': sc.get('covers', []), 'level': self.level,
                   'mocked': self.mode == 'scripted', 'status': 'pass', 'reason': None, 'steps': [], 'pageerrors': []}
-        result.update(host='DSH Web', dsh=self.cfg['runtime']['dsh'], preset=self.cfg.get('preset', 'ptc'))
+        result.update(host='DSH Web', dsh=self.cfg['runtime']['dsh'], preset=self.cfg.get('preset', 'standard'))
         if self.out.exists():
             # Retain previous runs and never reuse their profile or evidence.
             self.out = self.out.with_name(f'{self.out.name}-{time.time_ns()}')
@@ -227,7 +227,7 @@ class Session:
     def _select_preset(self, page):
         preset = self.scenario.get('preset')
         if preset:
-            page.get_by_role('button', name='传统模式').first.click()
+            page.get_by_role('button', name='标准模式').first.click()
             page.get_by_role('menuitem', name=re.compile(re.escape(preset))).first.click()
             expect(page.get_by_role('button', name=re.compile(re.escape(preset.split(' · ')[0])))).to_be_visible(timeout=5000)
 
@@ -563,11 +563,11 @@ class Session:
                 seen = [(c['name'], c['args']) for c in calls]
                 raise StepFailed(f'expected tool evidence {missing}; saw {seen}')
         expected = set(want.get('offered', []))
-        if self.level == 'L3' and getattr(self, 'cfg', {}).get('preset', 'ptc') == 'ptc':
+        if self.level == 'L3' and getattr(self, 'cfg', {}).get('preset', 'standard') == 'ptc':
             if expected or calls:
                 actual = model.offered.get(model.turn, set())
                 if actual != {'run_code'}:
-                    raise StepFailed(f'expected only run_code on default host, got {sorted(actual)}')
+                    raise StepFailed(f'expected only run_code in PTC mode, got {sorted(actual)}')
                 expected = {'run_code'}
             if any(c['name'] not in self.scenario['allowed_tools'] for c in calls if 'allowed_tools' in self.scenario):
                 raise StepFailed('unexpected inner tool')

@@ -16141,7 +16141,7 @@
       });
     }
     getPage(pageNumber) {
-      if (!Number.isInteger(pageNumber) || pageNumber <= 0 || pageNumber > this.#pagesMapper.pagesNumber) {
+      if (!Number.isInteger(pageNumber) || pageNumber <= 0 || pageNumber > this._numPages) {
         return Promise.reject(new Error("Invalid page request."));
       }
       const pageIndex = pageNumber - 1;
@@ -26873,6 +26873,10 @@
         prepared = await render({ doc: source, page: target, zoom: s.zoom, fit: s.fit, ...layout, signal: controller.signal });
         if (!current2()) throw stale();
         rendering = false;
+        if (options.verify) {
+          await options.verify(controller.signal, current2);
+          if (!current2()) throw stale();
+        }
         const old = doc, oldFrame = frame, oldState = s;
         pageTask?.controller.abort(stale());
         pageTask = null;
@@ -26917,7 +26921,7 @@
         if (!committed) await dispose(loaded?.doc);
         if (openTask?.id === id) {
           openTask = null;
-          if (rendering && !controller.signal.aborted) retryRender = () => open(path, show, page, { ...options, isCurrent: void 0 });
+          if (rendering && !controller.signal.aborted) retryRender = () => open(path, show, page, { ...options, isCurrent: void 0, verify: void 0 });
           set({ canRetryRender: !!retryRender, loading: false, status: controller.signal.aborted ? "" : e?.message || String(e) });
         }
         throw controller.signal.aborted ? stale() : e;
@@ -26930,14 +26934,20 @@
       if (!meta.isCurrent && openTask?.delegated) cancelOpen();
       pageTask?.controller.abort(stale());
       const id = ++pageGeneration, source = doc, began = epoch, controller = new AbortController();
-      const before = s, oldFrame = frame;
+      const before = s, oldFrame = frame, initialPosition = position, initialOpen = openGeneration;
       pageTask = { id, controller };
       retryRender = null;
       set({ canRetryRender: false, pagePending: true, delegatedPage: !!meta.isCurrent, status: "" });
-      let prepared;
+      let prepared, rendering = true;
       try {
         prepared = await render({ doc: source, page, zoom: s.zoom, fit: s.fit, ...layout, signal: controller.signal });
         if (pageTask?.id !== id || epoch !== began || controller.signal.aborted || meta.isCurrent && !meta.isCurrent()) throw stale();
+        rendering = false;
+        if (meta.verify) {
+          const current2 = () => pageTask?.id === id && epoch === began && position === initialPosition && openGeneration === initialOpen && meta.isCurrent();
+          await meta.verify(controller.signal, current2);
+          if (!current2()) throw stale();
+        }
         if (meta.source === "wheel" && page === s.page - 1 && prepared) prepared = { ...prepared, wheelBottom: true };
         pageTask = null;
         frame = prepared;
@@ -26946,7 +26956,7 @@
       } catch (e) {
         if (pageTask?.id === id) {
           pageTask = null;
-          if (!controller.signal.aborted && (!meta.isCurrent || meta.isCurrent())) retryRender = () => locate(page, { ...meta, isCurrent: void 0 });
+          if (rendering && !controller.signal.aborted && (!meta.isCurrent || meta.isCurrent())) retryRender = () => locate(page, { ...meta, isCurrent: void 0, verify: void 0 });
           set({ canRetryRender: !!retryRender, pagePending: false, status: controller.signal.aborted ? "" : e?.message || String(e) });
         }
         throw controller.signal.aborted ? stale() : e;
@@ -27003,7 +27013,7 @@
     }
     const close = () => hide(false);
     async function run(a = {}, turn = {}, show = () => {
-    }, isCurrent = () => true, jobId) {
+    }, isCurrent = () => true, jobId, verify) {
       if (!isCurrent()) throw stale();
       if (a.action === "open" && a.relative !== void 0) throw Error("\u6253\u5F00 PDF \u8BF7\u4F7F\u7528\u6307\u5B9A\u9875\u5E8F\uFF0C\u4E0D\u80FD\u4F7F\u7528 relative\u3002");
       if (jobId && corrected?.jobId === jobId && corrected.order > (turn.order ?? 0)) turn = corrected.turn;
@@ -27021,7 +27031,7 @@
         throw moved();
       }
       if (a.action === "open") {
-        const opened = await open(a.path, show, a.page, { isCurrent, strictPage: true });
+        const opened = await open(a.path, show, a.page, { isCurrent, verify, strictPage: true });
         return { path: opened.path, page: opened.page };
       }
       if (a.action === "close") {
@@ -27029,7 +27039,7 @@
         if (!isCurrent()) throw stale();
         return { visible: false };
       }
-      const began = epoch, at = position, initialPageGeneration = pageGeneration;
+      const began = epoch, at = position, initialPageGeneration = pageGeneration, initialOpen = openGeneration;
       const check = () => current(began, isCurrent);
       if (a.action === "pages") {
         if (!doc || !s.visible && !(s.collapsed && turn.path === s.path)) throw Error("\u8BF7\u5148\u6253\u5F00 PDF\u3002");
@@ -27083,7 +27093,7 @@
         if (jobId && turn.viewRevision != null && turn.viewRevision !== s.viewRevision) throw moved();
         const path = s.path;
         check();
-        await locate(target, { isCurrent, notice: "AI \u5DF2\u5B9A\u4F4D\u5230\u7B2C " + target + " \u9875" });
+        await locate(target, { isCurrent, verify, notice: "AI \u5DF2\u5B9A\u4F4D\u5230\u7B2C " + target + " \u9875" });
         check();
         if (position !== at + 1) throw stale();
         return { path, page: target };
@@ -27131,15 +27141,15 @@
           }
         }
         if (a.action === "bookmark_open" && result?.bookmark) {
-          if (at !== position || initialPageGeneration !== pageGeneration) throw stale();
+          if (at !== position || initialPageGeneration !== pageGeneration || initialOpen !== openGeneration) throw stale();
           check();
           const bookmark = result.bookmark, notice = "\u5DF2\u5B9A\u4F4D\u5230\u4E66\u7B7E " + (bookmark.title || "");
           if (result.path === s.path && !result.reload) {
-            await locate(bookmark.page, { notice, isCurrent, reveal: !s.visible, show });
+            await locate(bookmark.page, { notice, isCurrent, verify, reveal: !s.visible, show });
             check();
             if (position !== at + 1) throw stale();
           } else {
-            await open(result.path, show, bookmark.page, { isCurrent, strictPage: true, notice });
+            await open(result.path, show, bookmark.page, { isCurrent, verify, strictPage: true, notice });
             if (position !== at + 1) throw stale();
           }
         }
@@ -28559,6 +28569,58 @@ canvas.hiddenCanvasElement{display:none!important}
       }
     }
   }
+  async function runReaderJob(reader, job, active, reveal, sessionSignal) {
+    const controller = new AbortController(), { signal } = controller;
+    const stop = () => controller.abort();
+    const current = () => !signal.aborted && active() && Date.now() < job.deadline;
+    let checking = false, ownsView;
+    async function check() {
+      try {
+        if (!(await reader.call("active", { jobId: job.id }, signal)).active) stop();
+      } catch {
+        stop();
+      }
+    }
+    async function poll() {
+      if (!current() || ownsView && !ownsView()) return stop();
+      if (checking) return;
+      checking = true;
+      try {
+        await check();
+      } finally {
+        checking = false;
+      }
+    }
+    async function verify(localSignal, valid) {
+      if (!current() || localSignal.aborted || !valid()) return stop();
+      ownsView = valid;
+      localSignal.addEventListener("abort", stop);
+      let release;
+      const cancelled = new Promise((resolve) => {
+        release = resolve;
+      });
+      signal.addEventListener("abort", release);
+      try {
+        await Promise.race([check(), cancelled]);
+      } finally {
+        signal.removeEventListener("abort", release);
+        localSignal.removeEventListener("abort", stop);
+        ownsView = void 0;
+      }
+    }
+    if (sessionSignal?.aborted) stop();
+    sessionSignal?.addEventListener("abort", stop);
+    const deadline = setTimeout(stop, Math.max(0, job.deadline - Date.now()));
+    const timer = setInterval(poll, 1e3);
+    try {
+      return await reader.run(job.args, job.turn, reveal, current, job.id, verify);
+    } finally {
+      clearInterval(timer);
+      clearTimeout(deadline);
+      sessionSignal?.removeEventListener("abort", stop);
+      stop();
+    }
+  }
   async function pollReader(call, active, execute) {
     const job = await call("poll");
     if (!job.id || !active()) return;
@@ -28814,7 +28876,7 @@ ${text}`;
           return observeSubmission(sessionId, face, m.captureSubmission, m.syncSubmission);
         }, [sessionId, face]);
         useEffect(() => {
-          const m = model(sessionId);
+          const m = model(sessionId), session = new AbortController();
           let stopped = false, timer;
           const active = () => !stopped;
           const reveal = () => {
@@ -28824,20 +28886,7 @@ ${text}`;
             try {
               await pollReader(m.call, active, async (j) => {
                 if (stopped) throw Error("\u4F1A\u8BDD\u5DF2\u5207\u6362");
-                let live = true;
-                const verify = setInterval(async () => {
-                  try {
-                    if (!(await m.call("active", { jobId: j.id })).active) live = false;
-                  } catch {
-                    live = false;
-                  }
-                }, 1e3);
-                let result;
-                try {
-                  result = await m.run(j.args, j.turn, reveal, () => active() && live && Date.now() < j.deadline, j.id);
-                } finally {
-                  clearInterval(verify);
-                }
+                const result = await runReaderJob(m, j, active, reveal, session.signal);
                 if (stopped) throw Error("\u4F1A\u8BDD\u5DF2\u5207\u6362");
                 if (j.args.action === "close") {
                   const tabs = ctx.sidebarRight.tabsIn(sessionId).filter((t2) => t2.kind === kind);
@@ -28858,6 +28907,7 @@ ${text}`;
           void poll();
           return () => {
             stopped = true;
+            session.abort();
             clearTimeout(timer);
             m.cancelOpen();
           };

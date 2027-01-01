@@ -200,7 +200,7 @@ class ModelServer:
                         self.pending.pop(0)
         if step and step.get('_tries', 1) > 1:
             time.sleep(step.get('interval_ms', 1000) / 1000)
-        ptc = self.cfg.get('preset', 'ptc') == 'ptc'
+        ptc = self.cfg.get('preset', 'standard') == 'ptc'
         if step and ('run_code' if ptc else step['tool']) not in body['_offered']:
             self.errors.append(f'scripted tool {step["tool"]} not offered by host')
             step = None

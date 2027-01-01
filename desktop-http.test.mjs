@@ -211,8 +211,7 @@ test('list and bookmark actions use the session workspace', async () => {
       if (key === bookmarksFile && bookmarksText !== null) return Buffer.from(bookmarksText, 'utf8')
       return Buffer.from('%PDF-1.7\nbody')
     },
-    writeText: async (file, text, {createMode,expected:intent}) => {
-      assert.equal(createMode,0o644)
+    writeText: async (file, text, intent) => {
       if (intent.kind === 'createIfAbsent' ? bookmarksText !== null : intent.version !== 'b1') throw Error('conflict')
       bookmarksText = text
       return {version: 'b1'}

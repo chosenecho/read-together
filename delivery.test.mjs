@@ -1,6 +1,66 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {pollReader} from './delivery.mjs'
+import {pollReader,runReaderJob} from './delivery.mjs'
+import {createReaderModel} from './navigation.mjs'
+import {setImmediate as flush} from 'node:timers/promises'
+
+for(const mode of ['deadline','inactive','session','unmount','manual','switch','zoom','blocked poll']){
+  test('stalled display confirmation: '+mode,async t=>{
+    const clock=t.mock.timers
+    clock.enable({apis:['Date','setTimeout','setInterval'],now:10000})
+    const stalled=Promise.withResolvers(),next=Promise.withResolvers(),signals=[],views=[]
+    const session=new AbortController()
+    let active=true
+    const reader=createReaderModel({
+      load:async path=>({path,doc:{numPages:6}}),
+      call:async(action,data,signal)=>{
+        if(action==='view')views.push(data.page)
+        if(action!=='active')return {}
+        if(data.jobId==='next')return next.promise
+        signals.push(signal)
+        if(signals.length===1||mode==='blocked poll')return stalled.promise
+        return {active:mode!=='inactive'}
+      }
+    })
+    await reader.open('a.pdf',undefined,2)
+    const run=(id,args,ttl)=>runReaderJob(reader,{id,args,turn:reader.snapshot(),deadline:Date.now()+ttl},
+      ()=>active,undefined,id==='old'?session.signal:undefined)
+    const args=mode==='manual'?{action:'open',path:'b.pdf',page:3}:{action:'navigate',page:3}
+    const result=assert.rejects(run('old',args,mode==='deadline'?100:45000),/取消/)
+    await flush()
+    assert.equal(signals.length,1)
+    if(mode==='manual')await reader.page(5)
+    if(mode==='switch')await reader.open('c.pdf',undefined,5)
+    if(mode==='zoom')await reader.view({zoom:1.5})
+    if(mode==='session')active=false
+    if(mode==='unmount')session.abort()
+    if(mode==='blocked poll'){
+      for(let i=0;i<5;i++){clock.tick(1000);await flush()}
+      assert.equal(signals.length,2)
+      await reader.page(5)
+    }
+    if(mode!=='unmount')clock.tick(mode==='deadline'?101:1000)
+    await Promise.race([result,flush().then(()=>{throw Error('old job still waiting')})])
+    assert.ok(signals.every(signal=>signal.aborted))
+    assert.equal(reader.snapshot().loading,false)
+    assert.equal(reader.snapshot().pagePending,false)
+    assert.equal(reader.snapshot().page,['manual','switch','blocked poll'].includes(mode)?5:2)
+    active=true
+    const count=signals.length
+    const following=run('next',{action:'navigate',page:6},45000)
+    await flush()
+    stalled.resolve({active:mode!=='unmount'})
+    await flush()
+    assert.equal(reader.snapshot().pagePending,true)
+    next.resolve({active:true})
+    assert.equal((await following).page,6)
+    clock.tick(50000)
+    await flush()
+    assert.equal(signals.length,count)
+    assert.equal(reader.snapshot().page,6)
+    assert.ok(!views.includes(3))
+  })
+}
 
 test('inactive or empty polls never claim, run or acknowledge', async () => {
   const calls = []
